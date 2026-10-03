@@ -6,6 +6,31 @@ request, response, or downstream bindings. The implementation now demonstrates
 that boundary across four components; larger orchestration features should grow
 around it rather than enlarge the component itself.
 
+## Intended user workflow
+
+The product is a user-authored testing workflow. The checkout example is a
+starter, not a fixed catalog of service behavior. A user should be able to:
+
+1. Create a component from their service contract, specifications, selected
+   documents, and repository context. These inputs define the simulated API and
+   its behavior; the simulator must not assume checkout-specific semantics.
+2. Review the resulting input/output schemas, behavior, and scenarios, then
+   connect components by binding upstream outputs to downstream inputs.
+3. Run the complete flow with simulated components before any real dependencies
+   are available.
+4. Configure a real endpoint for any component and switch that step to real
+   execution without changing its contract or downstream bindings. Use explicit
+   auto fallback only where the component permits it.
+5. Repeat the same assertions across simulated, mixed, and real configurations,
+   inspecting which implementation ran and why a fallback or failure occurred.
+
+Selected context and the reviewed contract form a versioned component package.
+Contract changes should surface incompatible bindings before execution. The UI
+and agent-facing API should expose the same create, connect, configure, and run
+operations. Context-assisted contract drafting and compatibility preflight are
+planned authoring improvements, not capabilities established by the recorded
+starter runs.
+
 ## Reviewed baseline and resulting scope
 
 The repository already contained a component loader, a Codex simulator, routing
@@ -124,12 +149,13 @@ the static showcase's deployment configuration.
 | --- | --- |
 | **1. Component boundary — implemented** | One contract/context package, strict validation, native and generic APIs, real/simulate/auto routing, explicit fallback, cancellation, source/revision trace. Deterministic tests cover each boundary. |
 | **2. Concrete workflow — implemented and verified for starter cases** | Four components, checkout joins three upstream outputs, five experiments, editable local UI, CLI and ChatGPT authorization paths. The 2026-10-03 CLI live report demonstrates the $57 quote, expected 503/409 outcomes, identified fallback, and all-simulated execution. This run does not independently verify the browser ChatGPT authorization path. |
+| **2a. User-authored replacement workflow — next product milestone** | Create a fresh component from user-provided context, review its contract, connect a new flow, and select real/simulate/auto per step through the UI and API. Acceptance: a non-checkout flow runs fully simulated, then runs with one dependency replaced by a real endpoint using unchanged bindings and assertions. Show context provenance, contract compatibility errors, execution source, and fallback reasons. |
 | **3. Reproducible evaluation — next** | Versioned test datasets, repeated live runs, schema-valid-but-wrong failure analysis, pinned model selection, cost/latency summaries, and regression comparisons tied to component revisions. Define pass rates per behavior instead of treating one successful trace as fidelity. |
 | **4. Workflow extensions — after evaluation** | Nested bindings and explicit conditional edges first; then bounded parallel execution. Specify error propagation, skipped-step semantics, and cancellation before implementing each feature. Preserve the existing sequential format as a supported subset. |
 | **5. Integration and state — separate opt-in extensions** | Generate agent/MCP tool adapters from contracts; add context import with provenance; add durable simulated state only with explicit state transitions, reset/isolation rules, and idempotency. Multi-user hosted workers require identity isolation, secret handling, quotas, and durable execution design. |
 
-The next useful engineering milestone is evaluation depth, not a larger demo:
-exercise unknown SKUs, boundary quantities, conflicting context, output mismatch,
-and upstream failures across model runs. Extend workflow syntax only when a
+Prioritize the user-authored replacement workflow alongside evaluation depth:
+exercise boundary inputs, conflicting context, output mismatch, and upstream
+failures across model runs. Extend workflow syntax only when a
 concrete integration needs it. Keep production requests, simulated responses,
 and recorded evidence distinguishable in every API and UI.

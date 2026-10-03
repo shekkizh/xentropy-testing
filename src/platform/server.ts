@@ -61,6 +61,13 @@ export async function createPlatform(options: { directory: string; port: number 
     return loaded;
   }
   const saveRuns = () => saveJson(runsFile, runs.slice(0, 100));
+  async function visibleRuns() {
+    // A terminal state means persistence and lock release have also completed.
+    // Clone first so a response reporting 'running' cannot change during serialization.
+    const snapshot = structuredClone(runs);
+    if (active && snapshot.find(run => run.id === active?.id)?.state !== 'running') await active.done;
+    return snapshot;
+  }
   const guardIdle = () => { if (active || busy) throw new InvocationError(409, 'busy', 'Wait for the current run or operation to finish.'); };
   app.addHook('onRequest', async (request, reply) => {
     if (request.headers.host !== `127.0.0.1:${options.port}`) return reply.code(403).send({ error: 'Open the platform using its 127.0.0.1 address.' });
@@ -81,7 +88,7 @@ export async function createPlatform(options: { directory: string; port: number 
     return reply.type('text/html').send(await readFile(new URL('../../web/index.html', import.meta.url), 'utf8'));
   });
   for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
-  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), workflow, runs, demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
+  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), workflow, runs: await visibleRuns(), demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
   app.get('/api/auth', async () => auth.status());
   app.post<{ Body: { account?: string } }>('/api/auth/start', async ({ body }) => { guardIdle(); return { url: await auth.begin(`${origin}/auth/callback`, body?.account) }; });
   app.get<{ Querystring: Record<string, string> }>('/auth/callback', async (request, reply) => {
@@ -103,9 +110,9 @@ export async function createPlatform(options: { directory: string; port: number 
     guardIdle(); validateWorkflow(body); for (const step of body.steps) await catalog.load(step.component);
     await saveJson(workflowFile, body); workflow = body; return workflow;
   });
-  app.get('/api/runs', async () => runs);
+  app.get('/api/runs', async () => visibleRuns());
   app.get<{ Params: { id: string } }>('/api/runs/:id', async ({ params }, reply) => {
-    const run = runs.find(r => r.id === params.id); return run ?? reply.code(404).send({ error: 'Run not found.' });
+    const run = (await visibleRuns()).find(r => r.id === params.id); return run ?? reply.code(404).send({ error: 'Run not found.' });
   });
   app.post('/api/runs/cancel', async () => { active?.controller.abort(); return { cancelled: Boolean(active) }; });
   app.post<{ Body: { model?: string; workflow?: Workflow } }>('/api/runs', async ({ body }, reply) => {

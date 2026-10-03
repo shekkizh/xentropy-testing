@@ -71,6 +71,7 @@ test('platform enforces local session boundaries and runs real HTTP software wit
     const saved = JSON.parse(await readFile(join(dir, 'runs.json'), 'utf8'));
     assert.equal(saved[0].state, 'passed');
     const stop = await app.inject({ method: 'POST', url: '/api/demo', headers: writeHeaders, payload: { running: false } });
+    assert.equal(stop.statusCode, 200, stop.body);
     assert.equal(stop.json().running, false);
     const unavailable = await app.inject({ method: 'POST', url: '/api/components/inventory/invoke', headers: writeHeaders, payload: { mode: 'real', input: { sku: 'WIDGET-1', quantity: 2 } } });
     assert.equal(unavailable.statusCode, 502);

@@ -2,13 +2,24 @@ import { Codex } from '@openai/codex-sdk';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { LoadedComponent } from './component.js';
 
 export interface ComponentResponse { status: number; body: unknown; execution?: { threadId?: string; model?: string; usage?: unknown } }
 export class SimulationError extends Error {}
 export interface Simulator { simulate(component: LoadedComponent, input: unknown, signal: AbortSignal, scenario?: string): Promise<ComponentResponse> }
 export class CodexSimulator implements Simulator {
-  constructor(private readonly codex = new Codex(), private readonly model = process.env.CODEX_MODEL) {}
+  constructor(private readonly codex = new Codex({
+    codexPathOverride: fileURLToPath(new URL('./codex-exec.mjs', import.meta.url)),
+    // Retain CLI authentication while preventing configured integrations from
+    // expanding a stateless simulation beyond its declared component context.
+    config: { project_doc_max_bytes: 0, features: {
+      shell_tool: false, apply_patch_freeform: false, apps: false, plugins: false,
+      browser_use: false, browser_use_external: false, computer_use: false,
+      multi_agent: false, view_image: false, image_generation: false, hooks: false,
+      memories: false, skill_search: false, skip_host_skill_discovery: true
+    } }
+  }), private readonly model = process.env.CODEX_MODEL) {}
   async simulate(component: LoadedComponent, input: unknown, signal: AbortSignal, scenario?: string): Promise<ComponentResponse> {
     const workingDirectory = await mkdtemp(join(tmpdir(), 'component-simulator-'));
     try {

@@ -1,0 +1,98 @@
+{
+  "id": "aws-s3",
+  "version": "1.0.0",
+  "description": "Model storing a small text object behind a JSON adapter.",
+  "context": [
+    "spec.md"
+  ],
+  "operation": {
+    "name": "aws_s3",
+    "path": "/aws/s3",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "content"
+      ]
+    },
+    "responses": {
+      "200": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "objectUri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bucket",
+          "key",
+          "objectUri",
+          "accepted"
+        ]
+      },
+      "403": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "503": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "unavailable": {
+      "description": "S3 is unavailable; return the documented 503."
+    },
+    "access-denied": {
+      "description": "The caller lacks object-write permission; return the documented 403."
+    }
+  }
+}

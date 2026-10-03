@@ -1,26 +1,31 @@
 {
   "name": "xentropy-tech",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Contract-driven software component simulation using Codex",
   "scripts": {
     "start": "node --import tsx src/platform/cli.ts",
-    "check": "tsc --noEmit && node --check web/app.js && node --check showcase/app.js && node --check scripts/build-showcase.mjs",
-    "test": "npm run test:core && npm run test:platform",
+    "check": "tsc --noEmit && node --check web/app.js && node --check showcase/app.js && node --check scripts/build-showcase.mjs && node --check web/builder.js",
+    "test": "npm run test:core && npm run test:platform && npm run test:hosting",
     "e2e": "npm run test:live",
     "start:component": "node --import tsx src/cli.ts",
-    "test:platform": "node --import tsx --test test/platform.test.ts",
+    "test:platform": "node --import tsx --test test/platform.test.ts test/workspaces.test.ts",
     "test:ui": "playwright test",
     "start:local": "XENTROPY_CODEX_AUTH=cli node --import tsx src/platform/cli.ts",
     "test:core": "node --import tsx --test test/runtime.test.ts",
     "test:live": "node --import tsx src/e2e.ts",
-    "build": "node scripts/build-showcase.mjs",
-    "evidence": "node --import tsx scripts/export-evidence.ts"
+    "build": "node scripts/build-core.mjs && node --import tsx scripts/build-showcase.mjs",
+    "evidence": "node --import tsx scripts/export-evidence.ts",
+    "build:core": "node scripts/build-core.mjs",
+    "test:hosting": "npm run build:core && node --import tsx --test test/hosting.test.ts test/hosting-access.test.ts",
+    "test:infrastructure": "node --import tsx scripts/test-infrastructure.ts",
+    "evidence:infrastructure": "node --import tsx scripts/export-infrastructure.ts"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",
     "@openai/codex-sdk": "0.160.0",
+    "@vercel/sandbox": "3.5.1",
     "ajv": "8.20.0",
     "fastify": "5.12.5",
     "jose": "^6.2.12"

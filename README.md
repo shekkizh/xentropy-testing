@@ -10,13 +10,48 @@ The smallest unit is a **stateless JSON operation**, exposed through both a
 native HTTP endpoint and a generic invocation API. The local UI lets humans
 compose workflows; coding agents can use the same APIs.
 
-The Vercel build produces a static showcase of recorded execution evidence
-for [xentropy-tech.vercel.app](https://xentropy-tech.vercel.app). It does not run inference or access local services.
-Live execution runs on your machine. See [architecture and phased plan](docs/architecture.md).
+The public website includes a **drag-and-drop flow builder**, the recorded live
+examples, and a downloadable Codex skill/plugin. Browser drafts stay on the
+user's device until explicitly exported or run. The local runtime supports
+ChatGPT/Codex login, user-selected models, agent registration, and atomic workspace
+imports. The optional hosted adapter runs the **same Codex core** inside Vercel
+Sandbox; it is disabled until an operator configures access and credentials.
+
+The repository remains private. The [minimal core package](docs/core.md) builds
+independently for a future open-source release; no package or source repository
+has been published. See [architecture and phased plan](docs/architecture.md) and [hosting/access](docs/hosting.md).
+
+## Build a flow
+
+Open `/builder` on the website or local runtime. Drag a component from the palette,
+use its **Add** button, or reorder steps with the keyboard controls. Select a step
+to edit inputs, upstream bindings, scenarios, expected status/body, and real vs
+simulated execution. Create components from your own schemas and selected text
+files. Import/export uses one versioned `xentropy-workspace` bundle shared by the
+UI and agent API. The local builder validates and saves the full bundle before
+starting a run. Choose a model per run; a platform default is only a suggestion.
+
+The library includes S3, EventBridge, Lambda, SQS, and HTTP webhook adapter
+contracts. Load **Document pipeline** for S3 → EventBridge → Lambda → SQS. These
+are scoped, stateless JSON contracts, not wire-compatible AWS emulators. Real AWS
+integration requires an authenticated adapter that implements the same JSON
+boundary. Simulation never writes an object, publishes a real message, or persists
+cloud state. On 2026-10-03 all four infrastructure steps passed actual Codex calls;
+the sanitized evidence is included in the public recorded examples.
+
+## Coding agents
+
+Fetch `/resources/skill.md`, or install the downloadable skill-only Codex plugin
+from `/agents`. The Python standard-library helper registers an agent against the
+local runtime and stores its token outside the repository with owner-only access.
+The same helper imports a workspace, selects a model, starts a run, and inspects
+its trace. Authentication tokens are hashed at rest on the runtime and revocable.
+No plugin-store publication or source-code access is required to download the
+integration instructions. See [the API reference](skills/xentropy-workflows/references/api.md).
 
 ## Start the platform
 
-Requires Node.js 24+, npm, macOS or Linux, and access to Codex.
+Requires access to this private alpha repository, Node.js 24+, npm, macOS or Linux, and access to Codex.
 
 ```sh
 git clone https://github.com/shekkizh/xentropy-tech.git
@@ -26,7 +61,7 @@ npx codex login
 npm run start:local
 ```
 
-Open **http://127.0.0.1:4317**. `start:local` sets `XENTROPY_CODEX_AUTH=cli` and
+Open **http://127.0.0.1:4317/builder** (or `/` for the original lab). `start:local` sets `XENTROPY_CODEX_AUTH=cli` and
 uses this machine's Codex CLI authentication. The simulation adapter ignores user
 configuration and starts ephemeral sessions: set `CODEX_MODEL` to explicitly
 select a model; otherwise Codex uses its built-in default. A model saved in your
@@ -130,7 +165,7 @@ does not resolve this platform-specific marker.
 
 A workflow step declares `component`, `mode`, `input`, optional `scenario`,
 optional `bindings`, and `expect`. Bindings copy top-level fields from earlier
-response bodies. Status, source, and selected body fields are asserted. Missing
+response bodies. Status and selected body fields are asserted. Source assertions are optional so the same behavioral checks can run against real or simulated implementations. Missing
 bindings and failed assertions stop execution. Nested paths, conditional edges,
 parallel execution, loops, and persisted simulated mutations are not supported.
 
@@ -189,10 +224,13 @@ native route's mode; it defaults to `simulate`.
 
 ```sh
 npm run check           # TypeScript and browser/build-script syntax
-npm test                # 19 deterministic runtime/platform tests; no inference
+npm test                # Deterministic runtime/platform/hosting tests; no inference
+python3 -B -m unittest discover -s test -p 'agent_helper_test.py'
 npx playwright install chromium
 npm run test:ui         # Desktop/mobile browser checks; no inference
 npm run test:live       # Five workflows using actual HTTP services and live Codex
+CODEX_MODEL=<chosen-id> node --import tsx scripts/test-infrastructure.ts
+npm run build:core      # Independent private @xentropy/core artifact
 ```
 
 Deterministic tests inject controlled simulator responses to check validation,
@@ -206,21 +244,23 @@ and writes `artifacts/e2e.json`. The report contains actual outputs, resolved
 inputs, trace metadata, fallback reasons, and timestamps. A failed or incomplete
 run must not be presented as a verified showcase.
 
-Verified on **2026-10-03**: all five live workflows passed using `gpt-6.1-sol`,
-including 15 actual Codex calls through the restricted adapter. The 19
-deterministic tests and two desktop/mobile browser tests also passed. The
+Verified on **2026-10-03**: all five checkout workflows and the infrastructure
+pipeline passed using `gpt-6.1-sol`, including 19 actual Codex calls through the
+restricted adapter. The 34 Node tests, seven agent-helper tests, and two desktop/mobile browser tests also passed. The
 published [evidence](showcase/evidence.json) records those specific cases; it does
 not establish generalized simulation fidelity.
 
 ```sh
-npm run evidence        # Export verified live report for the public viewer
-npm run build           # Build the static showcase into dist/
+npm run evidence                 # Export the verified checkout report
+npm run evidence:infrastructure  # Append the verified infrastructure report
+npm run build                    # Build core, builder, agent resources and evidence
 ```
 
-The static build requires verified evidence. Viewing the hosted page replays
-recorded results; it does not launch new tests. Deployment publishes only this
-viewer. The initial deployed application returned HTTP 500 during review; the
-static build separates that hosting concern from the local Codex runtime.
+The website build requires verified evidence. Its showcase replays recorded
+results; the builder creates editable drafts and runs them through a configured
+runtime. Deployment includes the builder, agent resources, recorded viewer, and
+optional hosted gateway. Hosted execution remains disabled until configured;
+the local runtime works with the user's Codex/ChatGPT login.
 
 GitHub Actions runs deterministic validation on pushes and pull requests. The
 manual **Real inventory and Codex simulation** workflow requires the

@@ -1,5 +1,8 @@
 node_modules/
+__pycache__/
+*.pyc
 .env
+.env.*
 
 artifacts/
 
@@ -12,3 +15,5 @@ dist/
 output/
 .local-data/
 .playwright-cli/
+
+dist-core/

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Xentropy Workflows"
+  short_description: "Build and test flows with swappable Codex components"
+  default_prompt: "Use $xentropy-workflows to build a flow from my service contracts and test it with simulated dependencies."

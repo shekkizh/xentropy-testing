@@ -1,0 +1,102 @@
+{
+  "id": "aws-lambda",
+  "version": "1.0.0",
+  "description": "Model a synchronous document-processing Lambda behind a JSON adapter.",
+  "context": [
+    "spec.md"
+  ],
+  "operation": {
+    "name": "aws_lambda",
+    "path": "/aws/lambda",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "functionName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "objectUri": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "source",
+            "objectUri"
+          ]
+        }
+      },
+      "required": [
+        "functionName",
+        "event"
+      ]
+    },
+    "responses": {
+      "200": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objectUri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "processed": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "objectUri",
+          "processed",
+          "message"
+        ]
+      },
+      "403": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "503": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "unavailable": {
+      "description": "Lambda invocation is unavailable; return the documented 503."
+    },
+    "function-error": {
+      "description": "The function failed; normalize the failure to503 service_unavailable."
+    }
+  }
+}

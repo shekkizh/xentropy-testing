@@ -68,11 +68,13 @@ test('platform enforces local session boundaries and runs real HTTP software wit
     const start = await app.inject({ method: 'POST', url: '/api/runs', headers: writeHeaders, payload: { workflow: realWorkflow } });
     assert.equal(start.statusCode, 202);
     let run;
-    for (let attempt = 0; attempt < 50; attempt++) {
+    // CI runners can take more than a second to finish real HTTP and disk I/O.
+    const deadline = Date.now() + 10_000;
+    do {
       run = (await app.inject({ url: `/api/runs/${start.json().id}`, headers: session })).json();
       if (run.state !== 'running') break;
-      await new Promise(resolve => setTimeout(resolve, 20));
-    }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
     assert.equal(run.state, 'passed');
     assert.equal(run.steps.inventory.result.trace.source, 'real');
     assert.deepEqual(run.steps.inventory.input, { sku: 'WIDGET-1', quantity: 2 });
@@ -116,11 +118,13 @@ test('explicit CLI provider keeps local sessions and records failures without cl
     const start = await app.inject({ method: 'POST', url: '/api/runs', headers: writeHeaders, payload: { workflow, model: 'codex-default' } });
     assert.equal(start.statusCode, 202);
     let run;
-    for (let attempt = 0; attempt < 50; attempt++) {
+    // CI runners can take more than a second to finish real HTTP and disk I/O.
+    const deadline = Date.now() + 10_000;
+    do {
       run = (await app.inject({ url: `/api/runs/${start.json().id}`, headers: session })).json();
       if (run.state !== 'running') break;
-      await new Promise(resolve => setTimeout(resolve, 20));
-    }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
     assert.equal(run.state, 'failed');
     assert.equal(run.provider, 'codex-cli');
     assert.equal(run.account, undefined);

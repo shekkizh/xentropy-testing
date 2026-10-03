@@ -8,7 +8,7 @@ export interface WorkflowStep {
   scenario?: string;
   input: Record<string, unknown>;
   bindings?: Record<string, { step: string; field: string }>;
-  expect: { status: number; source: 'real' | 'codex'; body?: Record<string, unknown> };
+  expect: { status: number; source?: 'real' | 'codex'; body?: Record<string, unknown> };
 }
 export interface Workflow { name: string; steps: WorkflowStep[] }
 export interface StepResult { status: number; body: Record<string, unknown>; trace: { source: string; [key: string]: unknown } }
@@ -21,7 +21,7 @@ const validate = ajv.compile({
         id: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,63}$' }, component: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,63}$' },
         mode: { enum: ['real', 'simulate', 'auto'] }, scenario: { type: 'string' }, input: { type: 'object' },
         bindings: { type: 'object', additionalProperties: { type: 'object', additionalProperties: false, required: ['step', 'field'], properties: { step: { type: 'string' }, field: { type: 'string' } } } },
-        expect: { type: 'object', additionalProperties: false, required: ['status', 'source'], properties: { status: { type: 'integer', minimum: 200, maximum: 599 }, source: { enum: ['real', 'codex'] }, body: { type: 'object' } } }
+        expect: { type: 'object', additionalProperties: false, required: ['status'], properties: { status: { type: 'integer', minimum: 200, maximum: 599 }, source: { enum: ['real', 'codex'] }, body: { type: 'object' } } }
       }
     } }
   }
@@ -53,7 +53,7 @@ export async function executeWorkflow(workflow: Workflow, invoke: (step: Workflo
         Object.defineProperty(input, field, { value: previous.body[binding.field], enumerable: true, configurable: true, writable: true });
       }
       result = await invoke(step, input);
-      if (result.status !== step.expect.status || result.trace?.source !== step.expect.source) throw new Error(`Step ${step.id}: expected ${step.expect.status}/${step.expect.source}, got ${result.status}/${result.trace?.source}`);
+      if (result.status !== step.expect.status || (step.expect.source !== undefined && result.trace?.source !== step.expect.source)) throw new Error(`Step ${step.id}: expected ${step.expect.status}/${step.expect.source ?? "either source"}, got ${result.status}/${result.trace?.source}`);
       for (const [key, value] of Object.entries(step.expect.body ?? {})) {
         if (!Object.hasOwn(result.body, key) || !isDeepStrictEqual(result.body[key], value)) throw new Error(`Step ${step.id}: unexpected body field ${key}`);
       }

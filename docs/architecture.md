@@ -27,9 +27,11 @@ starter, not a fixed catalog of service behavior. A user should be able to:
 Selected context and the reviewed contract form a versioned component package.
 Contract changes should surface incompatible bindings before execution. The UI
 and agent-facing API should expose the same create, connect, configure, and run
-operations. Context-assisted contract drafting and compatibility preflight are
-planned authoring improvements, not capabilities established by the recorded
-starter runs.
+operations. The editor now supports drag-and-drop composition, file attachment, contract
+editing, model selection, and portable bundle import/export. Imports validate
+contracts and declared dependency fields before replacing a workspace. Automatic
+contract drafting from prose and deeper schema compatibility checks remain
+planned improvements.
 
 ## Reviewed baseline and resulting scope
 
@@ -48,9 +50,9 @@ actual Codex calls and connections to developer services. A live report's
 `passed` flag and individual traces are the evidence for that execution; the
 architecture itself does not establish that any particular live run passed.
 
-On **2026-10-03**, all five live workflows passed through 15 actual Codex calls
-using `gpt-6.1-sol`. The 19 deterministic tests, two desktop/mobile browser tests,
-and static showcase build also passed. The [published evidence](../showcase/evidence.json)
+On **2026-10-03**, all five checkout workflows and the infrastructure pipeline
+passed through 19 actual Codex calls using `gpt-6.1-sol`. The 34 Node tests,
+seven agent-helper tests, two desktop/mobile browser tests, and website build also passed. The [published evidence](../showcase/evidence.json)
 records those focused cases; broader fidelity remains an evaluation task.
 
 ## Smallest useful component
@@ -119,8 +121,9 @@ the same component contracts can execute with no real dependency running.
 
 The local platform persists workflow/run records, snapshots loaded components for
 an active run, records resolved inputs and actual outputs, and exposes native and
-generic HTTP APIs. The UI and coding agents share those APIs. It does not yet
-expose an MCP server; an agent integration can wrap the HTTP calls as its tools.
+generic HTTP APIs. The UI and coding agents share those APIs. A downloadable Codex skill-only plugin and Python helper provide agent
+registration, scoped credentials, imports, model selection, and bounded run
+polling. A native MCP server remains a separate adapter.
 
 ## Execution evidence and hosting
 
@@ -135,13 +138,15 @@ There are three distinct validation surfaces:
 [The live suite](../src/e2e.ts) also probes the native inventory API and writes
 `artifacts/e2e.json`. Its report retains the workflow and resolved inputs so a
 reader can follow each dependency. Publishing should export only verified,
-non-sensitive example evidence. The static Vercel build consumes that export;
-viewers inspect a recording rather than trigger authenticated inference.
+non-sensitive example evidence. The Vercel website includes a browser-local flow builder, template library,
+agent resources, and recorded evidence. The optional authenticated Vercel Sandbox
+API runs the same Codex core when explicitly configured; it is disabled by
+default. See [hosting and access](hosting.md).
 
 The local server remains a long-lived process because it owns account sessions,
-Codex child processes, cancellable runs, and local dependency connections. Moving
-that execution into hosted infrastructure is a separate feature, not a change to
-the static showcase's deployment configuration.
+Codex child processes, cancellable runs, and local dependency connections. The
+optional hosted gateway instead creates an isolated Vercel Sandbox per workflow
+and runs the same compiled Codex core there, with separate operator credentials.
 
 ## Phased plan
 
@@ -149,7 +154,7 @@ the static showcase's deployment configuration.
 | --- | --- |
 | **1. Component boundary — implemented** | One contract/context package, strict validation, native and generic APIs, real/simulate/auto routing, explicit fallback, cancellation, source/revision trace. Deterministic tests cover each boundary. |
 | **2. Concrete workflow — implemented and verified for starter cases** | Four components, checkout joins three upstream outputs, five experiments, editable local UI, CLI and ChatGPT authorization paths. The 2026-10-03 CLI live report demonstrates the $57 quote, expected 503/409 outcomes, identified fallback, and all-simulated execution. This run does not independently verify the browser ChatGPT authorization path. |
-| **2a. User-authored replacement workflow — next product milestone** | Create a fresh component from user-provided context, review its contract, connect a new flow, and select real/simulate/auto per step through the UI and API. Acceptance: a non-checkout flow runs fully simulated, then runs with one dependency replaced by a real endpoint using unchanged bindings and assertions. Show context provenance, contract compatibility errors, execution source, and fallback reasons. |
+| **2a. User-authored replacement workflow — implemented locally** | Create a fresh component from user-provided context, review its contract, connect a new flow, and select real/simulate/auto per step through the UI and API. Acceptance: a non-checkout flow runs fully simulated, then runs with one dependency replaced by a real endpoint using unchanged bindings and assertions. Show context provenance, contract compatibility errors, execution source, and fallback reasons. |
 | **3. Reproducible evaluation — next** | Versioned test datasets, repeated live runs, schema-valid-but-wrong failure analysis, pinned model selection, cost/latency summaries, and regression comparisons tied to component revisions. Define pass rates per behavior instead of treating one successful trace as fidelity. |
 | **4. Workflow extensions — after evaluation** | Nested bindings and explicit conditional edges first; then bounded parallel execution. Specify error propagation, skipped-step semantics, and cancellation before implementing each feature. Preserve the existing sequential format as a supported subset. |
 | **5. Integration and state — separate opt-in extensions** | Generate agent/MCP tool adapters from contracts; add context import with provenance; add durable simulated state only with explicit state transitions, reset/isolation rules, and idempotency. Multi-user hosted workers require identity isolation, secret handling, quotas, and durable execution design. |
@@ -159,3 +164,18 @@ exercise boundary inputs, conflicting context, output mismatch, and upstream
 failures across model runs. Extend workflow syntax only when a
 concrete integration needs it. Keep production requests, simulated responses,
 and recorded evidence distinguishable in every API and UI.
+
+## Core and commercial boundary
+
+`npm run build:core` emits the independently installable private `@xentropy/core`
+package. Its six modules and three dependencies cover contracts, Codex execution,
+routing, schemas, and workflow assertions. The website, credentials, registration,
+workspace persistence, sandbox provisioning, and usage collection are separate.
+The source remains private now; the core is intended for a future open-source
+release. No billing is implemented.
+
+The infrastructure starter connects S3 → EventBridge → Lambda → SQS through narrow
+JSON adapter contracts, with a generic HTTP webhook also in the library. Four
+actual Codex invocations passed the normal document pipeline on 2026-10-03. These
+receipts are simulated responses, not evidence of AWS resource creation. A real
+implementation supplies an authenticated adapter behind the same contract.

@@ -1,0 +1,80 @@
+{
+  "id": "http-webhook",
+  "version": "1.0.0",
+  "description": "Model sending a notification to a configured webhook.",
+  "context": [
+    "spec.md"
+  ],
+  "operation": {
+    "name": "http_webhook",
+    "path": "/http/webhook",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "topic",
+        "message"
+      ]
+    },
+    "responses": {
+      "200": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1
+          },
+          "delivered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "topic",
+          "delivered"
+        ]
+      },
+      "403": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "503": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "unavailable": {
+      "description": "The dependency is unavailable for this request. Return status 503 with error service_unavailable."
+    }
+  }
+}

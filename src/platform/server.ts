@@ -10,6 +10,10 @@ import { ComponentRuntime, InvocationError } from '../runtime.js';
 import { executeWorkflow, validateWorkflow, WorkflowFailure, type Workflow, type StepResult } from '../workflow.js';
 import { loadComponent } from '../component.js';
 import { createExperiments } from '../experiments.js';
+import { SANDBOX_POLICY } from '../sandbox.js';
+import { templateLibrary } from '../templates.js';
+import { AgentRegistry } from './agents.js';
+import { importWorkspace, type WorkspaceBundle } from './workspaces.js';
 import { inventoryService } from '../../examples/inventory/service.js';
 
 export interface RunRecord {
@@ -42,6 +46,7 @@ export async function createPlatform(options: { directory: string; port: number;
   const cookie = randomBytes(32).toString('hex');
   const csrf = randomBytes(32).toString('hex');
   const auth = new AuthManager(directory); await auth.init();
+  const agents = new AgentRegistry(directory); await agents.init();
   const catalog = new Catalog(join(directory, 'components')); await catalog.init();
   const workflowFile = join(directory, 'workflow.json');
   const starterWorkflow: Workflow = JSON.parse(await readFile(new URL('../../workflows/checkout.json', import.meta.url), 'utf8'));
@@ -78,7 +83,14 @@ export async function createPlatform(options: { directory: string; port: number;
     return snapshot;
   }
   const guardIdle = () => { if (active || busy) throw new InvocationError(409, 'busy', 'Wait for the current run or operation to finish.'); };
+  async function catalogSnapshot() {
+    if (busy) throw new InvocationError(409, 'busy', 'A workspace change is in progress. Retry shortly.');
+    busy = true;
+    try { return { workflow: structuredClone(workflow), components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }; }
+    finally { busy = false; }
+  }
   function simulation(needsCodex: boolean, requestedModel?: string): { simulator: Simulator; model?: string; account?: string } {
+    if (requestedModel !== undefined && (typeof requestedModel !== 'string' || requestedModel.length > 200)) throw new InvocationError(400, 'invalid_model', 'Choose a valid model ID.');
     const model = requestedModel?.trim();
     if (cliAuth) {
       const selectedModel = model && model !== 'codex-default' ? model : configuredModel;
@@ -95,6 +107,12 @@ export async function createPlatform(options: { directory: string; port: number;
     reply.header('referrer-policy', 'no-referrer');
     reply.header('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     if (!request.url.startsWith('/api/')) return;
+    if (request.method === 'GET' && request.url === '/api/register') return;
+    const agent = agents.authenticate(request.headers.authorization);
+    if (agent && /^\/api\/(components|workflow|workspaces|runs|native|models|agents\/me|capabilities)(\/|\?|$)/.test(request.url)) {
+      if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ error: 'Unexpected request origin.' });
+      return;
+    }
     const cookies = request.headers.cookie?.split(';').map(v => v.trim()) ?? [];
     if (!cookies.some(v => same(v, `xentropy=${cookie}`))) return reply.code(401).send({ error: 'Open the platform to start a local session.' });
     if (!['GET', 'HEAD'].includes(request.method)) {
@@ -106,8 +124,32 @@ export async function createPlatform(options: { directory: string; port: number;
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
     return reply.type('text/html').send(await readFile(new URL('../../web/index.html', import.meta.url), 'utf8'));
   });
-  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
-  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, workflow, experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
+  app.get('/builder', async (_request, reply) => {
+    reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
+    return reply.type('text/html').send(await readFile(new URL('../../web/builder.html', import.meta.url), 'utf8'));
+  });
+  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css'], ['builder.js', 'text/javascript'], ['builder.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
+  app.get('/resources/xentropy_agent.py', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/scripts/xentropy_agent.py', import.meta.url), 'utf8')));
+  app.get('/agents', async (_request, reply) => reply.redirect('https://xentropy-tech.vercel.app/agents'));
+  app.get('/resources/skill.md', async (_request, reply) => reply.type('text/plain').send((await readFile(new URL('../../skills/xentropy-workflows/SKILL.md', import.meta.url), 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)')));
+  app.get('/resources/api-reference.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/references/api.md', import.meta.url), 'utf8')));
+  app.get('/templates.json', async () => templateLibrary());
+  app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, sandbox: SANDBOX_POLICY, modelSelection: 'user', billing: false, workspaceFormat: { format: 'xentropy-workspace', version: 1 } }));
+  app.get('/api/usage', async () => ({ scope: 'this-local-workspace', registeredAgents: agents.list().filter(a => !a.revokedAt).length, retainedRuns: runs.length, retention: 100, passedRuns: runs.filter(r => r.state === 'passed').length, mixedRuns: runs.filter(r => r.workflow.steps.some(s => s.mode === 'real') && r.workflow.steps.some(s => s.mode !== 'real')).length, fallbackSteps: runs.flatMap(r => Object.values(r.steps)).filter(s => s.result?.trace.fallbackReason).length, billing: false }));
+  app.get('/api/register', async () => ({ name: 'Xentropy', version: 1, execution: 'local-codex', registration: { method: 'POST', path: '/api/register', fields: { name: '2–64 lowercase letters, numbers, hyphens' }, session: 'GET /builder, then GET /api/bootstrap with its cookie. Send x-xentropy-csrf for registration.' }, skill: '/resources/skill.md', api: '/resources/api-reference.md', workspaceFormat: 'xentropy-workspace', billing: false }));
+  app.post<{ Body: { name: string } }>('/api/register', async ({ body }, reply) => {
+    guardIdle(); busy = true;
+    try { return reply.code(201).send(await agents.register(body?.name)); } finally { busy = false; }
+  });
+  app.get('/api/agents/me', async ({ headers }, reply) => agents.authenticate(headers.authorization) ?? reply.code(401).send({ error: 'Provide an agent bearer token.' }));
+  app.get('/api/agents', async () => agents.list());
+  app.post<{ Params: { id: string } }>('/api/agents/:id/revoke', async ({ params }) => { guardIdle(); busy = true; try { return await agents.revoke(params.id); } finally { busy = false; } });
+  app.get('/api/workspaces/export', async () => ({ format: 'xentropy-workspace', version: 1, ...await catalogSnapshot() }));
+  app.post<{ Body: WorkspaceBundle }>('/api/workspaces/import', async ({ body }) => {
+    guardIdle(); busy = true;
+    try { workflow = await importWorkspace(directory, body); return { imported: true, components: body.components.length, workflow }; } finally { busy = false; }
+  });
+  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, sandbox: SANDBOX_POLICY, ...await catalogSnapshot(), experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), demo: { running: realRunning } }));
   app.get('/api/auth', async () => auth.status());
   app.post<{ Body: { account?: string } }>('/api/auth/start', async ({ body }) => { guardIdle(); return { url: await auth.begin(`${origin}/auth/callback`, body?.account) }; });
   app.get<{ Querystring: Record<string, string> }>('/auth/callback', async (request, reply) => {
@@ -119,15 +161,18 @@ export async function createPlatform(options: { directory: string; port: number;
   app.post<{ Body: { account: string } }>('/api/auth/select', async ({ body }) => { guardIdle(); await auth.select(body.account); return auth.status(); });
   app.post<{ Body: { account: string } }>('/api/auth/logout', async ({ body }) => { guardIdle(); busy = true; try { return await auth.logout(body.account); } finally { busy = false; } });
   app.get('/api/models', async () => cliAuth ? [{ id: configuredModel ?? 'codex-default', name: configuredModel ?? 'Codex default (or set CODEX_MODEL)' }] : auth.models(auth.activeAccount()));
-  app.get('/api/components', async () => Promise.all((await catalog.ids()).map(id => catalog.get(id))));
+  app.get('/api/components', async () => (await catalogSnapshot()).components);
   app.post<{ Body: ComponentPackage }>('/api/components', async ({ body }) => {
     guardIdle(); busy = true;
     try { return await catalog.save(body); } finally { busy = false; }
   });
   app.get('/api/workflow', async () => workflow);
   app.put<{ Body: Workflow }>('/api/workflow', async ({ body }) => {
-    guardIdle(); validateWorkflow(body); for (const step of body.steps) await catalog.load(step.component);
-    await saveJson(workflowFile, body); workflow = body; return workflow;
+    guardIdle(); busy = true;
+    try {
+      validateWorkflow(body); for (const step of body.steps) await catalog.load(step.component);
+      await saveJson(workflowFile, body); workflow = body; return workflow;
+    } finally { busy = false; }
   });
   app.get('/api/runs', async () => visibleRuns());
   app.get<{ Params: { id: string } }>('/api/runs/:id', async ({ params }, reply) => {

@@ -41,5 +41,5 @@ try {
   $('evidence-note').textContent = `Verified ${new Date(evidence.generatedAt).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})} · ${evidence.runs.length} live workflows · recorded responses, not a new model invocation. These runs verify the displayed cases, not general behavioral fidelity.`;
   render();
 } catch(error) {
-  $('evidence-note').textContent = error.message + ' Clone the project and run npm run test:live to produce your own trace.';
+  $('evidence-note').textContent = error.message + ' Open the flow builder to create a workflow.';
 }

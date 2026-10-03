@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { simulationPrompt, SimulationError, type Simulator, type ComponentResponse } from '../codex.js';
 import type { LoadedComponent } from '../component.js';
 import { AuthError, type AuthManager } from './auth.js';
+import { APP_SERVER_SANDBOX, SANDBOX_POLICY, simulationConfigArguments } from '../sandbox.js';
 const codexCli = createRequire(import.meta.url).resolve('@openai/codex/bin/codex.js');
 // Each request gets its own process, workspace and user token. No shared Codex login.
 export class PlanSimulator implements Simulator {
@@ -23,10 +24,9 @@ export class PlanSimulator implements Simulator {
       'model_providers.openai_chatgpt_plan.env_key="XENTROPY_ACCESS_TOKEN"',
       'model_providers.openai_chatgpt_plan.wire_api="responses"',
       'model_providers.openai_chatgpt_plan.requires_openai_auth=false',
-      'model_providers.openai_chatgpt_plan.supports_websockets=false', 'web_search="disabled"',
-      'features.shell_tool=false', 'features.apply_patch_freeform=false'
+      'model_providers.openai_chatgpt_plan.supports_websockets=false'
     ];
-    const child = spawn(process.execPath, [codexCli, 'app-server', '--listen', 'stdio://', ...config.flatMap(c => ['-c', c])], {
+    const child = spawn(process.execPath, [codexCli, 'app-server', '--listen', 'stdio://', ...config.flatMap(c => ['-c', c]), ...simulationConfigArguments()], {
       cwd: directory, env: { ...process.env, XENTROPY_ACCESS_TOKEN: token, CODEX_HOME: join(directory, 'codex') }, stdio: ['pipe', 'pipe', 'pipe']
     });
     // Stderr can contain prompts or provider details. Do not expose it to the UI.
@@ -58,6 +58,7 @@ export class PlanSimulator implements Simulator {
     child.stdin.on('error', () => stop(new SimulationError('Codex connection closed.')));
     const abort = () => { stop(new SimulationError('Codex run cancelled or timed out.')); child.kill(); };
     signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
     lines.on('line', line => {
       try {
         const message = JSON.parse(line);
@@ -76,17 +77,18 @@ export class PlanSimulator implements Simulator {
           if (message.params.turn.status !== 'completed') return stop(new SimulationError('Codex turn failed or was interrupted. Check plan usage and model access.'));
           const item = message.params.turn.items?.findLast((i: any) => i.type === 'agentMessage');
           const response = JSON.parse(item?.text ?? finalText) as ComponentResponse;
-          complete({ ...response, execution: { threadId, model: this.model, usage } });
+          complete({ ...response, execution: { threadId, model: this.model, usage, sandbox: SANDBOX_POLICY } });
         }
       } catch { stop(new SimulationError('Codex returned an invalid protocol message or response.')); }
     });
     try {
       await request('initialize', { clientInfo: { name: 'Xentropy', title: 'Xentropy', version: '0.2.0' }, capabilities: { experimentalApi: false } });
       send({ method: 'initialized' });
-      const thread = await request('thread/start', { model: this.model, modelProvider: 'openai_chatgpt_plan', cwd: directory, sandbox: 'read-only', approvalPolicy: 'never', ephemeral: true });
+      const thread = await request('thread/start', { model: this.model, modelProvider: 'openai_chatgpt_plan', cwd: directory,
+        sandbox: SANDBOX_POLICY.sandboxMode, approvalPolicy: SANDBOX_POLICY.approvalPolicy, ephemeral: true });
       threadId = thread.thread.id;
       const { prompt, outputSchema } = simulationPrompt(component, input, scenario);
-      await request('turn/start', { threadId, input: [{ type: 'text', text: prompt }], outputSchema });
+      await request('turn/start', { threadId, input: [{ type: 'text', text: prompt }], outputSchema, sandboxPolicy: APP_SERVER_SANDBOX });
       return await completion;
     } finally {
       signal.removeEventListener('abort', abort); stopped = true; lines.close();

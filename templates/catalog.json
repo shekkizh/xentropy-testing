@@ -1,0 +1,62 @@
+[
+  {
+    "id": "aws-s3",
+    "title": "Amazon S3 \u00b7 Put object",
+    "category": "AWS",
+    "exampleInput": {
+      "bucket": "demo-documents",
+      "key": "reports/q3.txt",
+      "content": "Quarterly report"
+    },
+    "integration": "JSON adapter required for real execution",
+    "source": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html"
+  },
+  {
+    "id": "aws-eventbridge",
+    "title": "Amazon EventBridge \u00b7 Publish event",
+    "category": "AWS",
+    "exampleInput": {
+      "bus": "documents",
+      "source": "documents.uploaded",
+      "objectUri": "s3://demo-documents/reports/q3.txt"
+    },
+    "integration": "JSON adapter required for real execution",
+    "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutEvents.html"
+  },
+  {
+    "id": "aws-lambda",
+    "title": "AWS Lambda \u00b7 Invoke processor",
+    "category": "AWS",
+    "exampleInput": {
+      "functionName": "process-document",
+      "event": {
+        "source": "documents.uploaded",
+        "objectUri": "s3://demo-documents/reports/q3.txt"
+      }
+    },
+    "integration": "JSON adapter required for real execution",
+    "source": "https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html"
+  },
+  {
+    "id": "aws-sqs",
+    "title": "Amazon SQS \u00b7 Send message",
+    "category": "AWS",
+    "exampleInput": {
+      "queue": "processed-documents",
+      "message": "Processed s3://demo-documents/reports/q3.txt"
+    },
+    "integration": "JSON adapter required for real execution",
+    "source": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html"
+  },
+  {
+    "id": "http-webhook",
+    "title": "HTTP webhook \u00b7 Deliver notification",
+    "category": "Common services",
+    "exampleInput": {
+      "topic": "document.processed",
+      "message": "Document ready"
+    },
+    "integration": "JSON adapter required for real execution",
+    "source": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/POST"
+  }
+]

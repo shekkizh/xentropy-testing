@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stat } from 'node:fs/promises';
 import { loadComponent, type ComponentDefinition } from '../src/component.js';
-import { simulationPrompt, type ComponentResponse, type Simulator } from '../src/codex.js';
+import { CodexSimulator, simulationPrompt, type ComponentResponse, type Simulator } from '../src/codex.js';
+import { SANDBOX_POLICY } from '../src/sandbox.js';
 import { ComponentRuntime, InvocationError } from '../src/runtime.js';
 import { executeWorkflow, validateWorkflow, WorkflowFailure, type Workflow, type StepResult } from '../src/workflow.js';
 
@@ -166,6 +168,41 @@ test('caller cancellation during simulation retains the original cancellation re
   await assert.rejects(new ComponentRuntime(await inventory(), implementation, noFetch).invoke(input, { signal: controller.signal }), error => error === reason);
 });
 
+test('Codex calls use fresh read-only workspaces, publish policy and clean up on success and failure', async () => {
+  const workspaces: string[] = [];
+  let fail = false;
+  const failure = new Error('Provider rejected the turn');
+  const codex = new CodexSimulator({ startThread(options) {
+    assert.equal(options.sandboxMode, 'read-only');
+    assert.equal(options.approvalPolicy, 'never');
+    assert.equal(options.networkAccessEnabled, false);
+    assert.equal(options.webSearchMode, 'disabled');
+    assert.equal(Object.hasOwn(options, 'additionalDirectories'), false);
+    assert.ok(options.workingDirectory);
+    workspaces.push(options.workingDirectory);
+    return { id: 'test-thread', run: async (_prompt, turn) => {
+      assert.ok((await stat(options.workingDirectory!)).isDirectory());
+      assert.ok(turn?.signal);
+      if (fail) throw failure;
+      return { items: [], finalResponse: JSON.stringify({ status: 200, body: available,
+        execution: { sandbox: { sandboxMode: 'danger-full-access' } } }),
+        usage: { input_tokens: 1, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 } };
+    } };
+  } }, 'test-model');
+  const loaded = await inventory();
+  const result = await new ComponentRuntime(loaded, codex, noFetch).invoke(input);
+  assert.deepEqual(result.trace.execution?.sandbox, SANDBOX_POLICY);
+  assert.equal(result.trace.execution?.sandbox?.hostedTenantIsolation, false);
+  assert.equal(result.trace.execution?.model, 'test-model');
+  fail = true;
+  await assert.rejects(codex.simulate(loaded, input, new AbortController().signal), error => error === failure);
+  assert.equal(new Set(workspaces).size, 2);
+  for (const workspace of workspaces) await assert.rejects(stat(workspace), { code: 'ENOENT' });
+  const controller = new AbortController(); controller.abort(failure);
+  await assert.rejects(codex.simulate(loaded, input, controller.signal), error => error === failure);
+  assert.equal(workspaces.length, 2, 'cancelled requests must not create another Codex thread');
+});
+
 function workflow(): Workflow {
   return { name: 'Dependencies', steps: [
     { id: 'inventory', component: 'inventory', mode: 'real', input, expect: { status: 200, source: 'real' } },
@@ -231,4 +268,14 @@ test('workflow validation rejects duplicate steps and forward references before 
   const forward = workflow();
   forward.steps[0].bindings = { sku: { step: 'checkout', field: 'sku' } };
   assert.throws(() => validateWorkflow(forward), /earlier step/);
+});
+
+
+test('behavior assertions can remain unchanged when a workflow implementation is replaced', async () => {
+  const workflow = { name: 'interchangeable', steps: [{ id: 'service', component: 'inventory', mode: 'simulate' as const, input: {}, expect: { status: 200, body: { value: 3 } } }] };
+  for (const source of ['codex', 'real']) {
+    const result = await executeWorkflow(workflow, async () => ({ status: 200, body: { value: 3 }, trace: { source } }));
+    assert.equal(result.passed, true);
+  }
+  await assert.rejects(executeWorkflow(workflow, async () => ({ status: 200, body: { value: 4 }, trace: { source: 'real' } })), /unexpected body field/);
 });

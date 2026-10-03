@@ -4,31 +4,42 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LoadedComponent } from './component.js';
+import { SANDBOX_POLICY, SIMULATION_CONFIG, simulationThreadOptions, type SimulationThreadOptions } from './sandbox.js';
 
-export interface ComponentResponse { status: number; body: unknown; execution?: { threadId?: string; model?: string; usage?: unknown } }
+/** Provider-reported evidence, not a request to widen an execution policy. */
+export interface ExecutionMetadata {
+  threadId?: string;
+  model?: string;
+  usage?: unknown;
+  sandbox?: Readonly<Record<string, unknown>>;
+}
+export interface ComponentResponse { status: number; body: unknown; execution?: ExecutionMetadata }
 export class SimulationError extends Error {}
 export interface Simulator { simulate(component: LoadedComponent, input: unknown, signal: AbortSignal, scenario?: string): Promise<ComponentResponse> }
+// Expose only the SDK surface this adapter uses. Keeping these structural types
+// local avoids leaking unrelated SDK declarations into core consumers.
+type SimulationClient = {
+  startThread(options: SimulationThreadOptions): {
+    readonly id: string | null;
+    run(prompt: string, options: { outputSchema: unknown; signal: AbortSignal }): Promise<{ finalResponse: string; usage?: unknown }>;
+  };
+};
 export class CodexSimulator implements Simulator {
-  constructor(private readonly codex = new Codex({
+  constructor(private readonly codex: SimulationClient = new Codex({
     codexPathOverride: fileURLToPath(new URL('./codex-exec.mjs', import.meta.url)),
     // Retain CLI authentication while preventing configured integrations from
     // expanding a stateless simulation beyond its declared component context.
-    config: { project_doc_max_bytes: 0, features: {
-      shell_tool: false, apply_patch_freeform: false, apps: false, plugins: false,
-      browser_use: false, browser_use_external: false, computer_use: false,
-      multi_agent: false, view_image: false, image_generation: false, hooks: false,
-      memories: false, skill_search: false, skip_host_skill_discovery: true
-    } }
+    config: SIMULATION_CONFIG
   }), private readonly model = process.env.CODEX_MODEL) {}
   async simulate(component: LoadedComponent, input: unknown, signal: AbortSignal, scenario?: string): Promise<ComponentResponse> {
+    signal.throwIfAborted();
     const workingDirectory = await mkdtemp(join(tmpdir(), 'component-simulator-'));
     try {
-      const thread = this.codex.startThread({ model: this.model, workingDirectory,
-        skipGitRepoCheck: true, sandboxMode: 'read-only', approvalPolicy: 'never',
-        networkAccessEnabled: false, webSearchMode: 'disabled' });
+      signal.throwIfAborted();
+      const thread = this.codex.startThread(simulationThreadOptions(workingDirectory, this.model));
       const { prompt, outputSchema } = simulationPrompt(component, input, scenario);
       const turn = await thread.run(prompt, { outputSchema, signal });
-      return { ...JSON.parse(turn.finalResponse), execution: { threadId: thread.id ?? undefined, model: this.model, usage: turn.usage } } as ComponentResponse;
+      return { ...JSON.parse(turn.finalResponse), execution: { threadId: thread.id ?? undefined, model: this.model, usage: turn.usage, sandbox: SANDBOX_POLICY } } as ComponentResponse;
     } finally { await rm(workingDirectory, { recursive: true, force: true }); }
   }
 }

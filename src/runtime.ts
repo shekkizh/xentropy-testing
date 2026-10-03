@@ -28,22 +28,25 @@ export class ComponentRuntime {
       if (mode !== 'simulate') {
         const real = definition.real;
         if (!real) throw new InvocationError(400, 'missing_real', 'No real service configured');
-        let upstream: Response | undefined;
         const signal = AbortSignal.any([AbortSignal.timeout(real.timeoutMs), ...(options.signal ? [options.signal] : [])]);
         try {
-          upstream = await this.fetcher(real.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal, redirect: 'error' });
-        } catch {
-          options.signal?.throwIfAborted();
-          fallbackReason = signal.aborted ? 'upstream_timeout' : 'upstream_unreachable';
-        }
-        if (upstream) {
+          const upstream = await this.fetcher(real.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal, redirect: 'error' });
           if (mode === 'auto' && real.fallbackStatuses.includes(upstream.status)) {
             fallbackReason = `upstream_status_${upstream.status}`;
             await upstream.body?.cancel();
           } else {
             try { realResponse = { status: upstream.status, body: await upstream.json() }; }
-            catch { throw new InvocationError(502, 'invalid_upstream_response', 'Real service did not return JSON'); }
+            catch (error) {
+              // Fetch resolves at the headers. Its timeout must also cover reading
+              // the body, while malformed JSON must never become a fallback.
+              if (signal.aborted) throw error;
+              throw new InvocationError(502, 'invalid_upstream_response', 'Real service did not return JSON');
+            }
           }
+        } catch (error) {
+          options.signal?.throwIfAborted();
+          if (error instanceof InvocationError) throw error;
+          fallbackReason ??= signal.aborted ? 'upstream_timeout' : 'upstream_unreachable';
         }
         if (fallbackReason && (mode === 'real' || !real.safeToFallback)) {
           throw new InvocationError(502, fallbackReason, 'Real service failed; simulation fallback is not enabled for this call');
@@ -53,7 +56,10 @@ export class ComponentRuntime {
       else {
         const signal = AbortSignal.any([AbortSignal.timeout(120000), ...(options.signal ? [options.signal] : [])]);
         try { response = await this.simulator.simulate(this.component, input, signal, scenario); }
-        catch (error) { throw new InvocationError(signal.aborted ? 504 : 502, 'simulation_failed', error instanceof SimulationError ? error.message : 'Codex did not produce a valid response'); }
+        catch (error) {
+          options.signal?.throwIfAborted();
+          throw new InvocationError(signal.aborted ? 504 : 502, 'simulation_failed', error instanceof SimulationError ? error.message : 'Codex did not produce a valid response');
+        }
         source = 'codex';
       }
     }

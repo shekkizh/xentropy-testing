@@ -23,7 +23,7 @@ jobs:
             echo 'Configure the CODEX_API_KEY repository secret. This test requires live Codex; there is no mock fallback.'
             exit 1
           fi
-          npm test
+          npm run test:live
       - uses: actions/upload-artifact@v4
         if: always()
         with:

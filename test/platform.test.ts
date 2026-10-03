@@ -51,12 +51,20 @@ test('platform enforces local session boundaries and runs real HTTP software wit
     const cookie = String(home.headers['set-cookie']).split(';')[0];
     const session = { ...host, cookie };
     const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
+    assert.deepEqual(bootstrap.runtime, { provider: 'chatgpt-plan', requiresConnection: true, model: null });
+    assert.deepEqual(bootstrap.components.map((c: { definition: { id: string } }) => c.definition.id).sort(), ['checkout', 'inventory', 'pricing', 'shipping']);
+    assert.deepEqual(bootstrap.experiments.map((e: { id: string }) => e.id), ['normal', 'carrier-outage', 'stock-shortage', 'inventory-fallback', 'all-simulated']);
+    for (const experiment of bootstrap.experiments) validateWorkflow(experiment.workflow);
+    assert.equal((await app.inject({ url: '/api/models', headers: session })).statusCode, 401);
     const writeHeaders = { ...session, 'x-xentropy-csrf': bootstrap.csrf };
     assert.equal((await app.inject({ method: 'POST', url: '/api/auth/start', headers: session, payload: {} })).statusCode, 403);
     assert.equal((await app.inject({ method: 'POST', url: '/api/auth/start', headers: { ...writeHeaders, origin: 'https://attacker.example' }, payload: {} })).statusCode, 403);
     const live = await app.inject({ method: 'POST', url: '/api/runs', headers: writeHeaders, payload: { workflow: bootstrap.workflow, model: 'any' } });
     assert.equal(live.statusCode, 401); assert.match(live.json().error, /ChatGPT/);
-    const realWorkflow = { name: 'Actual inventory HTTP check', steps: [bootstrap.workflow.steps[0]] };
+    const realWorkflow = { name: 'Actual inventory HTTP checks with dependency binding', steps: [bootstrap.workflow.steps[0], {
+      id: 'followup', component: 'inventory', mode: 'real', input: { quantity: 1 },
+      bindings: { sku: { step: 'inventory', field: 'sku' } }, expect: { status: 200, source: 'real' },
+    }] };
     const start = await app.inject({ method: 'POST', url: '/api/runs', headers: writeHeaders, payload: { workflow: realWorkflow } });
     assert.equal(start.statusCode, 202);
     let run;
@@ -67,6 +75,8 @@ test('platform enforces local session boundaries and runs real HTTP software wit
     }
     assert.equal(run.state, 'passed');
     assert.equal(run.steps.inventory.result.trace.source, 'real');
+    assert.deepEqual(run.steps.inventory.input, { sku: 'WIDGET-1', quantity: 2 });
+    assert.deepEqual(run.steps.followup.input, { sku: 'WIDGET-1', quantity: 1 });
     assert.deepEqual(run.steps.inventory.result.body, { sku: 'WIDGET-1', available: 12, fulfillable: true });
     const saved = JSON.parse(await readFile(join(dir, 'runs.json'), 'utf8'));
     assert.equal(saved[0].state, 'passed');
@@ -75,5 +85,61 @@ test('platform enforces local session boundaries and runs real HTTP software wit
     assert.equal(stop.json().running, false);
     const unavailable = await app.inject({ method: 'POST', url: '/api/components/inventory/invoke', headers: writeHeaders, payload: { mode: 'real', input: { sku: 'WIDGET-1', quantity: 2 } } });
     assert.equal(unavailable.statusCode, 502);
+  } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('explicit CLI provider keeps local sessions and records failures without claiming model execution', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xentropy-cli-platform-test-'));
+  const app = await createPlatform({ directory: dir, port: 4900, codexAuth: 'cli' });
+  const host = { host: '127.0.0.1:4900' };
+  try {
+    assert.equal((await app.inject({ url: '/api/models', headers: host })).statusCode, 401);
+    const home = await app.inject({ url: '/', headers: host });
+    const cookie = String(home.headers['set-cookie']).split(';')[0];
+    const session = { ...host, cookie };
+    const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
+    assert.deepEqual(bootstrap.runtime, { provider: 'codex-cli', requiresConnection: false, model: null });
+    assert.deepEqual(bootstrap.auth, { active: null, accounts: [] });
+    assert.deepEqual((await app.inject({ url: '/api/models', headers: session })).json(), [{ id: 'codex-default', name: 'Codex default (or set CODEX_MODEL)' }]);
+    const writeHeaders = { ...session, 'x-xentropy-csrf': bootstrap.csrf };
+    const input = { sku: 'WIDGET-1', quantity: 0 };
+    // Invalid inputs stop before the SDK is called; this is not a simulated response fixture.
+    const invalid = await app.inject({ method: 'POST', url: '/api/components/inventory/invoke', headers: writeHeaders, payload: { input, mode: 'simulate' } });
+    assert.equal(invalid.statusCode, 400);
+    assert.match(invalid.json().error, /Input does not match/);
+    const native = await app.inject({ method: 'POST', url: '/api/native/inventory/inventory/check', headers: writeHeaders, payload: input });
+    assert.equal(native.statusCode, 400);
+    const workflow = { name: 'Reject invalid input before inference', steps: [
+      { id: 'invalid', component: 'inventory', mode: 'simulate', input, expect: { status: 200, source: 'codex' } },
+      { id: 'unreached', component: 'inventory', mode: 'real', input: { sku: 'WIDGET-1', quantity: 1 }, expect: { status: 200, source: 'real' } },
+    ] };
+    const start = await app.inject({ method: 'POST', url: '/api/runs', headers: writeHeaders, payload: { workflow, model: 'codex-default' } });
+    assert.equal(start.statusCode, 202);
+    let run;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      run = (await app.inject({ url: `/api/runs/${start.json().id}`, headers: session })).json();
+      if (run.state !== 'running') break;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(run.state, 'failed');
+    assert.equal(run.provider, 'codex-cli');
+    assert.equal(run.account, undefined);
+    assert.equal(run.failedStep, 'invalid');
+    assert.deepEqual(run.steps.invalid.input, input);
+    assert.equal(run.steps.invalid.result, undefined);
+    assert.equal(run.steps.unreached.state, 'skipped');
+  } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('CLI provider exposes its configured model without accessing ChatGPT registrations', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xentropy-cli-model-test-'));
+  const app = await createPlatform({ directory: dir, port: 4901, codexAuth: 'cli', codexModel: 'local-selected-model' });
+  const host = { host: '127.0.0.1:4901' };
+  try {
+    const home = await app.inject({ url: '/', headers: host });
+    const session = { ...host, cookie: String(home.headers['set-cookie']).split(';')[0] };
+    const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
+    assert.equal(bootstrap.runtime.model, 'local-selected-model');
+    assert.deepEqual((await app.inject({ url: '/api/models', headers: session })).json(), [{ id: 'local-selected-model', name: 'local-selected-model' }]);
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
 });

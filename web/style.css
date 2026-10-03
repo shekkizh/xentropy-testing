@@ -3,3 +3,5 @@
 .experiment-picker{display:flex;align-items:center;gap:13px;margin-bottom:17px;flex-wrap:wrap}.experiment-picker label{font-size:9px;letter-spacing:1.2px;color:#84917d}.experiment-picker select{font-size:11px}.experiment-picker>span{font-size:10px;color:#9aa392}
 
 .lab>section:first-child{display:flex;flex-direction:column}.canvas{flex:1}
+
+.trace-input{margin:10px 0;color:var(--muted);font-size:11px}.trace-input summary{cursor:pointer;margin-bottom:8px}.badge.skipped{background:#f0f1ef;color:#7f887e}.trace-step.skipped:before{background:#ccd4c8}

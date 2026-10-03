@@ -5,18 +5,23 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AuthManager, AuthError } from './auth.js';
 import { Catalog, saveJson, readJson, safeId, type ComponentPackage } from './storage.js';
 import { PlanSimulator } from './app-server.js';
+import { CodexSimulator, type Simulator } from '../codex.js';
 import { ComponentRuntime, InvocationError } from '../runtime.js';
 import { executeWorkflow, validateWorkflow, WorkflowFailure, type Workflow, type StepResult } from '../workflow.js';
 import { loadComponent } from '../component.js';
+import { createExperiments } from '../experiments.js';
 import { inventoryService } from '../../examples/inventory/service.js';
 
 export interface RunRecord {
   id: string; name: string; state: 'running' | 'passed' | 'failed' | 'cancelled'; startedAt: string; finishedAt?: string;
-  model?: string; account?: string; workflow: Workflow; error?: string; failedStep?: string;
-  steps: Record<string, { state: string; result?: StepResult }>;
+  model?: string; account?: string; provider?: 'chatgpt-plan' | 'codex-cli'; workflow: Workflow; error?: string; failedStep?: string;
+  steps: Record<string, { state: string; input?: Record<string, unknown>; result?: StepResult }>;
 }
 function same(a: string | undefined, b: string) { return typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b)); }
-export async function createPlatform(options: { directory: string; port: number }) {
+export async function createPlatform(options: { directory: string; port: number; codexAuth?: 'chatgpt' | 'cli'; codexModel?: string }) {
+  const cliAuth = options.codexAuth === 'cli';
+  const configuredModel = options.codexModel?.trim() || undefined;
+  const runtime = { provider: cliAuth ? 'codex-cli' as const : 'chatgpt-plan' as const, requiresConnection: !cliAuth, model: cliAuth ? configuredModel ?? null : null };
   const directory = options.directory;
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const lockFile = join(directory, 'platform.lock');
@@ -31,23 +36,27 @@ export async function createPlatform(options: { directory: string; port: number 
     await rm(lockFile); return createPlatform(options);
   }
   const app = Fastify({ bodyLimit: 1024 * 1024, logger: false });
+  let cleanup: (() => Promise<void>) | undefined;
+  try {
   const origin = `http://127.0.0.1:${options.port}`;
   const cookie = randomBytes(32).toString('hex');
   const csrf = randomBytes(32).toString('hex');
   const auth = new AuthManager(directory); await auth.init();
   const catalog = new Catalog(join(directory, 'components')); await catalog.init();
   const workflowFile = join(directory, 'workflow.json');
-  let workflow = await readJson<Workflow>(workflowFile, JSON.parse(await readFile(new URL('../../workflows/checkout.json', import.meta.url), 'utf8')));
+  const starterWorkflow: Workflow = JSON.parse(await readFile(new URL('../../workflows/checkout.json', import.meta.url), 'utf8'));
+  let workflow = await readJson<Workflow>(workflowFile, starterWorkflow);
   const runsFile = join(directory, 'runs.json');
   const runs = await readJson<RunRecord[]>(runsFile, []);
   for (const run of runs) if (run.state === 'running') { run.state = 'failed'; run.error = 'Platform stopped before the run completed.'; }
   let active: { controller: AbortController; done?: Promise<void>; id: string } | undefined;
   let busy = false;
   let real = await inventoryService();
+  cleanup = async () => { active?.controller.abort(); try { await active?.done; } finally { await real.close(); } };
   let realAddress = await real.listen({ host: '127.0.0.1', port: 0 });
   let realRunning = true;
   const existing = await catalog.ids();
-  for (const id of ['inventory', 'shipping']) if (!existing.includes(id)) {
+  for (const id of ['inventory', 'pricing', 'shipping', 'checkout']) if (!existing.includes(id)) {
     const seed = await loadComponent(new URL(`../../examples/${id}/component.json`, import.meta.url).pathname);
     if (id === 'inventory') seed.definition.real = { url: 'http://xentropy-demo.invalid/inventory/check', timeoutMs: 2000, fallbackStatuses: [503], safeToFallback: true };
     await catalog.save({ definition: seed.definition, documents: Object.fromEntries(seed.documents.map(d => [d.path, d.text])) });
@@ -69,6 +78,16 @@ export async function createPlatform(options: { directory: string; port: number 
     return snapshot;
   }
   const guardIdle = () => { if (active || busy) throw new InvocationError(409, 'busy', 'Wait for the current run or operation to finish.'); };
+  function simulation(needsCodex: boolean, requestedModel?: string): { simulator: Simulator; model?: string; account?: string } {
+    const model = requestedModel?.trim();
+    if (cliAuth) {
+      const selectedModel = model && model !== 'codex-default' ? model : configuredModel;
+      return { simulator: new CodexSimulator(undefined, selectedModel), model: needsCodex ? selectedModel ?? 'Codex default (or set CODEX_MODEL)' : undefined };
+    }
+    const account = needsCodex ? auth.activeAccount() : undefined;
+    if (needsCodex && !model) throw new AuthError('Select a model for this run.');
+    return { simulator: new PlanSimulator(auth, account ?? '', model ?? ''), model: needsCodex ? model : undefined, account };
+  }
   app.addHook('onRequest', async (request, reply) => {
     if (request.headers.host !== `127.0.0.1:${options.port}`) return reply.code(403).send({ error: 'Open the platform using its 127.0.0.1 address.' });
     reply.header('cache-control', 'no-store');
@@ -88,7 +107,7 @@ export async function createPlatform(options: { directory: string; port: number 
     return reply.type('text/html').send(await readFile(new URL('../../web/index.html', import.meta.url), 'utf8'));
   });
   for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
-  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), workflow, runs: await visibleRuns(), demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
+  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, workflow, experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
   app.get('/api/auth', async () => auth.status());
   app.post<{ Body: { account?: string } }>('/api/auth/start', async ({ body }) => { guardIdle(); return { url: await auth.begin(`${origin}/auth/callback`, body?.account) }; });
   app.get<{ Querystring: Record<string, string> }>('/auth/callback', async (request, reply) => {
@@ -99,7 +118,7 @@ export async function createPlatform(options: { directory: string; port: number 
   });
   app.post<{ Body: { account: string } }>('/api/auth/select', async ({ body }) => { guardIdle(); await auth.select(body.account); return auth.status(); });
   app.post<{ Body: { account: string } }>('/api/auth/logout', async ({ body }) => { guardIdle(); busy = true; try { return await auth.logout(body.account); } finally { busy = false; } });
-  app.get('/api/models', async () => auth.models(auth.activeAccount()));
+  app.get('/api/models', async () => cliAuth ? [{ id: configuredModel ?? 'codex-default', name: configuredModel ?? 'Codex default (or set CODEX_MODEL)' }] : auth.models(auth.activeAccount()));
   app.get('/api/components', async () => Promise.all((await catalog.ids()).map(id => catalog.get(id))));
   app.post<{ Body: ComponentPackage }>('/api/components', async ({ body }) => {
     guardIdle(); busy = true;
@@ -121,26 +140,26 @@ export async function createPlatform(options: { directory: string; port: number 
       const selected = structuredClone(body?.workflow ?? workflow); validateWorkflow(selected);
       const loaded = new Map(await Promise.all(selected.steps.map(async step => [step.component, await component(step.component)] as const)));
       const needsCodex = selected.steps.some(s => s.mode !== 'real');
-      const account = needsCodex ? auth.activeAccount() : undefined;
-      const model = body?.model?.trim();
-      if (needsCodex && !model) throw new AuthError('Select a model for this run.');
-      const simulator = new PlanSimulator(auth, account ?? '', model ?? '');
+      const { simulator, model, account } = simulation(needsCodex, body?.model);
       const controller = new AbortController();
-      const run: RunRecord = { id: randomUUID(), name: selected.name, state: 'running', startedAt: new Date().toISOString(), model, account,
+      const run: RunRecord = { id: randomUUID(), name: selected.name, state: 'running', startedAt: new Date().toISOString(), model, account, provider: needsCodex ? runtime.provider : undefined,
         workflow: selected, steps: Object.fromEntries(selected.steps.map(s => [s.id, { state: 'pending' }])) };
       runs.unshift(run); if (runs.length > 100) runs.pop(); await saveRuns();
       active = { id: run.id, controller };
       active.done = (async () => {
         try {
           await executeWorkflow(selected, async (step, input) => {
+            run.steps[step.id] = { ...run.steps[step.id]!, input: structuredClone(input) };
+            await saveRuns();
             controller.signal.throwIfAborted();
             return await new ComponentRuntime(loaded.get(step.component)!, simulator).invoke(input, { ...step, signal: controller.signal }) as StepResult;
-          }, async event => { run.steps[event.step] = { state: event.state, result: event.result }; await saveRuns(); });
+          }, async event => { run.steps[event.step] = { ...run.steps[event.step]!, state: event.state, result: event.result }; await saveRuns(); });
           run.state = 'passed';
         } catch (error) {
           run.state = controller.signal.aborted ? 'cancelled' : 'failed';
           run.error = error instanceof Error ? error.message : 'Run failed.';
-          if (error instanceof WorkflowFailure) { run.failedStep = error.details.failedStep; run.steps[error.details.failedStep] = { state: run.state, result: error.details.actual }; }
+          if (error instanceof WorkflowFailure) { run.failedStep = error.details.failedStep; run.steps[error.details.failedStep] = { ...run.steps[error.details.failedStep]!, state: run.state, result: error.details.actual }; }
+          for (const step of Object.values(run.steps)) if (step.state === 'pending') step.state = 'skipped';
         } finally {
           run.finishedAt = new Date().toISOString();
           try { await saveRuns(); } finally { active = undefined; }
@@ -154,9 +173,8 @@ export async function createPlatform(options: { directory: string; port: number 
     guardIdle(); busy = true;
     try {
       const loaded = await component(params.id);
-      const account = body.mode === 'real' ? '' : auth.activeAccount();
-      if (body.mode !== 'real' && !body.model) throw new AuthError('Select a model.');
-      return await new ComponentRuntime(loaded, new PlanSimulator(auth, account, body.model ?? '')).invoke(body.input, body);
+      const { simulator } = simulation(body.mode !== 'real', body.model);
+      return await new ComponentRuntime(loaded, simulator).invoke(body.input, body);
     } finally { busy = false; }
   });
   app.post<{ Params: { id: string; '*': string } }>('/api/native/:id/*', async (request, reply) => {
@@ -166,9 +184,8 @@ export async function createPlatform(options: { directory: string; port: number 
       if (`/${request.params['*']}` !== loaded.definition.operation.path) return reply.code(404).send({ error: 'Unknown component operation.' });
       const mode = (request.headers['x-xentropy-mode'] ?? 'simulate') as 'real' | 'simulate' | 'auto';
       const model = request.headers['x-xentropy-model'] as string | undefined;
-      const account = mode === 'real' ? '' : auth.activeAccount();
-      if (mode !== 'real' && !model) throw new AuthError('Provide x-xentropy-model for Codex execution.');
-      const result = await new ComponentRuntime(loaded, new PlanSimulator(auth, account, model ?? '')).invoke(request.body, { mode, scenario: request.headers['x-xentropy-scenario'] as string | undefined });
+      const { simulator } = simulation(mode !== 'real', model);
+      const result = await new ComponentRuntime(loaded, simulator).invoke(request.body, { mode, scenario: request.headers['x-xentropy-scenario'] as string | undefined });
       reply.header('x-component-source', result.trace.source).header('x-component-revision', result.trace.revision).header('x-component-request-id', result.trace.requestId);
       return reply.code(result.status).send(result.body);
     } finally { busy = false; }
@@ -186,6 +203,10 @@ export async function createPlatform(options: { directory: string; port: number 
     if (error instanceof InvocationError) return reply.code(error.status).send({ error: error.message });
     return reply.code(400).send({ error: error instanceof Error ? error.message : 'Request failed.' });
   });
-  app.addHook('onClose', async () => { active?.controller.abort(); await active?.done; await real.close(); await rm(lockFile, { force: true }); });
+  app.addHook('onClose', async () => { try { await cleanup?.(); } finally { await rm(lockFile, { force: true }); } });
   return app;
+  } catch (error) {
+    try { await cleanup?.(); } finally { await rm(lockFile, { force: true }); }
+    throw error;
+  }
 }

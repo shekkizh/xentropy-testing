@@ -1,4 +1,5 @@
 import { Ajv } from 'ajv';
+import { isDeepStrictEqual } from 'node:util';
 import type { Mode } from './runtime.js';
 export interface WorkflowStep {
   id: string;
@@ -54,7 +55,7 @@ export async function executeWorkflow(workflow: Workflow, invoke: (step: Workflo
       result = await invoke(step, input);
       if (result.status !== step.expect.status || result.trace?.source !== step.expect.source) throw new Error(`Step ${step.id}: expected ${step.expect.status}/${step.expect.source}, got ${result.status}/${result.trace?.source}`);
       for (const [key, value] of Object.entries(step.expect.body ?? {})) {
-        if (JSON.stringify(result.body[key]) !== JSON.stringify(value)) throw new Error(`Step ${step.id}: unexpected body field ${key}`);
+        if (!Object.hasOwn(result.body, key) || !isDeepStrictEqual(result.body[key], value)) throw new Error(`Step ${step.id}: unexpected body field ${key}`);
       }
       steps[step.id] = result;
       await onStep?.({ step: step.id, state: 'passed', result });

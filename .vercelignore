@@ -1,0 +1,11 @@
+.git
+node_modules
+.local-data
+.ui-test-data*
+.playwright-cli
+output
+artifacts
+test-results
+playwright-report
+.env
+.env.*

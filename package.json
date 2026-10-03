@@ -1,17 +1,22 @@
 {
   "name": "xentropy-tech",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Contract-driven software component simulation using Codex",
   "scripts": {
-    "start": "tsx src/platform/cli.ts",
-    "check": "tsc --noEmit && node --check web/app.js",
-    "test": "npm run e2e",
-    "e2e": "tsx src/e2e.ts",
-    "start:component": "tsx src/cli.ts",
-    "test:platform": "tsx --test test/platform.test.ts",
-    "test:ui": "playwright test"
+    "start": "node --import tsx src/platform/cli.ts",
+    "check": "tsc --noEmit && node --check web/app.js && node --check showcase/app.js && node --check scripts/build-showcase.mjs",
+    "test": "npm run test:core && npm run test:platform",
+    "e2e": "npm run test:live",
+    "start:component": "node --import tsx src/cli.ts",
+    "test:platform": "node --import tsx --test test/platform.test.ts",
+    "test:ui": "playwright test",
+    "start:local": "XENTROPY_CODEX_AUTH=cli node --import tsx src/platform/cli.ts",
+    "test:core": "node --import tsx --test test/runtime.test.ts",
+    "test:live": "node --import tsx src/e2e.ts",
+    "build": "node scripts/build-showcase.mjs",
+    "evidence": "node --import tsx scripts/export-evidence.ts"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",

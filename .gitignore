@@ -6,3 +6,9 @@ artifacts/
 .ui-test-data*/
 test-results/
 playwright-report/
+
+dist/
+.vercel/
+output/
+.local-data/
+.playwright-cli/

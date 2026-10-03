@@ -1,0 +1,135 @@
+# Architecture and implementation plan
+
+Xentropy's core abstraction is one stateless, contract-defined software operation.
+A workflow should be able to replace its implementation without changing the
+request, response, or downstream bindings. The implementation now demonstrates
+that boundary across four components; larger orchestration features should grow
+around it rather than enlarge the component itself.
+
+## Reviewed baseline and resulting scope
+
+The repository already contained a component loader, a Codex simulator, routing
+between real and simulated execution, a sequential workflow engine, and a local
+editing platform. Its starter only chained inventory into shipping. The deployed
+Vercel application returned HTTP 500 during the initial review, and the default
+test command required live inference. That made it difficult to distinguish a
+working core, a model-dependent demonstration, and a deployable website.
+
+The current iteration expands the demonstration to inventory, pricing, shipping,
+and checkout; adds reusable success, failure, and replacement experiments;
+separates deterministic tests from live validation; and uses a static website to
+show recorded execution evidence. The local runtime remains responsible for
+actual Codex calls and connections to developer services. A live report's
+`passed` flag and individual traces are the evidence for that execution; the
+architecture itself does not establish that any particular live run passed.
+
+On **2026-10-03**, all five live workflows passed through 15 actual Codex calls
+using `gpt-6.1-sol`. The 19 deterministic tests, two desktop/mobile browser tests,
+and static showcase build also passed. The [published evidence](../showcase/evidence.json)
+records those focused cases; broader fidelity remains an evaluation task.
+
+## Smallest useful component
+
+A component directory contains `component.json` and explicitly selected context
+files. The contract declares one POST path, input schema, status-specific output
+schemas, environmental scenarios, and optional real endpoint configuration.
+[component.ts](../src/component.ts) loads these files, enforces directory and size
+boundaries, compiles schemas, and computes a revision over contract and context.
+
+[runtime.ts](../src/runtime.ts) owns the implementation switch:
+
+1. Validate the request against the component input schema.
+2. Choose `simulate`, `real`, or `auto` for this invocation.
+3. Invoke the real JSON POST endpoint or the Codex simulator.
+4. For auto mode, allow fallback only for configured failure classes and explicit
+   `safeToFallback` permission.
+5. Validate the resulting status/body pair and attach source and execution trace.
+
+A timeout is not proof that a real write did not happen. The initial examples are
+read-only quotes and availability checks; they deliberately avoid reservation,
+payment, or durable order semantics. Automatic retries and simulated mutations
+would need stronger idempotency and state contracts.
+
+The `Simulator` interface accepts a loaded component, input, cancellation signal,
+and optional scenario, then returns a status/body pair. Both Codex authentication
+paths implement that boundary:
+
+- **CLI mode:** `CodexSimulator` uses the official SDK/CLI with local credentials,
+  `--ignore-user-config`, ephemeral threads, a temporary workspace, and restricted
+  tools. `CODEX_MODEL` explicitly selects a model; otherwise the CLI uses its
+  built-in default, not a personal configuration file's model.
+- **ChatGPT authorization mode:** `PlanSimulator` uses app-specific account
+  authorization and Codex app-server. This remains the `npm start` default;
+  `npm run start:local` selects CLI mode.
+
+Workflow expectations never enter the model prompt. Context and requests explain
+software behavior; they do not grant permission to operate the host. Schema
+validation checks structural correctness, while behavioral correctness needs
+explicit assertions and representative live evaluations.
+
+## Composition and observable behavior
+
+[workflow.ts](../src/workflow.ts) executes an ordered sequence. A step can bind
+input fields to top-level response fields from earlier steps. It then checks
+status, real/Codex source, and selected response values. Missing dependencies,
+invocation failures, or assertion failures stop the run with partial results.
+
+The starter's checkout input combines three independent upstream results:
+
+| Checkout field | Source |
+| --- | --- |
+| `fulfillable` | `inventory.fulfillable` |
+| `subtotalCents`, `currency` | `pricing.subtotalCents`, `pricing.currency` |
+| `sku`, `shippingCents` | `shipping.sku`, `shipping.shippingCents` |
+
+Pricing and shipping both depend on inventory in the starter, but run one after
+the other. Checkout adds the quoted subtotal and shipping after stock acceptance.
+Two units produce 5,000 + 700 = 5,700 cents, with no mutation or payment.
+
+[experiments.ts](../src/experiments.ts) builds five isolated workflow definitions
+from the starter. Carrier outage and stock shortage end at the expected shipping
+error and explicitly omit checkout. Inventory fallback requires the real service
+to be stopped and records why Codex took over. The all-simulated case proves that
+the same component contracts can execute with no real dependency running.
+
+The local platform persists workflow/run records, snapshots loaded components for
+an active run, records resolved inputs and actual outputs, and exposes native and
+generic HTTP APIs. The UI and coding agents share those APIs. It does not yet
+expose an MCP server; an agent integration can wrap the HTTP calls as its tools.
+
+## Execution evidence and hosting
+
+There are three distinct validation surfaces:
+
+| Surface | What it establishes |
+| --- | --- |
+| Deterministic runtime/platform tests | Routing, schema enforcement, cancellation, bindings, session boundaries, persistence; controlled test doubles do not prove Codex behavior |
+| Browser tests | Local UI interactions and desktop/mobile rendering; no model inference |
+| Live suite | Actual HTTP component calls and Codex outputs for five concrete workflows, with trace and assertion evidence |
+
+[The live suite](../src/e2e.ts) also probes the native inventory API and writes
+`artifacts/e2e.json`. Its report retains the workflow and resolved inputs so a
+reader can follow each dependency. Publishing should export only verified,
+non-sensitive example evidence. The static Vercel build consumes that export;
+viewers inspect a recording rather than trigger authenticated inference.
+
+The local server remains a long-lived process because it owns account sessions,
+Codex child processes, cancellable runs, and local dependency connections. Moving
+that execution into hosted infrastructure is a separate feature, not a change to
+the static showcase's deployment configuration.
+
+## Phased plan
+
+| Phase | Deliverable and acceptance condition |
+| --- | --- |
+| **1. Component boundary — implemented** | One contract/context package, strict validation, native and generic APIs, real/simulate/auto routing, explicit fallback, cancellation, source/revision trace. Deterministic tests cover each boundary. |
+| **2. Concrete workflow — implemented and verified for starter cases** | Four components, checkout joins three upstream outputs, five experiments, editable local UI, CLI and ChatGPT authorization paths. The 2026-10-03 CLI live report demonstrates the $57 quote, expected 503/409 outcomes, identified fallback, and all-simulated execution. This run does not independently verify the browser ChatGPT authorization path. |
+| **3. Reproducible evaluation — next** | Versioned test datasets, repeated live runs, schema-valid-but-wrong failure analysis, pinned model selection, cost/latency summaries, and regression comparisons tied to component revisions. Define pass rates per behavior instead of treating one successful trace as fidelity. |
+| **4. Workflow extensions — after evaluation** | Nested bindings and explicit conditional edges first; then bounded parallel execution. Specify error propagation, skipped-step semantics, and cancellation before implementing each feature. Preserve the existing sequential format as a supported subset. |
+| **5. Integration and state — separate opt-in extensions** | Generate agent/MCP tool adapters from contracts; add context import with provenance; add durable simulated state only with explicit state transitions, reset/isolation rules, and idempotency. Multi-user hosted workers require identity isolation, secret handling, quotas, and durable execution design. |
+
+The next useful engineering milestone is evaluation depth, not a larger demo:
+exercise unknown SKUs, boundary quantities, conflicting context, output mismatch,
+and upstream failures across model runs. Extend workflow syntax only when a
+concrete integration needs it. Keep production requests, simulated responses,
+and recorded evidence distinguishable in every API and UI.

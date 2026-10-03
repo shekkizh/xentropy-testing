@@ -1,49 +1,60 @@
 {
-  "name": "Real inventory \u2192 simulated shipping",
+  "name": "Checkout quote: real inventory + Codex pricing, shipping, checkout",
   "steps": [
     {
       "id": "inventory",
       "component": "inventory",
       "mode": "real",
-      "input": {
-        "sku": "WIDGET-1",
-        "quantity": 2
-      },
+      "input": { "sku": "WIDGET-1", "quantity": 2 },
       "expect": {
         "status": 200,
         "source": "real",
-        "body": {
-          "sku": "WIDGET-1",
-          "available": 12,
-          "fulfillable": true
-        }
+        "body": { "sku": "WIDGET-1", "available": 12, "fulfillable": true }
+      }
+    },
+    {
+      "id": "pricing",
+      "component": "pricing",
+      "mode": "simulate",
+      "input": { "quantity": 2 },
+      "bindings": { "sku": { "step": "inventory", "field": "sku" } },
+      "expect": {
+        "status": 200,
+        "source": "codex",
+        "body": { "sku": "WIDGET-1", "subtotalCents": 5000, "currency": "USD" }
       }
     },
     {
       "id": "shipping",
       "component": "shipping",
       "mode": "simulate",
-      "input": {
-        "quantity": 2
-      },
+      "input": { "quantity": 2 },
       "bindings": {
-        "sku": {
-          "step": "inventory",
-          "field": "sku"
-        },
-        "fulfillable": {
-          "step": "inventory",
-          "field": "fulfillable"
-        }
+        "sku": { "step": "inventory", "field": "sku" },
+        "fulfillable": { "step": "inventory", "field": "fulfillable" }
       },
       "expect": {
         "status": 200,
         "source": "codex",
-        "body": {
-          "sku": "WIDGET-1",
-          "shippingCents": 700,
-          "currency": "USD"
-        }
+        "body": { "sku": "WIDGET-1", "shippingCents": 700, "currency": "USD" }
+      }
+    },
+    {
+      "id": "checkout",
+      "component": "checkout",
+      "mode": "simulate",
+      "input": {},
+      "bindings": {
+        "fulfillable": { "step": "inventory", "field": "fulfillable" },
+        "subtotalCents": { "step": "pricing", "field": "subtotalCents" },
+        "currency": { "step": "pricing", "field": "currency" },
+        "sku": { "step": "shipping", "field": "sku" },
+        "shippingCents": { "step": "shipping", "field": "shippingCents" }
+      },
+      "expect": {
+        "status": 200,
+        "source": "codex",
+        "body": { "sku": "WIDGET-1", "totalCents": 5700, "currency": "USD" }
       }
     }
   ]

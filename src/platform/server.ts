@@ -106,7 +106,7 @@ export async function createPlatform(options: { directory: string; port: number;
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
     return reply.type('text/html').send(await readFile(new URL('../../web/index.html', import.meta.url), 'utf8'));
   });
-  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
+  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
   app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, workflow, experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), demo: { running: realRunning }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) }));
   app.get('/api/auth', async () => auth.status());
   app.post<{ Body: { account?: string } }>('/api/auth/start', async ({ body }) => { guardIdle(); return { url: await auth.begin(`${origin}/auth/callback`, body?.account) }; });

@@ -1,0 +1,50 @@
+{
+  "name": "Real inventory \u2192 simulated shipping",
+  "steps": [
+    {
+      "id": "inventory",
+      "component": "inventory",
+      "mode": "real",
+      "input": {
+        "sku": "WIDGET-1",
+        "quantity": 2
+      },
+      "expect": {
+        "status": 200,
+        "source": "real",
+        "body": {
+          "sku": "WIDGET-1",
+          "available": 12,
+          "fulfillable": true
+        }
+      }
+    },
+    {
+      "id": "shipping",
+      "component": "shipping",
+      "mode": "simulate",
+      "input": {
+        "quantity": 2
+      },
+      "bindings": {
+        "sku": {
+          "step": "inventory",
+          "field": "sku"
+        },
+        "fulfillable": {
+          "step": "inventory",
+          "field": "fulfillable"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "source": "codex",
+        "body": {
+          "sku": "WIDGET-1",
+          "shippingCents": 700,
+          "currency": "USD"
+        }
+      }
+    }
+  ]
+}

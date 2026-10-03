@@ -1,0 +1,8 @@
+node_modules/
+.env
+
+artifacts/
+
+.ui-test-data*/
+test-results/
+playwright-report/

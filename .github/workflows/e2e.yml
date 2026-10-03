@@ -1,0 +1,32 @@
+name: Real inventory and Codex simulation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Run real software and live Codex end-to-end
+        env:
+          CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
+        run: |
+          if [ -z "$CODEX_API_KEY" ]; then
+            echo 'Configure the CODEX_API_KEY repository secret. This test requires live Codex; there is no mock fallback.'
+            exit 1
+          fi
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codex-e2e-trace
+          path: artifacts/e2e.json
+          if-no-files-found: ignore

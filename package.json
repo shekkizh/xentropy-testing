@@ -1,0 +1,29 @@
+{
+  "name": "xentropy-tech",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Contract-driven software component simulation using Codex",
+  "scripts": {
+    "start": "tsx src/platform/cli.ts",
+    "check": "tsc --noEmit && node --check web/app.js",
+    "test": "npm run e2e",
+    "e2e": "tsx src/e2e.ts",
+    "start:component": "tsx src/cli.ts",
+    "test:platform": "tsx --test test/platform.test.ts",
+    "test:ui": "playwright test"
+  },
+  "dependencies": {
+    "@openai/codex": "^0.160.0",
+    "@openai/codex-sdk": "0.160.0",
+    "ajv": "8.20.0",
+    "fastify": "5.12.5",
+    "jose": "^6.2.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "26.6.4",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

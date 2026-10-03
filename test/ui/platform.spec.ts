@@ -1,0 +1,38 @@
+import { test, expect } from '@playwright/test';
+test('workflow editing, context library, account guidance and real-service control', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Test the whole system.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit inventory', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit shipping', exact: true }).click();
+  await expect(page.locator('#step-mode')).toHaveValue('simulate');
+  await page.locator('#step-scenario').selectOption('carrier_outage');
+  await expect(page.getByRole('button', { name: 'Edit shipping', exact: true })).toContainText('carrier_outage');
+  await page.getByRole('button', { name: 'Components', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Component library.' })).toBeVisible();
+  await page.locator('[data-edit-component="shipping"]').click();
+  await expect(page.locator('#documents-editor')).toHaveValue(/spec\.md/);
+  await page.getByRole('button', { name: 'Close editor' }).click();
+  await page.getByRole('button', { name: 'Account & usage', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
+  await page.getByRole('button', { name: 'Workflow lab', exact: true }).click();
+  await page.getByRole('button', { name: 'Stop service' }).click();
+  await expect(page.getByText('Inventory stopped', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start service' }).click();
+  await expect(page.getByText('Inventory online', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Run workflow' }).click();
+  await expect(page.getByRole('status')).toContainText('Continue with ChatGPT');
+  await expect(page.getByText('No runs yet.')).not.toBeVisible();
+  expect(errors).toEqual([]);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Test the whole system.' })).toBeVisible();
+  await page.screenshot({ path: 'artifacts/platform-desktop.png', fullPage: true });
+});
+test('mobile layout remains usable without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Test the whole system.' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: 'artifacts/platform-mobile.png', fullPage: true });
+});

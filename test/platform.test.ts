@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AuthManager, validateIdentity, requirePlan } from '../src/platform/auth.js';
 import { safeDocument } from '../src/platform/storage.js';
-import { validateWorkflow } from '../src/workflow.js';
+import { validateWorkflow } from '@xentropy/core';
 import { createPlatform } from '../src/platform/server.js';
+import Fastify from 'fastify';
 
 test('OAuth registration persists host identity and keeps credentials outside the public status', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'xentropy-auth-test-'));
@@ -146,4 +147,65 @@ test('CLI provider exposes its configured model without accessing ChatGPT regist
     assert.equal(bootstrap.runtime.model, 'local-selected-model');
     assert.deepEqual((await app.inject({ url: '/api/models', headers: session })).json(), [{ id: 'local-selected-model', name: 'local-selected-model' }]);
   } finally { await app.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('ad hoc runs reject impossible contracts before calling a real service or retaining a run', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'xentropy-run-validation-'));
+  const service = Fastify(); let calls = 0;
+  service.post('/check', async () => { calls++; return { value: 'ready' }; });
+  const address = await service.listen({ host: '127.0.0.1', port: 0 });
+  const app = await createPlatform({ directory, port: 4902, codexAuth: 'cli' });
+  const host = { host: '127.0.0.1:4902' };
+  try {
+    const home = await app.inject({ url: '/builder', headers: host });
+    const session = { ...host, cookie: String(home.headers['set-cookie']).split(';')[0] };
+    const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
+    const headers = { ...session, 'x-xentropy-csrf': bootstrap.csrf };
+    const pkg = { definition: { id: 'review-service', version: '1.0.0', description: 'Count real calls', context: ['spec.md'],
+      operation: { name: 'check', path: '/check', inputSchema: { type: 'object' }, responses: { '200': { type: 'object', properties: { value: { type: 'string' } }, required: ['value'], additionalProperties: false } } },
+      real: { url: `${address}/check`, timeoutMs: 1000, fallbackStatuses: [], safeToFallback: false } }, documents: { 'spec.md': 'Return the current value.' } };
+    assert.equal((await app.inject({ method: 'POST', url: '/api/components', headers, payload: pkg })).statusCode, 200);
+    const first = { id: 'first', component: 'review-service', mode: 'real', input: {}, expect: { status: 200 } };
+    const workflows = [
+      { name: 'Undeclared response', steps: [{ ...first, expect: { status: 418 } }] },
+      { name: 'Undeclared binding', steps: [first, { ...first, id: 'second', bindings: { value: { step: 'first', field: 'missing' } } }] },
+    ];
+    for (const workflow of workflows) {
+      const response = await app.inject({ method: 'POST', url: '/api/runs', headers, payload: { workflow } });
+      assert.equal(response.statusCode, 400, response.body);
+    }
+    assert.equal(calls, 0, 'Invalid plans must not reach the real endpoint.');
+    assert.deepEqual((await app.inject({ url: '/api/runs', headers: session })).json(), []);
+  } finally { await app.close(); await service.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('restart recovery persists coherent terminal run and suite states', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'xentropy-run-recovery-'));
+  const workflow = { name: 'Interrupted check', steps: [
+    { id: 'stock', component: 'inventory', mode: 'real', input: { sku: 'WIDGET-1', quantity: 1 }, expect: { status: 200 } },
+    { id: 'later', component: 'inventory', mode: 'real', input: { sku: 'WIDGET-1', quantity: 1 }, expect: { status: 200 } },
+  ] };
+  const interrupted = { id: 'interrupted', name: workflow.name, state: 'running', startedAt: '2026-01-01T00:00:00.000Z', workflow, steps: { stock: { state: 'running' }, later: { state: 'pending' } } };
+  const completed = { ...structuredClone(interrupted), id: 'completed-case', state: 'passed', finishedAt: '2026-01-01T00:00:01.000Z', steps: { stock: { state: 'passed' }, later: { state: 'passed' } } };
+  const suite = { id: 'suite', name: 'Interrupted bench', state: 'running', startedAt: interrupted.startedAt, workflow, cases: [
+    { testCase: { id: 'active', name: 'Active case', steps: {} }, state: 'running', run: structuredClone(interrupted) },
+    { testCase: { id: 'persisted', name: 'Just finished case', steps: {} }, state: 'running', run: completed },
+    { testCase: { id: 'pending', name: 'Pending case', steps: {} }, state: 'pending' },
+  ] };
+  await writeFile(join(directory, 'runs.json'), JSON.stringify([interrupted]));
+  await writeFile(join(directory, 'test-runs.json'), JSON.stringify([suite]));
+  const app = await createPlatform({ directory, port: 4903, codexAuth: 'cli' });
+  try {
+    const runs = JSON.parse(await readFile(join(directory, 'runs.json'), 'utf8'));
+    assert.equal(runs[0].state, 'failed');
+    assert.ok(runs[0].finishedAt);
+    assert.deepEqual(runs[0].steps, { stock: { state: 'failed' }, later: { state: 'skipped' } });
+    const suites = JSON.parse(await readFile(join(directory, 'test-runs.json'), 'utf8'));
+    assert.equal(suites[0].state, 'failed');
+    assert.ok(suites[0].finishedAt);
+    assert.deepEqual(suites[0].cases.map((entry: { state: string }) => entry.state), ['failed', 'passed', 'skipped']);
+    assert.deepEqual(suites[0].cases[0].run.steps, runs[0].steps);
+    assert.ok(suites[0].cases[0].run.finishedAt);
+    assert.deepEqual(suites[0].cases[1].run, completed, 'Persisted terminal evidence must survive recovery.');
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });

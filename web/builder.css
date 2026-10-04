@@ -245,3 +245,95 @@ button.node-main { width: 100%; text-align: left; background: transparent; borde
 .hosted-form .hint { margin: 0; }
 .hosted-session { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 18px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; }
 .hosted-session strong { overflow-wrap: anywhere; }
+
+.bench-dialog, .case-dialog { width: 820px; }
+.bench-actions, .case-row, .suite-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.case-row, .suite-row { border: 1px solid var(--border); padding: 13px; border-radius: 7px; margin-top: 12px; }
+.case-row > div:first-child, .suite-row > div:first-child { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
+.case-row strong, .suite-row strong { font-size: 12px; }
+.case-row p, .suite-row p { font-size: 11px; margin: 5px 0; color: var(--muted-foreground); }
+.case-row .button, .suite-row .button { font-size: 11px; }
+#test-suite-results { border-top: 1px solid var(--border); margin-top: 22px; padding-top: 18px; }
+#case-step-editor { border-top: 1px solid var(--border); margin-top: 17px; padding-top: 17px; }
+#case-step-editor label { margin-top: 12px; }
+#case-step-editor pre { font-size: 11px; overflow: auto; max-height: 160px; background: var(--muted); padding: 10px; }
+#case-step-editor textarea { width: 100%; }
+#test-case-count { font-size: 10px; margin-left: 4px; }
+@media (max-width: 680px) { .flow-toolbar > div { flex-wrap: wrap; } .bench-actions .button { flex: 1; } }
+
+/* Keep secondary UI readable and editing controls reachable at every width. */
+.save-state, .environment-bar, .environment-bar strong, .panel-intro, .library-card p,
+.library-card-bottom > span, .library-footer p, .flow-toolbar, .flow-toolbar .text-button,
+.node-operation, .node-mode, .node-bottom, .canvas-footer, .mode-select button,
+.mode-hint, .mode-warning, .binding-fields label, .binding-fields input,
+.binding-fields select, .inspector-description, .empty-bindings, .inspector-bottom .text-button,
+.inspector .section-heading h3, .inspector .field-pair label, .preset-label select { font-size: 12px; }
+.eyebrow, .panel-heading .eyebrow { font-size: 10px; letter-spacing: .08em; }
+.text-button, .library-card-bottom .text-button { font-size: 12px; min-height: 30px; }
+.library-card-bottom { flex-wrap: wrap; }
+.library-card p { line-height: 1.5; }
+.library-card-bottom .add-button { padding: 4px 8px; }
+.inspector .code-input, .code-input { font-size: 12px; }
+.node-actions .icon-button { width: 30px; height: 30px; }
+.node-main { padding: 14px; }
+.node-bottom { padding: 8px 14px; }
+.mode-select button:disabled { opacity: .5; }
+.mode-warning { background: transparent; border: 0; padding: 0; }
+.utility-content pre { padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.7 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.utility-content pre code { background: none; padding: 0; }
+.mobile-inspector-close, #toggle-library { display: none; }
+.mobile-inspector-dialog { width: 480px; padding: 0; }
+.mobile-inspector-dialog .inspector { border: 0; }
+.mobile-inspector-dialog .inspector-tabs { overflow-x: auto; }
+@media (max-width: 1160px) {
+  .workspace { grid-template-columns: 220px minmax(320px,1fr) 310px; }
+  .node-operation { max-width: 150px; }
+}
+@media (max-width: 950px) {
+  .workspace { grid-template-columns: 220px minmax(0,1fr); }
+  .library { grid-row: auto; }
+  .flow-panel { min-height: 640px; }
+  .mobile-inspector-close { display: inline-grid; }
+  .mobile-inspector-dialog .inspector { padding: 24px; }
+}
+@media (max-width: 680px) {
+  #toggle-library { display: inline-block; margin-left: 12px; }
+  .library .panel-heading > div { flex: 1; }
+  .library-collapsed > :not(.panel-heading) { display: none; }
+  .library { padding: 14px 16px; }
+  .library .panel-heading { margin-bottom: 0; }
+  .library:not(.library-collapsed) .panel-heading { margin-bottom: 12px; }
+  .library .eyebrow { display: none; }
+  .component-library { max-height: 360px; }
+  .library-card-bottom { gap: 4px; }
+  .library-card-bottom > span { width: 100%; }
+  .library-card-bottom .text-button:first-of-type { margin-left: 0; }
+  .library-card-bottom .add-button { margin-left: auto; }
+  .top-nav { gap: 12px; }
+  .top-nav a, .environment-detail, .flow-toolbar { font-size: 12px; }
+  .header-actions .button { min-height: 42px; font-size: 12px; }
+  .flow-toolbar > div { gap: 12px; }
+  .flow-toolbar .text-button { min-height: 40px; }
+  .flow-heading { padding-top: 20px; }
+  .flow-canvas { padding: 24px 16px 24px 38px; }
+  .node-main { gap: 8px; padding: 12px; min-height: 72px; }
+  .node-title { font-size: 13px; }
+  .node-operation { max-width: 145px; font-size: 11px; }
+  .node-mode { font-size: 11px; padding: 4px 6px; }
+  .drag-handle { display: none; }
+  .node-bottom { font-size: 11px; padding: 4px 12px; }
+  .node-actions .icon-button, .icon-button { min-width: 40px; min-height: 40px; }
+  .canvas-footer { flex-wrap: wrap; font-size: 11px; }
+  .flow-panel { min-height: 600px; }
+  .mobile-inspector-dialog .inspector { padding: 22px 20px; }
+  .mobile-inspector-dialog input, .mobile-inspector-dialog textarea,
+  .mobile-inspector-dialog select, dialog input, dialog textarea, dialog select { font-size: 16px; }
+  .mode-select button { min-height: 42px; font-size: 13px; }
+  .inspector-tabs button { min-height: 42px; font-size: 13px; }
+  .utility-content .button { white-space: normal; }
+  .dialog-footer { flex-wrap: wrap; }
+  .field-pair { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+}
+@media (max-width: 950px) {
+  .mobile-inspector-dialog .inspector-heading { position: sticky; z-index: 2; top: -24px; padding: 18px 0 12px; margin-top: -18px; background: var(--background); border-bottom: 1px solid var(--border); }
+}

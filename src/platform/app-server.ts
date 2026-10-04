@@ -4,10 +4,10 @@ import { createInterface } from 'node:readline';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { simulationPrompt, SimulationError, type Simulator, type ComponentResponse } from '../codex.js';
-import type { LoadedComponent } from '../component.js';
+import { simulationPrompt, SimulationError, type Simulator, type ComponentResponse } from '@xentropy/core';
+import type { LoadedComponent } from '@xentropy/core';
 import { AuthError, type AuthManager } from './auth.js';
-import { APP_SERVER_SANDBOX, SANDBOX_POLICY, simulationConfigArguments } from '../sandbox.js';
+import { APP_SERVER_SANDBOX, SANDBOX_POLICY, simulationConfigArguments } from '@xentropy/core/sandbox';
 const codexCli = createRequire(import.meta.url).resolve('@openai/codex/bin/codex.js');
 // Each request gets its own process, workspace and user token. No shared Codex login.
 export class PlanSimulator implements Simulator {

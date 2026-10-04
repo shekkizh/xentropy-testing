@@ -20,7 +20,7 @@ function render() {
   $('step-label').textContent = `STEP ${String(stepIndex+1).padStart(2,'0')} / ${steps.length}`;
   $('step-title').textContent = step.component;
   $('step-description').textContent = component.definition.description;
-  $('step-source').textContent = result.trace.source==='codex'?'LIVE CODEX OUTPUT':'REAL HTTP OUTPUT';
+  $('step-source').textContent = result.trace.source==='codex'?'CODEX · RECORDED':'HTTP · RECORDED';
   $('step-source').className = `source ${result.trace.source==='codex'?'codex':''}`;
   $('step-meta').textContent = `${result.trace.durationMs} ms · revision ${result.trace.revision.slice(0,12)} · ${result.trace.execution?.model??'configured Codex default'}`;
   if(result.trace.source==='real') $('step-meta').textContent = `${result.trace.durationMs} ms · revision ${result.trace.revision.slice(0,12)}`;
@@ -28,17 +28,17 @@ function render() {
   $('step-output').textContent = pretty(result.body);
   $('step-status').textContent = `HTTP ${result.status}`;
   $('fallback-note').hidden = !result.trace.fallbackReason;
-  $('fallback-note').textContent = `Real service failed: ${result.trace.fallbackReason}. The runtime used the component contract and context to produce a Codex response. Assertions confirmed the same expected quote.`;
+  $('fallback-note').textContent = `Real service failed: ${result.trace.fallbackReason}. Codex simulated this step from its contract and context.`;
   $('context-details').innerHTML = `<details><summary>component.json</summary><pre>${escape(pretty(component.definition))}</pre></details>${component.runtimeRoutingRedacted?`<p>${escape(evidence.revisionNote)}</p>`:""}` + component.documents.map(d=>`<details><summary>${escape(d.path)}</summary><pre>${escape(d.text)}</pre></details>`).join('');
-  document.querySelectorAll('[data-case]').forEach(el=>el.onclick=()=>{runIndex=Number(el.dataset.case);stepIndex=0;render();});
-  document.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{stepIndex=Number(el.dataset.step);render();});
+  document.querySelectorAll('[data-case]').forEach(el=>el.onclick=()=>{runIndex=Number(el.dataset.case);stepIndex=0;render();document.querySelector(`[data-case="${runIndex}"]`).focus();});
+  document.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{stepIndex=Number(el.dataset.step);render();document.querySelector(`[data-step="${stepIndex}"]`).focus();if(matchMedia('(max-width:720px)').matches) $('step-title').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});});
 }
 try {
   const response = await fetch('/evidence.json');
   if(!response.ok) throw new Error('Execution evidence is unavailable.');
   evidence = await response.json();
   if(!evidence.verified || !evidence.runs.length) throw new Error('No verified execution evidence yet.');
-  $('evidence-note').textContent = `Verified ${new Date(evidence.generatedAt).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})} · ${evidence.runs.length} live workflows · recorded responses, not a new model invocation. These runs verify the displayed cases, not general behavioral fidelity.`;
+  $('evidence-note').textContent = `Verified ${new Date(evidence.generatedAt).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})} · ${evidence.runs.length} recorded workflows · no new model invocation. Passing assertions apply to these displayed cases.`;
   render();
 } catch(error) {
   $('evidence-note').textContent = error.message + ' Open the flow builder to create a workflow.';

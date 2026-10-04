@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { templateLibrary } from '../src/templates.js';
-import { loadComponent } from '../src/component.js';
-import { CodexSimulator } from '../src/codex.js';
-import { ComponentRuntime } from '../src/runtime.js';
-import { executeWorkflow, type StepResult } from '../src/workflow.js';
+import { loadComponent } from '@xentropy/core';
+import { CodexSimulator } from '@xentropy/core';
+import { ComponentRuntime } from '@xentropy/core';
+import { executeWorkflow, type StepResult } from '@xentropy/core';
 const library = await templateLibrary();
 const workflow = library.workflows.find(w => w.id === 'document-pipeline')!.workflow;
 const simulator = new CodexSimulator(undefined, process.env.CODEX_MODEL);

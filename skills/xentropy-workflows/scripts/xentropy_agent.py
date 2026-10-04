@@ -173,6 +173,19 @@ def parser():
     status.add_argument("run_id")
     status.add_argument("--wait", action="store_true")
     status.add_argument("--timeout", type=int, default=600)
+    sub.add_parser("cases", help="List saved test cases (local runtime)")
+    saving = sub.add_parser("save-cases", help="Replace saved test cases from a JSON array")
+    saving.add_argument("file", type=Path)
+    suite = sub.add_parser("run-tests", help="Run all enabled cases, or selected case IDs")
+    suite.add_argument("--model", help="User-selected model; required for simulated steps")
+    suite.add_argument("--case", action="append", dest="case_ids")
+    suite.add_argument("--wait", action="store_true")
+    suite.add_argument("--timeout", type=int, default=600)
+    suite_status = sub.add_parser("test-status", help="Read a test run and per-case traces")
+    suite_status.add_argument("run_id")
+    suite_status.add_argument("--wait", action="store_true")
+    suite_status.add_argument("--timeout", type=int, default=600)
+    sub.add_parser("cancel-tests", help="Cancel the active test suite")
     return result
 
 
@@ -181,7 +194,7 @@ def hosted_path(route):
 
 
 def hosted_main(args, path, config, client):
-    if args.command in ("import", "export", "status"):
+    if args.command in ("import", "export", "status", "cases", "save-cases", "run-tests", "test-status", "cancel-tests"):
         raise ClientError("Hosted execution is stateless: there is no saved workspace or run history. Submit run --workspace bundle.json and retain its returned evidence; use the builder for import/export.")
     if args.command == "register":
         capabilities = Client(client.origin).request(hosted_path("capabilities"))
@@ -241,7 +254,7 @@ def hosted_main(args, path, config, client):
     return 0
 
 
-def wait_for_run(client, run, timeout):
+def wait_for_run(client, run, timeout, route="/api/runs/"):
     deadline = time.monotonic() + timeout
     while run.get("state") == "running":
         remaining = deadline - time.monotonic()
@@ -251,7 +264,7 @@ def wait_for_run(client, run, timeout):
         time.sleep(min(2, remaining))
         remaining = deadline - time.monotonic()
         if remaining > 0:
-            run = client.request("/api/runs/" + urllib.parse.quote(run["id"], safe=""), timeout=min(30, remaining))
+            run = client.request(route + urllib.parse.quote(run["id"], safe=""), timeout=min(30, remaining))
     emit(run)
     return 0 if run.get("state") == "passed" else 2
 
@@ -305,6 +318,25 @@ def main(argv=None):
     elif args.command == "export":
         write_private(args.output.expanduser(), client.request("/api/workspaces/export"))
         emit({"exported": str(args.output)})
+    elif args.command == "cases":
+        emit(client.request("/api/test-cases"))
+    elif args.command == "save-cases":
+        emit(client.request("/api/test-cases", "PUT", load_json(args.file)))
+    elif args.command == "cancel-tests":
+        emit(client.request("/api/test-runs/cancel", "POST", {}))
+    elif args.command in ("run-tests", "test-status"):
+        if args.command == "run-tests":
+            body = {}
+            if args.model:
+                body["model"] = args.model
+            if args.case_ids is not None:
+                body["caseIds"] = args.case_ids
+            run = client.request("/api/test-runs", "POST", body)
+        else:
+            run = client.request("/api/test-runs/" + urllib.parse.quote(args.run_id, safe=""))
+        if args.wait:
+            return wait_for_run(client, run, args.timeout, "/api/test-runs/")
+        emit(run)
     elif args.command in ("run", "status"):
         if args.command == "run":
             body = {"model": args.model}

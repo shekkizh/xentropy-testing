@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { inventoryService } from '../examples/inventory/service.js';
-import { loadComponent, type ComponentDefinition } from './component.js';
-import { CodexSimulator } from './codex.js';
-import { ComponentRuntime } from './runtime.js';
+import { loadComponent, type ComponentDefinition } from '@xentropy/core';
+import { CodexSimulator } from '@xentropy/core';
+import { ComponentRuntime } from '@xentropy/core';
 import { buildServer } from './server.js';
 import { createExperiments } from './experiments.js';
-import { runWorkflow, WorkflowFailure, type Workflow, type StepResult } from './workflow.js';
+import { runWorkflow, WorkflowFailure, type Workflow, type StepResult } from '@xentropy/core';
 import type { FastifyInstance } from 'fastify';
 
 const servers: FastifyInstance[] = [];

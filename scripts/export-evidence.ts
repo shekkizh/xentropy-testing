@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import type { ComponentDefinition } from '../src/component.js';
-import { validateWorkflow, type Workflow, type StepResult } from '../src/workflow.js';
+import type { ComponentDefinition } from '@xentropy/core';
+import { validateWorkflow, type Workflow, type StepResult } from '@xentropy/core';
 
 interface ComponentSnapshot { definition: ComponentDefinition; documents: { path: string; text: string }[]; revision: string }
 interface RecordedRun { id: string; label: string; passed: boolean; name: string; description: string; workflow: Workflow; inputs: Record<string, unknown>; steps: Record<string, StepResult> }

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { loadComponent } from './component.js';
-import type { Workflow } from './workflow.js';
+import { loadComponent } from '@xentropy/core';
+import type { Workflow } from '@xentropy/core';
 export async function templateLibrary() {
   const catalog = JSON.parse(await readFile(new URL('../templates/catalog.json', import.meta.url), 'utf8')) as { id: string; title: string; category: string; exampleInput: Record<string, unknown>; source: string; integration: string }[];
   const components = await Promise.all([...['inventory', 'pricing', 'shipping', 'checkout'].map(id => `examples/${id}`), ...catalog.map(c => `templates/${c.id}`)].map(async path => {

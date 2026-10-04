@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Build context-driven service simulations. Connect components, swap in real services, and test the same workflow with Codex.">
   <title>Flow builder · Xentropy</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Cpath d='m9 9 14 14M23 9 9 23' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/builder.css">
   <script src="/builder.js" defer></script>
-</head>
+<link rel="stylesheet" href="/legal.css"><script src="/site-footer.js" defer></script></head>
 <body>
   <header class="app-header">
     <a class="brand" href="/" aria-label="Xentropy home"><span class="brand-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
@@ -19,27 +19,38 @@
   <div class="environment-bar"><div><span class="status-dot" aria-hidden="true"></span><strong id="environment-label">Browser workspace</strong><span class="environment-detail" id="environment-detail">Your draft stays on this device.</span></div><button class="text-button" id="runtime-help">How to run <span aria-hidden="true">↗</span></button></div>
   <main class="workspace" id="workspace" aria-busy="true">
     <aside class="library" aria-labelledby="library-title">
-      <div class="panel-heading"><div><span class="eyebrow">BUILDING BLOCKS</span><h2 id="library-title">Components <span class="count" id="component-count">0</span></h2></div><button id="create-component" class="icon-button" aria-label="Create component">+</button></div>
-      <p class="panel-intro">Drag a component into your flow. Its contract stays the same when you switch the implementation.</p>
+      <div class="panel-heading"><div><span class="eyebrow">LIBRARY</span><h2 id="library-title">Components <span class="count" id="component-count">0</span></h2></div><button id="create-component" class="icon-button" aria-label="Create component">+</button></div>
+      <p class="panel-intro">Add a component, then configure its inputs and implementation.</p>
       <label class="search-label"><span aria-hidden="true">⌕</span><input type="search" id="component-search" placeholder="Find a component" aria-label="Find a component"></label>
       <div class="component-library" id="component-library"></div>
       <button class="button create-button" id="create-component-bottom">+ Create from context</button>
-      <div class="library-footer"><span class="small-icon" aria-hidden="true">◇</span><strong>Your spec is the source.</strong><p>Add contracts, docs, and example data. Codex simulates behavior from that context.</p><a href="/agents">Build with a coding agent <span aria-hidden="true">↗</span></a></div>
+      <div class="library-footer"><span class="small-icon" aria-hidden="true">◇</span><strong>Simulation context</strong><p>Add contracts, docs, and example data. Codex simulates behavior from that context.</p><a href="/agents">Build with a coding agent <span aria-hidden="true">↗</span></a></div>
     </aside>
     <section class="flow-panel" aria-label="Workflow canvas">
       <div class="flow-heading"><div class="flow-title-group"><span class="eyebrow">WORKFLOW</span><label class="sr-only" for="workflow-name">Workflow name</label><input id="workflow-name" class="flow-title" value="Untitled workflow" maxlength="120"></div><button class="icon-button" id="workflow-menu-button" aria-label="Workflow options" aria-expanded="false">•••</button><div class="workflow-menu" id="workflow-menu" hidden><button id="load-example">Load checkout example</button><button id="clear-flow">Start an empty flow</button></div></div>
-      <div class="flow-toolbar"><span id="flow-summary">0 steps</span><div><button class="text-button" id="validate-workflow">✓ Validate</button><button class="text-button" id="view-json">{ } View JSON</button></div></div>
+      <div class="flow-toolbar"><span id="flow-summary">0 steps</span><div><button class="text-button" id="open-test-bench">Test bench <span id="test-case-count">0</span></button><button class="text-button" id="validate-workflow">✓ Validate</button><button class="text-button" id="view-json">{ } View JSON</button></div></div>
       <div class="validation-message" id="validation-message" role="status" hidden></div>
       <div class="canvas-scroll"><div class="flow-canvas" id="flow-canvas"><div class="canvas-placeholder">Loading your workspace…</div></div></div>
-      <div class="canvas-footer"><span><span aria-hidden="true">↕</span> Drag to reorder · select to configure</span><span id="binding-count">0 dependencies</span></div>
+      <div class="canvas-footer"><span><span aria-hidden="true">↕</span> Select to configure · arrows to reorder</span><span id="binding-count">0 dependencies</span></div>
       <section class="latest-run" id="latest-run" hidden aria-label="Latest execution"></section>
     </section>
     <aside class="inspector" id="inspector" aria-label="Step inspector"></aside>
   </main>
+  <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p></div><nav class="footer-nav" aria-label="Footer"><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>
+  <dialog class="utility-dialog bench-dialog" id="bench-dialog" aria-labelledby="bench-title">
+    <div class="dialog-header"><div><span class="eyebrow">TEST BENCH</span><h2 id="bench-title">Test cases</h2><p>Test different inputs and failure scenarios.</p></div><button class="icon-button" data-close="bench-dialog" aria-label="Close test bench">×</button></div>
+    <div class="utility-content"><div class="bench-actions"><button class="button" id="add-test-case">+ Add case</button><button class="button" id="save-bench-runtime">Save to runtime</button><button class="button primary" id="run-all-cases">Run all enabled cases</button></div><p class="hint">Cases share the flow’s steps and bindings. Overrides replace that step’s input or assertions. Each case starts a fresh execution. Draft changes are shared with agents when you save to the runtime or run.</p><div id="test-case-list"></div><div id="test-suite-results" aria-live="polite"></div></div>
+    <div class="dialog-footer"><button class="button" id="download-test-results">Download results ↓</button><button class="button" id="cancel-test-run">Cancel test run</button></div>
+  </dialog>
+  <dialog class="utility-dialog case-dialog" id="case-dialog" aria-labelledby="case-title"><form id="case-form">
+    <div class="dialog-header"><div><span class="eyebrow">INPUT + EXPECTED OUTPUT</span><h2 id="case-title">Edit test case</h2></div><button class="icon-button" type="button" data-close="case-dialog" aria-label="Close test case editor">×</button></div>
+    <div class="utility-content"><div class="field-pair"><label>Case ID<input id="case-id" required pattern="[a-z][a-z0-9\-]{0,63}" maxlength="64"></label><label>Case name<input id="case-name" required maxlength="120"></label></div><label>Description<textarea id="case-description" rows="2" maxlength="2000"></textarea></label><label class="checkbox-label"><input type="checkbox" id="case-enabled"><span>Include in Run all</span></label><label>Finish after<select id="case-stop"></select></label><label>Configure step<select id="case-step"></select></label><div id="case-step-editor"></div><div class="dialog-error" id="case-error" role="alert" hidden></div></div>
+    <div class="dialog-footer"><button class="button" type="button" data-close="case-dialog">Cancel</button><button class="button primary" type="submit">Save test case</button></div>
+  </form></dialog>
   <input type="file" id="workspace-file" accept=".json,application/json" hidden>
   <dialog class="component-dialog" id="component-dialog" aria-labelledby="component-dialog-title">
     <form id="component-form">
-      <div class="dialog-header"><div><span class="eyebrow">CONTRACT + CONTEXT</span><h2 id="component-dialog-title">Create a component</h2><p>Describe the service once. Use it as a simulation or connect its real endpoint.</p></div><button class="icon-button" type="button" data-close="component-dialog" aria-label="Close component editor">×</button></div>
+      <div class="dialog-header"><div><span class="eyebrow">CONTRACT + CONTEXT</span><h2 id="component-dialog-title">Create a component</h2><p>Define its contract and context. Connect a real endpoint when ready.</p></div><button class="icon-button" type="button" data-close="component-dialog" aria-label="Close component editor">×</button></div>
       <div class="component-editor-grid">
         <div class="contract-editor">
           <h3>Service contract</h3>
@@ -54,7 +65,7 @@
         <div class="context-editor"><div class="section-heading"><h3>Component context</h3><span class="badge" id="document-count">1 file</span></div><p class="hint">Paste a spec or add selected files from a repository. These documents define the simulation’s behavior.</p><div class="document-actions"><select id="document-select" aria-label="Context document"></select><button type="button" class="icon-button" id="add-document" aria-label="Add context document">+</button><button type="button" class="icon-button" id="remove-document" aria-label="Remove context document">−</button></div><label>Document path<input id="document-name" placeholder="spec.md" required></label><label class="context-content-label">Document content<textarea class="code-input" id="document-text" rows="24" spellcheck="false" placeholder="Describe behavior, validation rules, calculations, and failure cases."></textarea></label><button type="button" class="button upload-button" id="upload-documents">↑ Add text files</button><input type="file" id="document-files" accept=".md,.txt,.json,.yaml,.yml,.csv,.ts,.js,.py,.go,.java,.rs,.xml,.html,.sql" multiple hidden><p class="context-note">Only include the context you want sent to OpenAI during simulation. Up to 256 KiB per component.</p></div>
       </div>
       <div class="dialog-error" id="component-error" role="alert" hidden></div>
-      <div class="dialog-footer"><span class="hint">One contract. Interchangeable implementations.</span><div><button class="button" type="button" data-close="component-dialog">Cancel</button><button class="button primary" type="submit">Save component</button></div></div>
+      <div class="dialog-footer"><span class="hint">Contracts and context are included in workspace exports.</span><div><button class="button" type="button" data-close="component-dialog">Cancel</button><button class="button primary" type="submit">Save component</button></div></div>
     </form>
   </dialog>
   <dialog class="utility-dialog" id="runtime-dialog" aria-labelledby="runtime-dialog-title"><div class="dialog-header"><div><span class="eyebrow">EXECUTION</span><h2 id="runtime-dialog-title">Run in your Codex workspace</h2></div><button class="icon-button" data-close="runtime-dialog" aria-label="Close runtime information">×</button></div><div id="runtime-dialog-content" class="utility-content"></div></dialog>

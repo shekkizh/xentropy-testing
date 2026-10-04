@@ -1,4 +1,4 @@
-import type { Workflow, WorkflowStep } from './workflow.js';
+import type { Workflow, WorkflowStep } from '@xentropy/core';
 
 export interface Experiment {
   id: 'normal' | 'carrier-outage' | 'stock-shortage' | 'inventory-fallback' | 'all-simulated';

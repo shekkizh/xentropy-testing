@@ -3,14 +3,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isIP } from 'node:net';
+import { baseWorkflow } from '../platform/test-bench.js';
 import { stageBundle, validateBundle, type WorkspaceBundle } from '../platform/workspaces.js';
-import type { Workflow, StepResult } from '../workflow.js';
+import type { Workflow, StepResult } from '@xentropy/core';
 
 const ROOT = '/vercel/sandbox';
 const RUN_TIMEOUT_MS = 240_000;
 const CLEANUP_TIMEOUT_MS = 30_000;
 const PRIVATE_NETWORKS = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4', '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8'];
-const CORE_MODULES = ['index.js', 'component.js', 'codex.js', 'runtime.js', 'sandbox.js', 'workflow.js', 'codex-exec.mjs'];
+const CORE_MODULES = ['index.js', 'component.js', 'codex.js', 'runtime.js', 'sandbox.js', 'workflow.js', 'workspace.js', 'codex-exec.mjs', 'LICENSE', 'NOTICE'];
 
 export interface HostedRunRecord {
   id: string; name: string; state: 'passed' | 'failed' | 'cancelled';
@@ -77,7 +78,7 @@ async function artifactFiles(coreDirectory: string) {
   const expected = ['@openai/codex', '@openai/codex-sdk', 'ajv'];
   if (manifest.name !== '@xentropy/core' || manifest.type !== 'module'
       || JSON.stringify(Object.keys(manifest.dependencies ?? {}).sort()) !== JSON.stringify(expected)) {
-    throw new HostedExecutionError('invalid_core_artifact', 'Build the private @xentropy/core artifact before enabling hosted execution.');
+    throw new HostedExecutionError('invalid_core_artifact', 'Stage the installed public @xentropy/core package before enabling hosted execution.');
   }
   const dependencies = Object.fromEntries(expected.map(name => {
     const value = manifest.dependencies[name];
@@ -107,6 +108,7 @@ export async function runHostedWorkflow(
   const deadline = Date.now() + RUN_TIMEOUT_MS;
   const signal = AbortSignal.any([AbortSignal.timeout(RUN_TIMEOUT_MS), ...(request.signal ? [request.signal] : [])]);
   const bundle = structuredClone(request.bundle);
+  bundle.workflow = baseWorkflow(bundle.workflow);
   const networkPolicy = executionNetworkPolicy(bundle, options.approvedRealUrls ?? []);
   // The same platform validation runs before allocating a billable microVM.
   const validation = await mkdtemp(join(tmpdir(), 'xentropy-hosted-validation-'));

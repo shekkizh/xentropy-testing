@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadComponent } from '../src/component.js';
+import { loadComponent } from '@xentropy/core';
 import { runHostedWorkflow, hostedSandboxConfigured, executionNetworkPolicy, HostedExecutionError,
   type HostedSandbox, type HostedRunRecord, type SandboxFactory } from '../src/hosting/vercel.js';
 import type { WorkspaceBundle } from '../src/platform/workspaces.js';

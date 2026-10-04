@@ -17,11 +17,19 @@ ChatGPT/Codex login, user-selected models, agent registration, and atomic worksp
 imports. The optional hosted adapter runs the **same Codex core** inside Vercel
 Sandbox; it is disabled until an operator configures access and credentials.
 
-The repository remains private. The [minimal core package](docs/core.md) builds
-independently for a future open-source release; no package or source repository
-has been published. See [architecture and phased plan](docs/architecture.md) and [hosting/access](docs/hosting.md).
+The reusable [Xentropy core](https://github.com/shekkizh/xentropy-core) is a
+separate public package under Apache-2.0. Anyone can install it, validate an
+exported workspace, and run it with their own Codex login. This platform and its
+demos remain in this private repository and consume that package. See [core
+installation and separation](docs/core.md), [architecture and phased plan](docs/architecture.md),
+and [hosting/access](docs/hosting.md).
 
 ## Build a flow
+
+For a complete creation → local export → execution walkthrough, run `npm run demo`.
+It opens separate browser and local-runtime builders with isolated demo data.
+See [the demo guide](docs/demo.md) for the steps and `npm run demo:record` for a
+repeatable browser recording.
 
 Open `/builder` on the website or local runtime. Drag a component from the palette,
 use its **Add** button, or reorder steps with the keyboard controls. Select a step
@@ -230,7 +238,7 @@ npx playwright install chromium
 npm run test:ui         # Desktop/mobile browser checks; no inference
 npm run test:live       # Five workflows using actual HTTP services and live Codex
 CODEX_MODEL=<chosen-id> node --import tsx scripts/test-infrastructure.ts
-npm run build:core      # Independent private @xentropy/core artifact
+npm run build:core      # Stage the installed public @xentropy/core for hosting
 ```
 
 Deterministic tests inject controlled simulator responses to check validation,
@@ -284,3 +292,11 @@ non-sensitive example inputs and selected trace fields.
 OpenAI documentation: [local app registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in),
 [account sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions),
 [Codex app-server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server).
+
+## Test bench
+
+Open **Test bench** in `/builder` to add, edit, duplicate, disable, or delete named cases for the same flow. For each step, inherit the flow's defaults or override request input, expected HTTP status/body/source, implementation, and simulation scenario. Choose a final step when a case should end at an expected error. **Run all enabled cases** executes the suite in the local runtime, continues after failed cases, and displays per-case results and execution traces. You can run one case, cancel a suite, and download its complete evidence.
+
+Cases travel in workspace exports as `workflow.testCases`. They are a platform extension; the core executor receives only the resolved `{name, steps}` for each case. Existing single-flow execution still uses the base flow. Bindings supply actual upstream responses in every case; expected outputs are never sent to Codex. Simulations share no state, while real services may retain state between cases. Suite execution is currently local; browser drafts can author/export cases and hosted alpha still runs individual flows.
+
+Use **Save to runtime** to share edited cases with agents before execution; running also saves the workspace. Agents have the same access through `GET/PUT /api/test-cases` and `POST/GET /api/test-runs`, including cancellation, case selection, and per-case traces. The helper offers `cases`, `save-cases`, `run-tests`, `test-status`, and `cancel-tests`. See [test bench API details](skills/xentropy-workflows/references/api.md#test-bench-local-platform).

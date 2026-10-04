@@ -60,10 +60,10 @@ records those focused cases; broader fidelity remains an evaluation task.
 A component directory contains `component.json` and explicitly selected context
 files. The contract declares one POST path, input schema, status-specific output
 schemas, environmental scenarios, and optional real endpoint configuration.
-[component.ts](../src/component.ts) loads these files, enforces directory and size
+[component.ts](https://github.com/shekkizh/xentropy-core/blob/main/src/component.ts) loads these files, enforces directory and size
 boundaries, compiles schemas, and computes a revision over contract and context.
 
-[runtime.ts](../src/runtime.ts) owns the implementation switch:
+[runtime.ts](https://github.com/shekkizh/xentropy-core/blob/main/src/runtime.ts) owns the implementation switch:
 
 1. Validate the request against the component input schema.
 2. Choose `simulate`, `real`, or `auto` for this invocation.
@@ -96,7 +96,7 @@ explicit assertions and representative live evaluations.
 
 ## Composition and observable behavior
 
-[workflow.ts](../src/workflow.ts) executes an ordered sequence. A step can bind
+[workflow.ts](https://github.com/shekkizh/xentropy-core/blob/main/src/workflow.ts) executes an ordered sequence. A step can bind
 input fields to top-level response fields from earlier steps. It then checks
 status, real/Codex source, and selected response values. Missing dependencies,
 invocation failures, or assertion failures stop the run with partial results.
@@ -167,12 +167,15 @@ and recorded evidence distinguishable in every API and UI.
 
 ## Core and commercial boundary
 
-`npm run build:core` emits the independently installable private `@xentropy/core`
-package. Its six modules and three dependencies cover contracts, Codex execution,
-routing, schemas, and workflow assertions. The website, credentials, registration,
-workspace persistence, sandbox provisioning, and usage collection are separate.
-The source remains private now; the core is intended for a future open-source
-release. No billing is implemented.
+The public [xentropy-core](https://github.com/shekkizh/xentropy-core) repository
+maintains the Apache-2.0 `@xentropy/core` package. Its three runtime dependencies
+cover the official Codex CLI/SDK and JSON Schema validation. The package owns
+contracts, routing, workflow assertions, portable workspace loading, and a CLI
+that second users can run with their own credentials. This platform installs the
+package instead of maintaining core source. `npm run build:core` stages its
+installed compiled modules for the hosted worker. The website, platform
+credentials, registration, workspace persistence, sandbox provisioning, demos,
+and usage collection remain separate. No billing is implemented.
 
 The infrastructure starter connects S3 → EventBridge → Lambda → SQS through narrow
 JSON adapter contracts, with a generic HTTP webhook also in the library. Four

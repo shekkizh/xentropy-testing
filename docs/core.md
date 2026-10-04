@@ -1,62 +1,49 @@
-# Xentropy core
+# Public Xentropy core
 
-The core is the smallest reusable unit: load a component's contract and context, invoke it through a simulator or a real endpoint, and connect invocations into a workflow with bindings and assertions. It is prepared for a future open-source release. The repository and generated package remain private; no publication or open-source license is configured.
+The reusable runtime is maintained in the public
+[shekkizh/xentropy-core](https://github.com/shekkizh/xentropy-core) repository under
+Apache-2.0. The platform installs that package; it no longer maintains a copy of
+the component loader, Codex simulator, execution policy, or workflow engine.
 
-## Build and use
+## Run an exported workspace without this platform
 
-From the repository, run `npm run build:core` (or `node scripts/build-core.mjs`). The compiler follows `src/index.ts` and produces `dist-core/`, an independent ESM package with JavaScript, TypeScript declarations, and the official Codex CLI adapter. Source modules are compiled directly, without maintaining a second implementation. The build fails if platform or hosted-provider modules enter the core import graph.
+In a separate project with Node.js 22+:
 
-The package requires Node.js 22 or newer. Its only runtime dependencies are `@openai/codex-sdk`, `@openai/codex`, and `ajv`. It does not require the website, Fastify, browser authentication, workspace storage, agent registration, hosting credentials, or billing code. `private: true` prevents accidental registry publication.
-
-For use in another local project, install the generated directory with `npm install /absolute/path/to/xentropy-tech/dist-core`. The following example uses an existing component directory containing `component.json` and its referenced context files:
-
-```javascript
-import { loadComponent, CodexSimulator, ComponentRuntime } from '@xentropy/core';
-
-const component = await loadComponent('./inventory/component.json');
-const simulator = new CodexSimulator(undefined, process.env.CODEX_MODEL);
-const runtime = new ComponentRuntime(component, simulator);
-
-const result = await runtime.invoke(
-  { sku: 'WIDGET-1', quantity: 2 },
-  { mode: 'simulate' }
-);
-console.log(result.status, result.body, result.trace);
+```sh
+npm install https://github.com/shekkizh/xentropy-core/releases/download/v0.1.0/xentropy-core-0.1.0.tgz --allow-remote=root
+npx xentropy validate ./xentropy-workspace.json
+npx codex login
+npx xentropy run ./xentropy-workspace.json \
+  --model <your-model-id> --trace ./workflow-trace.json
 ```
 
-The caller chooses the model. The local Codex provider uses the host's configured CLI authentication and creates a fresh temporary workspace and conversation for each invocation. Its read-only policy disables command network access and host tools. This local policy is not a hosted tenant-isolation boundary. Loading contracts and validating workflows does not initiate model calls.
+Each user supplies their own authentication and chooses a model available to their
+account. The JSON export includes contracts, selected text context, workflow
+inputs, bindings, scenarios, and assertions. It contains no credentials. The CLI
+does not require a browser, platform server, registration, or access to this
+private repository. It preserves resolved inputs and actual responses in its
+trace, including failures.
 
-## Public API
+The public repo includes a document-pipeline workspace and clean-consumer tests.
+Its [README](https://github.com/shekkizh/xentropy-core#readme) documents the API,
+execution modes, limits, authentication, and installation. GitHub releases provide
+an npm-installable tarball as well. Registry publication is separate; installing
+`@xentropy/core` by its registry name is not yet supported.
 
-| API | Responsibility |
-| --- | --- |
-| `loadComponent` | Load and validate a contract and context files; compile response schemas and hash the revision. |
-| `ComponentRuntime` | Validate input/output; select `simulate`, `real`, or `auto`; report source and explicit fallback reasons. |
-| `CodexSimulator` | Implement the `Simulator` interface with local Codex. |
-| `executeWorkflow` | Resolve dependencies, invoke steps through a caller-supplied function, and check expectations. |
-| `runWorkflow` | Execute the same workflow through component `/invoke` HTTP endpoints. |
-| `validateWorkflow` | Validate a workflow before execution, including dependency order. |
-| `Simulator` | Codex execution boundary for one component invocation. |
+## Platform dependency and hosting
 
-The entry point also exports contract, workflow, response, trace-metadata types, `InvocationError`, `SimulationError`, `WorkflowFailure`, `simulationPrompt`, and the local `SANDBOX_POLICY` description. HTTP API servers and storage are application adapters outside this package.
+All platform/runtime imports use `@xentropy/core`. The app-server adapter uses
+`@xentropy/core/sandbox` for the same fixed Codex policy. Platform storage,
+authentication, agent registration, the visual builder, demos, and Vercel
+provisioning stay in this repository.
 
-## Codex execution boundary
+`npm run build:core` stages the **installed** package into `dist-core/` for the
+optional hosted worker. It copies compiled modules, declarations, README,
+LICENSE, and NOTICE; it does not compile or maintain core source here. The hosted
+worker still uses the same core and enforces its own credentials, isolation,
+network allowlists, cancellation, and lifecycle policy.
 
-A simulator implements one method:
-
-```typescript
-interface Simulator {
-  simulate(
-    component: LoadedComponent,
-    input: unknown,
-    signal: AbortSignal,
-    scenario?: string
-  ): Promise<ComponentResponse>;
-}
-```
-
-It returns `{ status, body, execution? }`. The runtime independently checks the body against the schema for that status. `execution.sandbox` is hosting-neutral evidence (`Readonly<Record<string, unknown>>`), not user-controlled security configuration. Codex runners must enforce their own isolation, cancellation, cleanup, credentials, and usage limits.
-
-Every simulated component runs through Codex and is defined by its supplied contract and context. There is no separate agent-framework configuration. The runner uses the Codex SDK locally; the optional Vercel Sandbox adapter executes this same compiled core remotely. The core does not choose a hosting provider or pull hosted credentials into a local run. Hosting adapters must allowlist real-service requests because those requests are made by the application outside the simulator's sandbox.
-
-In the current API, simulated results use trace source `codex`; real-service results use `real`. Provider-specific execution metadata identifies where Codex ran. Workflow bindings and assertions stay unchanged when the execution environment changes.
+To change core behavior, contribute to the public core repo, run its unit and
+packed-consumer tests, create a release, and update this platform's dependency.
+Platform regressions verify that the installed package accepts the template
+library and that hosted staging can execute that installed core.

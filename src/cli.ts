@@ -1,6 +1,6 @@
-import { loadComponent } from './component.js';
-import { CodexSimulator } from './codex.js';
-import { ComponentRuntime, type Mode } from './runtime.js';
+import { loadComponent } from '@xentropy/core';
+import { CodexSimulator } from '@xentropy/core';
+import { ComponentRuntime, type Mode } from '@xentropy/core';
 import { buildServer } from './server.js';
 const component = await loadComponent(process.argv[2] ?? 'examples/inventory/component.json');
 const mode = process.env.COMPONENT_MODE ?? 'simulate';

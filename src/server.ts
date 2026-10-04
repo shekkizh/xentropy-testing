@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import { ComponentRuntime, InvocationError, type Mode } from './runtime.js';
+import { ComponentRuntime, InvocationError, type Mode } from '@xentropy/core';
 export function buildServer(runtime: ComponentRuntime, nativeMode: Mode = 'simulate') {
   const app = Fastify({ bodyLimit: 1024 * 1024 });
   app.get('/health', async () => ({ status: 'ok' }));

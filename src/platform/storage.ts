@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { loadComponent, type ComponentDefinition } from '../component.js';
+import { loadComponent, type ComponentDefinition } from '@xentropy/core';
 export function safeId(id: string) {
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(id)) throw new Error('Use a short ID with lowercase letters, numbers, and hyphens.');
   return id;

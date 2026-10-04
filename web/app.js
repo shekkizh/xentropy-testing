@@ -63,9 +63,17 @@ function capture() {
   workflow.name = $('#workflow-name')?.value ?? workflow.name;
   const s = workflow.steps[selected]; if (!s || !$('#step-id')) return;
   const newId = $('#step-id').value.trim();
+  if (!/^[a-z][a-z0-9-]{0,63}$/.test(newId)) throw new Error('Use a step ID with lowercase letters, numbers, and hyphens, starting with a letter.');
+  if (workflow.steps.some(step => step !== s && step.id === newId)) throw new Error(`Step ${newId} already exists.`);
   // Parse before mutating so an invalid editor cannot partially change the workflow.
   const input = JSON.parse($('#step-input').value), bindings = JSON.parse($('#step-bindings').value), expect = JSON.parse($('#step-expect').value);
-  if (newId!==s.id) for (const step of workflow.steps) for (const binding of Object.values(step.bindings??{})) if (binding.step===s.id) binding.step=newId;
+  if (newId!==s.id) {
+    for (const step of workflow.steps) for (const binding of Object.values(step.bindings??{})) if (binding.step===s.id) binding.step=newId;
+    for (const testCase of workflow.testCases ?? []) {
+      if (Object.hasOwn(testCase.steps, s.id)) {testCase.steps[newId]=testCase.steps[s.id];delete testCase.steps[s.id];}
+      if (testCase.stopAfterStep===s.id) testCase.stopAfterStep=newId;
+    }
+  }
   Object.assign(s,{id:newId,input,bindings,expect,mode:$('#step-mode').value});
   if ($('#step-scenario').value && s.mode==='simulate') s.scenario=$('#step-scenario').value; else delete s.scenario;
 }
@@ -90,8 +98,16 @@ function wire() {
   on('#new-component',async()=>openEditor());
   on('#save-workflow',async()=>{capture();await api('/workflow',{method:'PUT',body:workflow});toast('Workflow saved.');});
   on('#export-workflow',async()=>{capture();download('xentropy-workflow.json',workflow);});
-  on('#add-step',async()=>{capture();const id=$('#add-component').value;const c=component(id);let stepId=id;let n=2;while(workflow.steps.some(s=>s.id===stepId))stepId=id+'-'+n++;workflow.steps.push({id:stepId,component:id,mode:'simulate',input:{},expect:{status:Number(Object.keys(c.definition.operation.responses)[0]),source:'codex'}});selected=workflow.steps.length-1;render();});
-  on('#remove-step',async()=>{capture();workflow.steps.splice(selected,1);selected=Math.max(0,selected-1);render();});
+  on('#add-step',async()=>{capture();const id=$('#add-component').value;const c=component(id);let stepId=id;let n=2;while(workflow.steps.some(s=>s.id===stepId))stepId=id+'-'+n++;workflow.steps.push({id:stepId,component:id,mode:'simulate',input:{},expect:{status:Number(Object.keys(c.definition.operation.responses)[0])}});selected=workflow.steps.length-1;render();});
+  on('#remove-step',async()=>{
+    capture();const step=workflow.steps[selected];if(!step)return;
+    const dependents=workflow.steps.filter(other=>Object.values(other.bindings??{}).some(binding=>binding.step===step.id));
+    if(dependents.length)throw new Error(`Remove the bindings to ${step.id} in ${dependents.map(other=>other.id).join(', ')} before deleting this step.`);
+    const cases=(workflow.testCases??[]).filter(testCase=>Object.hasOwn(testCase.steps,step.id)||testCase.stopAfterStep===step.id);
+    if(cases.length)throw new Error(`Update test cases ${cases.map(testCase=>testCase.name).join(', ')} in the flow builder before removing ${step.id}.`);
+    if(workflow.steps.length===1)throw new Error('Keep at least one step in the runtime workflow. Use the flow builder to start a new flow.');
+    workflow.steps.splice(selected,1);selected=Math.max(0,selected-1);render();
+  });
   for(const [id,delta]of [['#step-up',-1],['#step-down',1]])on(id,async()=>{capture();const next=selected+delta;if(next<0||next>=workflow.steps.length)return;[workflow.steps[selected],workflow.steps[next]]=[workflow.steps[next],workflow.steps[selected]];selected=next;render();});
   if($('#step-mode'))$('#step-mode').onchange=()=>action(async()=>{capture();render();});
   if($('#step-scenario'))$('#step-scenario').onchange=()=>action(async()=>{capture();render();});

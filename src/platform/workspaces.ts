@@ -1,25 +1,16 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { Catalog, type ComponentPackage, saveJson } from './storage.js';
-import { validateWorkflow, type Workflow } from '../workflow.js';
+import { Catalog, saveJson } from './storage.js';
+import { loadWorkspace, type WorkspaceBundle as CoreWorkspaceBundle } from '@xentropy/core';
+import { baseWorkflow, validateBench, resolveCase, type BenchWorkflow } from './test-bench.js';
 
-export interface WorkspaceBundle {
-  format: 'xentropy-workspace'; version: 1;
-  components: ComponentPackage[]; workflow: Workflow;
-}
+export type WorkspaceBundle = Omit<CoreWorkspaceBundle, 'workflow'> & { workflow: BenchWorkflow };
 export function validateBundle(value: unknown): asserts value is WorkspaceBundle {
   const bundle = value as WorkspaceBundle;
-  if (!bundle || bundle.format !== 'xentropy-workspace' || bundle.version !== 1) throw new Error('Expected an xentropy-workspace version 1 bundle.');
-  if (!Array.isArray(bundle.components) || bundle.components.length < 1 || bundle.components.length > 40) throw new Error('Provide 1–40 components.');
-  if (Buffer.byteLength(JSON.stringify(bundle)) > 1024 * 1024) throw new Error('Workspace exceeds 1 MiB.');
-  const ids = new Set<string>();
-  for (const pkg of bundle.components) {
-    if (!pkg?.definition?.id || ids.has(pkg.definition.id)) throw new Error('Components need unique IDs.');
-    ids.add(pkg.definition.id);
-  }
-  validateWorkflow(bundle.workflow);
-  for (const step of bundle.workflow.steps) if (!ids.has(step.component)) throw new Error(`Missing component: ${step.component}`);
+  validateBench(bundle.workflow);
+  loadWorkspace({ ...bundle, workflow: baseWorkflow(bundle.workflow) });
+  for (const testCase of bundle.workflow.testCases ?? []) loadWorkspace({ ...bundle, workflow: resolveCase(bundle.workflow, testCase) });
 }
 export async function stageBundle(root: string, bundle: WorkspaceBundle) {
   validateBundle(bundle);

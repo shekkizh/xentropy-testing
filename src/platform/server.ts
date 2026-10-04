@@ -5,23 +5,37 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AuthManager, AuthError } from './auth.js';
 import { Catalog, saveJson, readJson, safeId, type ComponentPackage } from './storage.js';
 import { PlanSimulator } from './app-server.js';
-import { CodexSimulator, type Simulator } from '../codex.js';
-import { ComponentRuntime, InvocationError } from '../runtime.js';
-import { executeWorkflow, validateWorkflow, WorkflowFailure, type Workflow, type StepResult } from '../workflow.js';
-import { loadComponent } from '../component.js';
+import { CodexSimulator, type Simulator } from '@xentropy/core';
+import { ComponentRuntime, InvocationError } from '@xentropy/core';
+import { executeWorkflow, validateWorkflow, WorkflowFailure, type Workflow, type StepResult } from '@xentropy/core';
+import { loadComponent } from '@xentropy/core';
 import { createExperiments } from '../experiments.js';
-import { SANDBOX_POLICY } from '../sandbox.js';
+import { SANDBOX_POLICY } from '@xentropy/core/sandbox';
 import { templateLibrary } from '../templates.js';
 import { AgentRegistry } from './agents.js';
-import { importWorkspace, type WorkspaceBundle } from './workspaces.js';
+import { importWorkspace, validateBundle, type WorkspaceBundle } from './workspaces.js';
+import { baseWorkflow, validateBench, validateCases, resolveCase, type BenchWorkflow, type TestCase } from './test-bench.js';
 import { inventoryService } from '../../examples/inventory/service.js';
 
+export interface TestRunRecord {
+  id: string; name: string; state: RunRecord['state']; startedAt: string; finishedAt?: string; workflow: BenchWorkflow; model?: string;
+  cases: { testCase: TestCase; state: RunRecord['state'] | 'pending' | 'skipped'; run?: RunRecord }[];
+}
 export interface RunRecord {
   id: string; name: string; state: 'running' | 'passed' | 'failed' | 'cancelled'; startedAt: string; finishedAt?: string;
   model?: string; account?: string; provider?: 'chatgpt-plan' | 'codex-cli'; workflow: Workflow; error?: string; failedStep?: string;
   steps: Record<string, { state: string; input?: Record<string, unknown>; result?: StepResult }>;
 }
 function same(a: string | undefined, b: string) { return typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b)); }
+function recoverInterruptedRun(run: RunRecord, finishedAt: string) {
+  run.state = 'failed';
+  run.error = 'Platform stopped before the run completed.';
+  run.finishedAt = finishedAt;
+  for (const step of Object.values(run.steps)) {
+    if (step.state === 'running') step.state = 'failed';
+    else if (step.state === 'pending') step.state = 'skipped';
+  }
+}
 export async function createPlatform(options: { directory: string; port: number; codexAuth?: 'chatgpt' | 'cli'; codexModel?: string }) {
   const cliAuth = options.codexAuth === 'cli';
   const configuredModel = options.codexModel?.trim() || undefined;
@@ -50,10 +64,28 @@ export async function createPlatform(options: { directory: string; port: number;
   const catalog = new Catalog(join(directory, 'components')); await catalog.init();
   const workflowFile = join(directory, 'workflow.json');
   const starterWorkflow: Workflow = JSON.parse(await readFile(new URL('../../workflows/checkout.json', import.meta.url), 'utf8'));
-  let workflow = await readJson<Workflow>(workflowFile, starterWorkflow);
+  let workflow = await readJson<BenchWorkflow>(workflowFile, starterWorkflow);
+  validateBench(workflow);
+  const testRunsFile = join(directory, 'test-runs.json');
+  const testRuns = await readJson<TestRunRecord[]>(testRunsFile, []);
+  const interruptedTestRuns = testRuns.some(suite => suite.state === 'running');
+  for (const suite of testRuns) if (suite.state === 'running') {
+    suite.state = 'failed'; suite.finishedAt = new Date().toISOString();
+    for (const entry of suite.cases) {
+      if (entry.state === 'pending') entry.state = 'skipped';
+      if (entry.state === 'running') {
+        if (entry.run?.state === 'running') recoverInterruptedRun(entry.run, suite.finishedAt);
+        entry.state = entry.run?.state ?? 'failed';
+      }
+    }
+  }
+  const saveTestRuns = () => saveJson(testRunsFile, testRuns.slice(0, 30));
+  if (interruptedTestRuns) await saveTestRuns();
   const runsFile = join(directory, 'runs.json');
   const runs = await readJson<RunRecord[]>(runsFile, []);
-  for (const run of runs) if (run.state === 'running') { run.state = 'failed'; run.error = 'Platform stopped before the run completed.'; }
+  const interruptedRuns = runs.some(run => run.state === 'running');
+  for (const run of runs) if (run.state === 'running') recoverInterruptedRun(run, new Date().toISOString());
+  if (interruptedRuns) await saveJson(runsFile, runs.slice(0, 100));
   let active: { controller: AbortController; done?: Promise<void>; id: string } | undefined;
   let busy = false;
   let real = await inventoryService();
@@ -79,7 +111,7 @@ export async function createPlatform(options: { directory: string; port: number;
     // A terminal state means persistence and lock release have also completed.
     // Clone first so a response reporting 'running' cannot change during serialization.
     const snapshot = structuredClone(runs);
-    if (active && snapshot.find(run => run.id === active?.id)?.state !== 'running') await active.done;
+    if (active && snapshot.some(run => run.id === active?.id && run.state !== 'running')) await active.done;
     return snapshot;
   }
   const guardIdle = () => { if (active || busy) throw new InvocationError(409, 'busy', 'Wait for the current run or operation to finish.'); };
@@ -109,7 +141,7 @@ export async function createPlatform(options: { directory: string; port: number;
     if (!request.url.startsWith('/api/')) return;
     if (request.method === 'GET' && request.url === '/api/register') return;
     const agent = agents.authenticate(request.headers.authorization);
-    if (agent && /^\/api\/(components|workflow|workspaces|runs|native|models|agents\/me|capabilities)(\/|\?|$)/.test(request.url)) {
+    if (agent && /^\/api\/(components|workflow|test-cases|test-runs|workspaces|runs|native|models|agents\/me|capabilities)(\/|\?|$)/.test(request.url)) {
       if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ error: 'Unexpected request origin.' });
       return;
     }
@@ -128,13 +160,30 @@ export async function createPlatform(options: { directory: string; port: number;
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
     return reply.type('text/html').send(await readFile(new URL('../../web/builder.html', import.meta.url), 'utf8'));
   });
-  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css'], ['builder.js', 'text/javascript'], ['builder.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
+  for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css'], ['builder.js', 'text/javascript'], ['builder.css', 'text/css'], ['legal.css', 'text/css'], ['site-footer.js', 'text/javascript'], ['favicon.svg', 'image/svg+xml']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
+  for (const page of ['terms', 'privacy']) {
+    for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/${page}.html`, import.meta.url), 'utf8')));
+  }
+  app.get('/showcase.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../showcase/style.css', import.meta.url), 'utf8')));
+  for (const path of ['/agents', '/agents/', '/agents/index.html']) app.get(path, async (_request, reply) => reply.type('text/html').send(
+    (await readFile(new URL('../../resources/agents.html', import.meta.url), 'utf8'))
+      .replace('href="/style.css"', 'href="/showcase.css"')
+      .replace('href="/api/hosted?route=capabilities"', 'href="https://xentropy-tech.vercel.app/api/hosted?route=capabilities"'),
+  ));
+  app.get('/resources/xentropy-plugin.zip', async (_request, reply) => {
+    try {
+      const archive = await readFile(new URL('../../dist/resources/xentropy-plugin.zip', import.meta.url));
+      return reply.header('content-disposition', 'attachment; filename="xentropy-plugin.zip"').type('application/zip').send(archive);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return reply.code(404).send({ error: 'The local plugin archive has not been built. Run npm run build, or download it from https://xentropy-tech.vercel.app/resources/xentropy-plugin.zip.' });
+    }
+  });
   app.get('/resources/xentropy_agent.py', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/scripts/xentropy_agent.py', import.meta.url), 'utf8')));
-  app.get('/agents', async (_request, reply) => reply.redirect('https://xentropy-tech.vercel.app/agents'));
   app.get('/resources/skill.md', async (_request, reply) => reply.type('text/plain').send((await readFile(new URL('../../skills/xentropy-workflows/SKILL.md', import.meta.url), 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)')));
   app.get('/resources/api-reference.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/references/api.md', import.meta.url), 'utf8')));
   app.get('/templates.json', async () => templateLibrary());
-  app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, sandbox: SANDBOX_POLICY, modelSelection: 'user', billing: false, workspaceFormat: { format: 'xentropy-workspace', version: 1 } }));
+  app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, sandbox: SANDBOX_POLICY, modelSelection: 'user', billing: false, testBench: { maxCases: 50, execution: 'sequential', cases: '/api/test-cases', runs: '/api/test-runs' }, workspaceFormat: { format: 'xentropy-workspace', version: 1 } }));
   app.get('/api/usage', async () => ({ scope: 'this-local-workspace', registeredAgents: agents.list().filter(a => !a.revokedAt).length, retainedRuns: runs.length, retention: 100, passedRuns: runs.filter(r => r.state === 'passed').length, mixedRuns: runs.filter(r => r.workflow.steps.some(s => s.mode === 'real') && r.workflow.steps.some(s => s.mode !== 'real')).length, fallbackSteps: runs.flatMap(r => Object.values(r.steps)).filter(s => s.result?.trace.fallbackReason).length, billing: false }));
   app.get('/api/register', async () => ({ name: 'Xentropy', version: 1, execution: 'local-codex', registration: { method: 'POST', path: '/api/register', fields: { name: '2–64 lowercase letters, numbers, hyphens' }, session: 'GET /builder, then GET /api/bootstrap with its cookie. Send x-xentropy-csrf for registration.' }, skill: '/resources/skill.md', api: '/resources/api-reference.md', workspaceFormat: 'xentropy-workspace', billing: false }));
   app.post<{ Body: { name: string } }>('/api/register', async ({ body }, reply) => {
@@ -149,7 +198,7 @@ export async function createPlatform(options: { directory: string; port: number;
     guardIdle(); busy = true;
     try { workflow = await importWorkspace(directory, body); return { imported: true, components: body.components.length, workflow }; } finally { busy = false; }
   });
-  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, sandbox: SANDBOX_POLICY, ...await catalogSnapshot(), experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), demo: { running: realRunning } }));
+  app.get('/api/bootstrap', async () => ({ csrf, auth: auth.status(), runtime, sandbox: SANDBOX_POLICY, ...await catalogSnapshot(), experiments: createExperiments(starterWorkflow), runs: await visibleRuns(), testRuns: structuredClone(testRuns), demo: { running: realRunning } }));
   app.get('/api/auth', async () => auth.status());
   app.post<{ Body: { account?: string } }>('/api/auth/start', async ({ body }) => { guardIdle(); return { url: await auth.begin(`${origin}/auth/callback`, body?.account) }; });
   app.get<{ Querystring: Record<string, string> }>('/auth/callback', async (request, reply) => {
@@ -167,11 +216,71 @@ export async function createPlatform(options: { directory: string; port: number;
     try { return await catalog.save(body); } finally { busy = false; }
   });
   app.get('/api/workflow', async () => workflow);
-  app.put<{ Body: Workflow }>('/api/workflow', async ({ body }) => {
+  app.put<{ Body: BenchWorkflow }>('/api/workflow', async ({ body }) => {
     guardIdle(); busy = true;
     try {
-      validateWorkflow(body); for (const step of body.steps) await catalog.load(step.component);
+      validateBundle({ format: 'xentropy-workspace', version: 1, workflow: body, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) });
       await saveJson(workflowFile, body); workflow = body; return workflow;
+    } finally { busy = false; }
+  });
+  app.get('/api/test-cases', async () => workflow.testCases ?? []);
+  app.put<{ Body: TestCase[] }>('/api/test-cases', async ({ body }) => {
+    guardIdle(); busy = true;
+    try {
+      validateCases(baseWorkflow(workflow), body);
+      validateBundle({ format: 'xentropy-workspace', version: 1, workflow: { ...workflow, testCases: body }, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) });
+      const next = { ...workflow, testCases: structuredClone(body) };
+      await saveJson(workflowFile, next); workflow = next; return workflow.testCases;
+    } finally { busy = false; }
+  });
+  app.get('/api/test-runs', async () => {
+    if (active && testRuns.some(run => run.id === active?.id && run.state !== 'running')) await active.done;
+    return structuredClone(testRuns);
+  });
+  app.get<{ Params: { id: string } }>('/api/test-runs/:id', async ({ params }, reply) => {
+    if (active?.id === params.id && testRuns.find(run => run.id === params.id)?.state !== 'running') await active.done;
+    return structuredClone(testRuns.find(run => run.id === params.id)) ?? reply.code(404).send({ error: 'Test run not found.' });
+  });
+  app.post('/api/test-runs/cancel', async () => { const suiteActive = Boolean(active && testRuns.some(run => run.id === active?.id)); if (suiteActive) active?.controller.abort(); return { cancelled: suiteActive }; });
+  app.post<{ Body: { model?: string; caseIds?: string[]; workflow?: BenchWorkflow } }>('/api/test-runs', async ({ body }, reply) => {
+    guardIdle(); busy = true;
+    try {
+      const selected = structuredClone(body?.workflow ?? workflow); validateBench(selected);
+      validateBundle({ format: 'xentropy-workspace', version: 1, workflow: selected, components: await Promise.all((await catalog.ids()).map(id => catalog.get(id))) });
+      if (body?.caseIds !== undefined && (!Array.isArray(body.caseIds) || body.caseIds.some(id => typeof id !== 'string') || new Set(body.caseIds).size !== body.caseIds.length)) throw new Error('caseIds must be unique case IDs.');
+      if (body?.caseIds?.some(id => !selected.testCases?.some(item => item.id === id))) throw new Error('Unknown test case ID.');
+      const cases = (selected.testCases ?? []).filter(item => body?.caseIds ? body.caseIds.includes(item.id) : item.enabled !== false);
+      if (!cases.length) throw new Error('Select at least one test case.');
+      const resolved = cases.map(item => resolveCase(selected, item));
+      const loaded = new Map(await Promise.all(baseWorkflow(selected).steps.map(async step => [step.component, await component(step.component)] as const)));
+      const needsCodex = resolved.some(flow => flow.steps.some(step => step.mode !== 'real'));
+      const { simulator, model, account } = simulation(needsCodex, body?.model);
+      const controller = new AbortController();
+      const suite: TestRunRecord = { id: randomUUID(), name: selected.name, state: 'running', startedAt: new Date().toISOString(), workflow: selected, model, cases: cases.map(testCase => ({ testCase, state: 'pending' })) };
+      testRuns.unshift(suite); if (testRuns.length > 30) testRuns.pop(); await saveTestRuns();
+      active = { id: suite.id, controller };
+      active.done = (async () => {
+        try {
+          for (const [index, entry] of suite.cases.entries()) {
+            if (controller.signal.aborted) break;
+            const flow = resolved[index];
+            const run: RunRecord = { id: randomUUID(), name: entry.testCase.name, state: 'running', startedAt: new Date().toISOString(), model, account, provider: needsCodex ? runtime.provider : undefined, workflow: flow, steps: Object.fromEntries(flow.steps.map(step => [step.id, { state: 'pending' }])) };
+            entry.run = run; entry.state = 'running'; await saveTestRuns();
+            await executeRun(run, loaded, simulator, controller, saveTestRuns);
+            entry.state = run.state; await saveTestRuns();
+          }
+          suite.state = controller.signal.aborted ? 'cancelled' : suite.cases.every(entry => entry.state === 'passed') ? 'passed' : 'failed';
+        } catch (error) {
+          suite.state = 'failed';
+          for (const entry of suite.cases) if (entry.state === 'running') { entry.state = 'failed'; if (entry.run) { entry.run.state = 'failed'; entry.run.error = error instanceof Error ? error.message : 'Test run failed.'; } }
+        } finally {
+          for (const entry of suite.cases) if (entry.state === 'pending') entry.state = 'skipped';
+          suite.finishedAt = new Date().toISOString();
+          try { await saveTestRuns(); } finally { active = undefined; }
+        }
+      })();
+      void active.done.catch(() => {});
+      return reply.code(202).send(structuredClone(suite));
     } finally { busy = false; }
   });
   app.get('/api/runs', async () => visibleRuns());
@@ -179,10 +288,33 @@ export async function createPlatform(options: { directory: string; port: number;
     const run = (await visibleRuns()).find(r => r.id === params.id); return run ?? reply.code(404).send({ error: 'Run not found.' });
   });
   app.post('/api/runs/cancel', async () => { active?.controller.abort(); return { cancelled: Boolean(active) }; });
+  async function executeRun(run: RunRecord, loaded: Map<string, Awaited<ReturnType<typeof component>>>, simulator: Simulator, controller: AbortController, persist: () => Promise<void>) {
+    const selected = run.workflow;
+    try {
+      await executeWorkflow(selected, async (step, input) => {
+        run.steps[step.id] = { ...run.steps[step.id]!, input: structuredClone(input) };
+        await persist();
+        controller.signal.throwIfAborted();
+        return await new ComponentRuntime(loaded.get(step.component)!, simulator).invoke(input, { ...step, signal: controller.signal }) as StepResult;
+      }, async event => { run.steps[event.step] = { ...run.steps[event.step]!, state: event.state, result: event.result }; await persist(); });
+      run.state = 'passed';
+    } catch (error) {
+      run.state = controller.signal.aborted ? 'cancelled' : 'failed';
+      run.error = error instanceof Error ? error.message : 'Run failed.';
+      if (error instanceof WorkflowFailure) { run.failedStep = error.details.failedStep; run.steps[error.details.failedStep] = { ...run.steps[error.details.failedStep]!, state: run.state, result: error.details.actual }; }
+      for (const step of Object.values(run.steps)) if (step.state === 'pending') step.state = 'skipped';
+    } finally {
+      run.finishedAt = new Date().toISOString();
+      await persist();
+    }
+  }
   app.post<{ Body: { model?: string; workflow?: Workflow } }>('/api/runs', async ({ body }, reply) => {
     guardIdle(); busy = true;
     try {
-      const selected = structuredClone(body?.workflow ?? workflow); validateWorkflow(selected);
+      const selected = baseWorkflow(body?.workflow ?? workflow);
+      // Validate contracts and bindings before any real service can receive a call.
+      validateBundle({ format: 'xentropy-workspace', version: 1, workflow: selected,
+        components: await Promise.all([...new Set(selected.steps.map(step => step.component))].map(id => catalog.get(id))) });
       const loaded = new Map(await Promise.all(selected.steps.map(async step => [step.component, await component(step.component)] as const)));
       const needsCodex = selected.steps.some(s => s.mode !== 'real');
       const { simulator, model, account } = simulation(needsCodex, body?.model);
@@ -192,23 +324,7 @@ export async function createPlatform(options: { directory: string; port: number;
       runs.unshift(run); if (runs.length > 100) runs.pop(); await saveRuns();
       active = { id: run.id, controller };
       active.done = (async () => {
-        try {
-          await executeWorkflow(selected, async (step, input) => {
-            run.steps[step.id] = { ...run.steps[step.id]!, input: structuredClone(input) };
-            await saveRuns();
-            controller.signal.throwIfAborted();
-            return await new ComponentRuntime(loaded.get(step.component)!, simulator).invoke(input, { ...step, signal: controller.signal }) as StepResult;
-          }, async event => { run.steps[event.step] = { ...run.steps[event.step]!, state: event.state, result: event.result }; await saveRuns(); });
-          run.state = 'passed';
-        } catch (error) {
-          run.state = controller.signal.aborted ? 'cancelled' : 'failed';
-          run.error = error instanceof Error ? error.message : 'Run failed.';
-          if (error instanceof WorkflowFailure) { run.failedStep = error.details.failedStep; run.steps[error.details.failedStep] = { ...run.steps[error.details.failedStep]!, state: run.state, result: error.details.actual }; }
-          for (const step of Object.values(run.steps)) if (step.state === 'pending') step.state = 'skipped';
-        } finally {
-          run.finishedAt = new Date().toISOString();
-          try { await saveRuns(); } finally { active = undefined; }
-        }
+        try { await executeRun(run, loaded, simulator, controller, saveRuns); } finally { active = undefined; }
       })();
       void active.done.catch(() => {});
       return reply.code(202).send(run);

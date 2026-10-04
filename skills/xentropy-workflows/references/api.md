@@ -148,3 +148,59 @@ Runs move from `running` to `passed`, `failed`, or `cancelled`. A run contains i
 Only one run or mutating operation can use the local runtime at a time; busy requests return 409. Do not retry a timed-out run POST automatically: it may already have started. Read recent runs before deciding whether to start another. Polling a run is read-only; the helper's deadline does not cancel it.
 
 Codex permissions restrict the simulation process to read-only operation with disabled host tools and command networking. They do not block required OpenAI model/auth traffic. Real-service calls run outside that policy. Hosted execution adds the disposable microVM boundary described above only when that deployment is configured and enabled. User billing and persistent hosted workspaces are not available in this alpha.
+
+## Test bench (local platform)
+
+The builder's **Test bench** and agents use the same persisted cases. Use **Save to runtime** to share draft changes before execution; running also syncs the workspace. A platform workflow may include an optional `testCases` array (up to 50). This is a platform extension to the core workflow format. The platform strips cases before passing a resolved workflow to the core executor. Existing flows without cases continue to work. Export/import preserves cases along with contracts and context. To use the standalone core directly, resolve one case and submit only `{name, steps}`.
+
+```json
+{
+  "id": "stock-shortage",
+  "name": "Twenty units exceed stock",
+  "description": "Check the expected shortage response",
+  "enabled": true,
+  "stopAfterStep": "shipping",
+  "steps": {
+    "inventory": {
+      "input": {"sku": "WIDGET-1", "quantity": 20},
+      "expect": {"status": 200, "body": {"fulfillable": false}}
+    },
+    "pricing": {
+      "input": {"quantity": 20},
+      "expect": {"status": 200, "body": {"subtotalCents": 50000}}
+    },
+    "shipping": {
+      "input": {"quantity": 20},
+      "expect": {"status": 409, "body": {"error": "insufficient_inventory"}}
+    }
+  }
+}
+```
+
+`steps` is keyed by existing step ID. Omitted fields inherit the base flow. An override replaces the complete `input` or `expect` object; it is not a deep merge. Bindings still populate connected fields from actual upstream outputs and take precedence over static input. Overrides can also set `mode` and `scenario`; `scenario: null` clears an inherited scenario. Scenarios require simulate mode. `stopAfterStep` runs only through that step, allowing expected failures to pass without invoking dependent steps. Cases cannot change components, topology, or bindings. A disabled case is excluded from Run all but can be selected explicitly.
+
+| Method and path | Body or result |
+| --- | --- |
+| `GET /api/test-cases` | Saved cases |
+| `PUT /api/test-cases` | Replace the complete case array; add, edit, duplicate, or delete entries |
+| `POST /api/test-runs` | `{model?, caseIds?, workflow?}`; HTTP 202 with a suite ID |
+| `GET /api/test-runs` | Last 30 test runs |
+| `GET /api/test-runs/:id` | Suite status, case snapshots, resolved inputs, actual responses, and traces |
+| `POST /api/test-runs/cancel` | Cancel active suite; remaining cases become skipped |
+
+Omitting `caseIds` runs every enabled case. Providing IDs runs those cases in their saved order. Unknown or duplicate IDs and empty selections are rejected. `workflow` can supply an ad hoc platform workflow containing cases. A model is required for simulated steps with ChatGPT authentication; the CLI provider can use its configured default. Explicit model selection is encouraged. Suites run sequentially with the catalog and case definitions captured at submission. A failed assertion stops that case, but later cases continue. Any failed case makes the suite failed. Cancellation marks the suite cancelled. Simulations do not share mutable state; real services retain their own state between cases. Inputs and outputs are schema-validated during invocation, and expected outputs are never included in model prompts.
+
+Browser drafts support authoring and export. Suite execution requires the local platform. Hosted alpha still executes individual base workflows; it does not execute test suites.
+
+The agent helper supports the same actions after local registration:
+
+```sh
+python3 xentropy_agent.py cases
+python3 xentropy_agent.py save-cases cases.json
+python3 xentropy_agent.py run-tests --model YOUR_MODEL --wait
+python3 xentropy_agent.py run-tests --case stock-shortage --model YOUR_MODEL --wait
+python3 xentropy_agent.py test-status SUITE_ID --wait
+python3 xentropy_agent.py cancel-tests
+```
+
+The helper returns 2 for a failed or cancelled completed suite and 3 for a polling timeout. A timeout does not cancel execution; use `test-status` to resume polling. Run submissions are never automatically retried.

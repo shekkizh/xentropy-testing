@@ -144,6 +144,29 @@ class AgentHelperTests(unittest.TestCase):
         self.assertEqual(self.calls, ["/builder", "/api/bootstrap", "/api/register", "/api/runs"])
         self.assertNotIn(local_token, self.stdout.getvalue())
 
+    def test_local_test_bench_uses_shared_routes_and_case_selection(self):
+        agent.write_private(self.config, {"name": "test-agent", "token": "xen_local-credential", "base_url": "http://127.0.0.1:4317"})
+        cases = self.root / "cases.json"
+        value = [{"id": "normal", "name": "Normal", "steps": {}}]
+        cases.write_text(json.dumps(value))
+        def request(client, path, method="GET", body=None, **kwargs):
+            self.calls.append((path, method, body))
+            if path == "/api/test-cases":
+                return value
+            if path.endswith("cancel"):
+                return {"cancelled": True}
+            return {"id": "suite-1", "state": "failed", "cases": []}
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("cases", hosted=False), 0)
+            self.assertEqual(self.invoke("save-cases", str(cases), hosted=False), 0)
+            self.assertEqual(self.invoke("run-tests", "--case", "normal", "--model", "chosen-model", "--wait", hosted=False), 2)
+            self.assertEqual(self.invoke("test-status", "suite-1", "--wait", hosted=False), 2)
+            self.assertEqual(self.invoke("cancel-tests", hosted=False), 0)
+        self.assertEqual(self.calls, [
+            ("/api/test-cases", "GET", None), ("/api/test-cases", "PUT", value),
+            ("/api/test-runs", "POST", {"model": "chosen-model", "caseIds": ["normal"]}),
+            ("/api/test-runs/suite-1", "GET", None), ("/api/test-runs/cancel", "POST", {})])
+
 
 if __name__ == "__main__":
     unittest.main()

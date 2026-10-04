@@ -10,9 +10,11 @@ const state = {
   components: [], workflow: {name: 'Untitled workflow', steps: []}, selected: null,
   inspectorTab: 'step', runtime: null, models: [], model: '', templates: null,
   dirty: false, busy: false, run: null, polling: null, dragged: null, draft: null,
-  editor: null, filter: '', toastTimer: null, storageAvailable: true,
+  caseEditor: null, suite: null, suitePolling: null, pendingCaseIds: null, editor: null, filter: '', inspectorDraft: null, toastTimer: null, storageAvailable: true,
   hosted: {available: false}, hostedSession: null, hostedModels: [], hostedModel: '', execution: 'local', hostedActive: false, hostedController: null
 };
+let lastFocusedDialog = null;
+document.addEventListener('focusin', event => {const dialog = event.target.closest('dialog[open]'); if (dialog) lastFocusedDialog = dialog;});
 
 // All network execution is isolated here so another authorized runtime can implement
 // the same transport without changing the flow editor or its exported format.
@@ -71,14 +73,14 @@ function bundle() {
     workflow: clone(state.workflow)};
 }
 function toast(message, error = false) {
-  const el = $('#toast'); const modal = [...document.querySelectorAll('dialog[open]')].at(-1); (modal ?? document.body).append(el); el.textContent = message; el.classList.toggle('error', error); el.hidden = false;
+  const el = $('#toast'); const modal = document.activeElement?.closest('dialog[open]') ?? (lastFocusedDialog?.open ? lastFocusedDialog : [...document.querySelectorAll('dialog[open]')].at(-1)); (modal ?? document.body).append(el); el.textContent = message; el.classList.toggle('error', error); el.hidden = false;
   clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => { el.hidden = true; }, error ? 8500 : 4500);
 }
 async function action(work) { try { await work(); } catch (error) { toast(error.message ?? 'Something went wrong.', true); } }
 function saveDraft() {
   state.dirty = true;
   try {
-    localStorage.setItem(storageKey, JSON.stringify({workspace: bundle(), model: state.model, savedAt: new Date().toISOString()}));
+    localStorage.setItem(storageKey, JSON.stringify({workspace: bundle(), model: state.model, inspectorDraft: state.inspectorDraft, savedAt: new Date().toISOString()}));
     state.storageAvailable = true; $('#save-state').textContent = 'Draft saved on this device';
   } catch {
     state.storageAvailable = false; $('#save-state').textContent = 'Export to keep this draft';
@@ -142,7 +144,18 @@ function normalizeBundle(value) {
   const wf = value.workflow;
   if (!isObject(wf) || typeof wf.name !== 'string' || !Array.isArray(wf.steps) || wf.steps.length > 20) errors.push('A workflow needs a name and up to 20 steps.');
   else if (wf.steps.some(step => !isObject(step) || typeof step.id !== 'string' || typeof step.component !== 'string' || !['real','simulate','auto'].includes(step.mode) || !isObject(step.input) || !isObject(step.expect) || !Number.isInteger(step.expect.status) || (step.expect.source !== undefined && !['real','codex'].includes(step.expect.source)) || (step.expect.body !== undefined && !isObject(step.expect.body)) || (step.bindings !== undefined && (!isObject(step.bindings) || Object.values(step.bindings).some(b => !isObject(b) || typeof b.step !== 'string' || typeof b.field !== 'string'))))) errors.push('One or more workflow steps have an invalid structure.');
+  if (wf?.testCases !== undefined && (!Array.isArray(wf.testCases) || wf.testCases.length > 50)) errors.push('Provide up to 50 test cases.');
   if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+  const stepIds = new Set();
+  for (const step of wf.steps) {
+    if (!idPattern.test(step.id) || stepIds.has(step.id)) throw new Error('Workflow steps need unique lowercase IDs of up to 64 characters.');
+    if (!ids.includes(step.component)) throw new Error(`${step.id}: include the component contract for ${step.component}.`);
+    for (const [target, binding] of Object.entries(step.bindings ?? {})) {
+      if (!target.trim() || !binding.field.trim() || !stepIds.has(binding.step)) throw new Error(`${step.id}: bindings must name an input field and an output from an earlier step.`);
+    }
+    stepIds.add(step.id);
+  }
+  validateTestCases(wf, value.components);
   return {format: 'xentropy-workspace', version: 1, components: value.components.map(pkg => ({definition: clone(pkg.definition), documents: clone(pkg.documents)})), workflow: clone(wf)};
 }
 function workflowIssues() {
@@ -156,7 +169,7 @@ function workflowIssues() {
     if (seen.has(step.id)) errors.push(`Duplicate step ID: ${step.id}.`);
     if (!d) { errors.push(`${step.id}: component ${step.component} is missing.`); seen.add(step.id); continue; }
     if (!['simulate','real','auto'].includes(step.mode)) errors.push(`${step.id}: select an execution mode.`);
-    if (step.mode === 'real' && !d.real) errors.push(`${step.id}: add a real service endpoint before using Real mode.`);
+    if (step.mode !== 'simulate' && !d.real) errors.push(`${step.id}: configure a real endpoint before using Real or Auto mode.`);
     if (step.scenario && step.mode !== 'simulate') errors.push(`${step.id}: scenarios require Codex mode.`);
     if (step.scenario && !Object.hasOwn(d.scenarios ?? {}, step.scenario)) errors.push(`${step.id}: unknown scenario ${step.scenario}.`);
     if (!Number.isInteger(step.expect.status) || step.expect.status < 200 || step.expect.status > 599) errors.push(`${step.id}: expected status must be from 200 to 599.`);
@@ -174,6 +187,7 @@ function workflowIssues() {
 }
 function showValidation() {
   captureStep(); const errors = [...(state.components.length > 40 ? ['A workspace can contain up to 40 components.'] : []), ...state.components.flatMap(packageIssues), ...workflowIssues()];
+  try {validateTestCases(state.workflow);} catch (error) {errors.push(error.message);}
   const el = $('#validation-message'); el.hidden = false; el.classList.toggle('error', errors.length > 0);
   el.innerHTML = errors.length ? `<strong>${errors.length} ${errors.length === 1 ? 'issue' : 'issues'} to resolve</strong><ul>${errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')}</ul>` : '<strong>Flow structure is valid.</strong> Bindings and required inputs are connected. The runtime validates complete JSON Schemas before execution.';
   return errors;
@@ -183,7 +197,7 @@ function clearValidation() { $('#validation-message').hidden = true; }
 function render() {
   $('#workspace').setAttribute('aria-busy', 'false');
   $('#workflow-name').value = state.workflow.name;
-  renderLibrary(); renderCanvas(); renderInspector(); renderEnvironment(); renderLatestRun(); renderPresets();
+  renderLibrary(); renderCanvas(); renderInspector(); renderEnvironment(); renderLatestRun(); renderPresets(); renderBench();
 }
 function renderLibrary() {
   const packages = state.components.filter(pkg => `${pkg.definition.id} ${pkg.definition.description} ${metadata(pkg.definition.id)?.title ?? ''}`.toLowerCase().includes(state.filter.toLowerCase()));
@@ -228,12 +242,13 @@ function renderInspector() {
   if (!step) { $('#inspector').innerHTML = '<div class="inspector-empty"><span class="component-symbol" aria-hidden="true">◇</span><h2>Make it your workflow</h2><p>Select a step to set its inputs, connect upstream outputs, and choose a real service or Codex simulation.</p></div>'; return; }
   const pkg = component(step.component), d = pkg?.definition;
   const index = state.workflow.steps.indexOf(step);
-  $('#inspector').innerHTML = `<div class="inspector-heading"><div><span class="eyebrow">STEP ${String(index + 1).padStart(2,'0')}</span><h2>${escapeHtml(step.id)}</h2></div><button class="icon-button" data-remove-step="${escapeHtml(step.id)}" aria-label="Remove ${escapeHtml(step.id)}">×</button></div><p class="inspector-description">${escapeHtml(d?.description ?? 'This component is missing from your workspace.')}</p><div class="inspector-tabs" role="tablist" aria-label="Step configuration"><button role="tab" id="step-tab" aria-selected="${state.inspectorTab === 'step'}" class="${state.inspectorTab === 'step' ? 'active' : ''}" data-inspector-tab="step">Configuration</button><button role="tab" id="contract-tab" aria-selected="${state.inspectorTab === 'contract'}" class="${state.inspectorTab === 'contract' ? 'active' : ''}" data-inspector-tab="contract">Contract & context</button></div>${state.inspectorTab === 'contract' ? renderContract(pkg) : `<div role="tabpanel" aria-labelledby="step-tab"><label>Step ID<input id="step-id" value="${escapeHtml(step.id)}" maxlength="64" spellcheck="false"></label><div class="field"><label>Implementation</label><div class="mode-select" role="group" aria-label="Execution mode">${['simulate','real','auto'].map(mode => `<button data-step-mode="${mode}" aria-pressed="${step.mode === mode}">${mode === 'simulate' ? '◇ Codex' : mode === 'real' ? '↗ Real' : '⇄ Auto'}</button>`).join('')}</div><p class="mode-hint">${step.mode === 'simulate' ? 'Codex generates a response from this component’s contract and context.' : step.mode === 'real' ? 'Call the real service. Validate its response against the same contract.' : 'Try the real endpoint, then use Codex on eligible failures when fallback is safe.'}</p>${step.mode !== 'simulate' && !d?.real ? `<div class="mode-warning">${step.mode === 'real' ? 'Add an endpoint to use a real service.' : 'No real endpoint: Auto uses Codex.'} <button data-edit-component="${escapeHtml(step.component)}">Configure endpoint →</button></div>` : ''}</div><label class="field">Simulation scenario<select id="step-scenario" ${step.mode !== 'simulate' ? 'disabled' : ''}><option value="">Normal conditions</option>${Object.keys(d?.scenarios ?? {}).map(name => `<option value="${escapeHtml(name)}" ${name === step.scenario ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label><div class="section-heading"><h3>Request input</h3><span class="hint">JSON</span></div><textarea class="code-input" id="step-input" aria-label="Request input JSON" rows="4" spellcheck="false">${escapeHtml(pretty(step.input))}</textarea><div class="section-heading"><h3>Upstream bindings</h3><button class="text-button" id="add-binding" ${index === 0 ? 'disabled' : ''}>+ Add binding</button></div><div id="bindings-editor">${renderBindings(step, index)}</div><div class="section-heading"><h3>Response assertions</h3><span class="hint">Test only</span></div><p class="hint">Expected values are checked after execution and never given to Codex.</p><div class="field-pair"><label>HTTP status<input type="number" id="expect-status" min="200" max="599" value="${escapeHtml(step.expect.status)}"></label><label>Actual source<select id="expect-source"><option value="" ${step.expect.source === undefined ? 'selected' : ''}>Either implementation</option><option value="codex" ${step.expect.source === 'codex' ? 'selected' : ''}>Codex</option><option value="real" ${step.expect.source === 'real' ? 'selected' : ''}>Real service</option></select></label></div><label class="field">Expected body fields<textarea class="code-input" id="expect-body" rows="4" spellcheck="false">${escapeHtml(pretty(step.expect.body ?? {}))}</textarea></label><div class="inspector-bottom"><button class="text-button" data-edit-component="${escapeHtml(step.component)}">Edit component context ↗</button><button class="text-button" data-remove-step="${escapeHtml(step.id)}">Remove step</button></div></div>`}`;
+  $('#inspector').innerHTML = `<div class="inspector-heading"><div><span class="eyebrow">STEP ${String(index + 1).padStart(2,'0')}</span><h2>${escapeHtml(step.id)}</h2></div><button class="icon-button mobile-inspector-close" data-close="mobile-inspector-dialog" aria-label="Close step configuration">×</button></div><p class="inspector-description">${escapeHtml(d?.description ?? 'This component is missing from your workspace.')}</p><div class="inspector-tabs" role="tablist" aria-label="Step configuration"><button role="tab" id="step-tab" aria-controls="step-panel" tabindex="${state.inspectorTab === 'step' ? 0 : -1}" aria-selected="${state.inspectorTab === 'step'}" class="${state.inspectorTab === 'step' ? 'active' : ''}" data-inspector-tab="step">Configuration</button><button role="tab" id="contract-tab" aria-controls="contract-panel" tabindex="${state.inspectorTab === 'contract' ? 0 : -1}" aria-selected="${state.inspectorTab === 'contract'}" class="${state.inspectorTab === 'contract' ? 'active' : ''}" data-inspector-tab="contract">Contract & context</button></div>${state.inspectorTab === 'contract' ? renderContract(pkg) : `<div id="step-panel" role="tabpanel" aria-labelledby="step-tab"><label>Step ID<input id="step-id" value="${escapeHtml(step.id)}" maxlength="64" spellcheck="false"></label><div class="field"><label>Implementation</label><div class="mode-select" role="group" aria-label="Execution mode">${['simulate','real','auto'].map(mode => `<button data-step-mode="${mode}" ${mode !== 'simulate' && !d?.real ? 'disabled title="Configure a real endpoint first"' : ''} aria-pressed="${step.mode === mode}">${mode === 'simulate' ? '◇ Codex' : mode === 'real' ? '↗ Real' : '⇄ Auto'}</button>`).join('')}</div><p class="mode-hint">${step.mode === 'simulate' ? 'Codex generates a response from this component’s contract and context.' : step.mode === 'real' ? 'Call the real service. Validate its response against the same contract.' : 'Try the real endpoint, then use Codex on eligible failures when fallback is safe.'}</p>${!d?.real ? `<div class="mode-warning">Configure an endpoint to use Real or Auto. <button data-edit-component="${escapeHtml(step.component)}">Configure endpoint →</button></div>` : ''}</div><label class="field">Simulation scenario<select id="step-scenario" ${step.mode !== 'simulate' ? 'disabled' : ''}><option value="">Normal conditions</option>${Object.keys(d?.scenarios ?? {}).map(name => `<option value="${escapeHtml(name)}" ${name === step.scenario ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label><div class="section-heading"><h3>Request input</h3><span class="hint">JSON</span></div><textarea class="code-input" id="step-input" aria-label="Request input JSON" rows="4" spellcheck="false">${escapeHtml(pretty(step.input))}</textarea><div class="section-heading"><h3>Upstream bindings</h3><button class="text-button" id="add-binding" ${index === 0 ? 'disabled' : ''}>+ Add binding</button></div><div id="bindings-editor">${renderBindings(step, index)}</div><div class="section-heading"><h3>Response assertions</h3><span class="hint">Test only</span></div><p class="hint">Expected values are checked after execution and never given to Codex.</p><div class="field-pair"><label>HTTP status<input type="number" id="expect-status" min="200" max="599" value="${escapeHtml(step.expect.status)}"></label><label>Actual source<select id="expect-source"><option value="" ${step.expect.source === undefined ? 'selected' : ''}>Either implementation</option><option value="codex" ${step.expect.source === 'codex' ? 'selected' : ''}>Codex</option><option value="real" ${step.expect.source === 'real' ? 'selected' : ''}>Real service</option></select></label></div><label class="field">Expected body fields<textarea class="code-input" id="expect-body" rows="4" spellcheck="false">${escapeHtml(pretty(step.expect.body ?? {}))}</textarea></label><div class="inspector-bottom"><button class="text-button" data-edit-component="${escapeHtml(step.component)}">Edit component context ↗</button><button class="text-button" data-remove-step="${escapeHtml(step.id)}">Remove step</button></div></div>`}`;
+  restoreInspectorDraft();
 }
 function renderContract(pkg) {
   if (!pkg) return '<p class="hint">Import or create this component before running.</p>';
   const d = pkg.definition, meta = metadata(d.id);
-  return `<div class="contract-summary" role="tabpanel" aria-labelledby="contract-tab"><div><strong>COMPONENT</strong><code>${escapeHtml(d.id)} · v${escapeHtml(d.version)}</code></div><div><strong>OPERATION</strong><code>POST ${escapeHtml(d.operation.path)}<br>${escapeHtml(d.operation.name)}</code></div><div><strong>CONTEXT DOCUMENTS</strong><br>${d.context.map(name => `<span class="document-chip">${escapeHtml(name)}</span>`).join('')}</div><div><strong>REAL ENDPOINT</strong><code>${escapeHtml(d.real?.url ?? 'No endpoint configured')}</code>${meta?.integration ? `<p>${escapeHtml(meta.integration)}. This template models a bounded JSON contract.</p>` : ''}</div><button class="button" data-edit-component="${escapeHtml(d.id)}">Edit contract & context ↗</button><p>Changes apply to every step using this component. Both implementations use the same input and response schemas.</p></div>`;
+  return `<div id="contract-panel" class="contract-summary" role="tabpanel" aria-labelledby="contract-tab"><div><strong>COMPONENT</strong><code>${escapeHtml(d.id)} · v${escapeHtml(d.version)}</code></div><div><strong>OPERATION</strong><code>POST ${escapeHtml(d.operation.path)}<br>${escapeHtml(d.operation.name)}</code></div><div><strong>CONTEXT DOCUMENTS</strong><br>${d.context.map(name => `<span class="document-chip">${escapeHtml(name)}</span>`).join('')}</div><div><strong>REAL ENDPOINT</strong><code>${escapeHtml(d.real?.url ?? 'No endpoint configured')}</code>${meta?.integration ? `<p>${escapeHtml(meta.integration)}. This template models a bounded JSON contract.</p>` : ''}</div><button class="button" data-edit-component="${escapeHtml(d.id)}">Edit contract & context ↗</button><p>Changes apply to every step using this component. Both implementations use the same input and response schemas.</p></div>`;
 }
 function renderBindings(step, index) {
   const entries = Object.entries(step.bindings ?? {}), earlier = state.workflow.steps.slice(0, index);
@@ -244,6 +259,20 @@ function renderBindings(step, index) {
     const properties = source ? component(source.component)?.definition.operation.responses[String(source.expect.status)]?.properties ?? {} : {};
     return `<div class="binding-row" data-binding-row="${row}"><div class="binding-fields"><label>Input field<input data-binding-target value="${escapeHtml(target)}" placeholder="subtotalCents"></label><label>From step<select data-binding-step>${options.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === binding.step ? 'selected' : ''}>${escapeHtml(s.id)}</option>`).join('')}</select></label><label>Output field<input data-binding-field list="binding-fields-${row}" value="${escapeHtml(binding.field)}" placeholder="subtotalCents"><datalist id="binding-fields-${row}">${Object.keys(properties).map(key => `<option value="${escapeHtml(key)}"></option>`).join('')}</datalist></label></div><button class="icon-button" data-remove-binding="${row}" aria-label="Remove binding for ${escapeHtml(target)}">×</button></div>`;
   }).join('');
+}
+function captureInspectorDraft() {
+  if (!currentStep() || !$('#step-id')) return;
+  state.inspectorDraft = {stepId: state.selected, fields: Object.fromEntries([...$('#inspector').querySelectorAll('input[id],textarea[id],select[id]')].map(el => [el.id, el.value])), bindings: [...$('#bindings-editor').querySelectorAll('[data-binding-row]')].map(row => [...row.querySelectorAll('input,select')].map(el => el.value))};
+  saveDraft();
+}
+function restoreInspectorDraft() {
+  const draft = state.inspectorDraft;
+  if (draft?.stepId !== state.selected || !isObject(draft.fields)) return;
+  for (const [id, value] of Object.entries(draft.fields)) {
+    const el = $('#inspector').querySelector(`[id="${CSS.escape(id)}"]`);
+    if (el && typeof value === 'string') el.value = value;
+  }
+  [...$('#bindings-editor')?.querySelectorAll('[data-binding-row]') ?? []].forEach((row, i) => [...row.querySelectorAll('input,select')].forEach((el, j) => {if (typeof draft.bindings?.[i]?.[j] === 'string') el.value = draft.bindings[i][j];}));
 }
 function captureStep(ignoreBindingIndex = -1) {
   state.workflow.name = $('#workflow-name').value;
@@ -266,14 +295,23 @@ function captureStep(ignoreBindingIndex = -1) {
   if (!Number.isInteger(status) || status < 200 || status > 599) throw new Error('Expected HTTP status must be an integer from 200 to 599.');
   if (newId !== step.id) {
     for (const other of state.workflow.steps) for (const binding of Object.values(other.bindings ?? {})) if (binding.step === step.id) binding.step = newId;
+    for (const testCase of state.workflow.testCases ?? []) {
+      if (Object.hasOwn(testCase.steps, step.id)) {testCase.steps[newId] = testCase.steps[step.id]; delete testCase.steps[step.id];}
+      if (testCase.stopAfterStep === step.id) testCase.stopAfterStep = newId;
+    }
     state.selected = newId;
   }
   Object.assign(step, {id: newId, input, bindings: Object.fromEntries(pairs), expect: {status, ...($('#expect-source').value ? {source: $('#expect-source').value} : {}), ...(Object.keys(body).length ? {body} : {})}});
   const scenario = $('#step-scenario').value;
   if (scenario && step.mode === 'simulate') step.scenario = scenario; else delete step.scenario;
+  state.inspectorDraft = null;
   saveDraft(); clearValidation();
 }
-function selectStep(id) { captureStep(); state.selected = id; renderCanvas(); renderInspector(); }
+function selectStep(id) {
+  if (id === state.selected) {openMobileInspector(); return;}
+  try {captureStep();} catch (error) {openMobileInspector(); throw error;}
+  state.selected = id; state.inspectorTab = 'step'; renderCanvas(); renderInspector(); openMobileInspector();
+}
 function schemaExample(schema, depth = 0) {
   if (!isObject(schema) || depth > 8) return null;
   if (schema.default !== undefined) return clone(schema.default);
@@ -297,7 +335,7 @@ function addComponent(id, index = state.workflow.steps.length) {
   const example = metadata(id)?.exampleInput ?? (templateStep && !Object.keys(templateStep.bindings ?? {}).length ? templateStep.input : schemaExample(pkg.definition.operation.inputSchema));
   const status = Object.keys(pkg.definition.operation.responses).find(code => Number(code) < 300) ?? Object.keys(pkg.definition.operation.responses)[0];
   state.workflow.steps.splice(index, 0, {id: stepId, component: id, mode: 'simulate', input: isObject(example) ? clone(example) : {}, expect: {status: Number(status)}});
-  state.selected = stepId; state.inspectorTab = 'step'; saveDraft(); render(); toast(`Added ${id}. Configure inputs and assertions in the inspector.`);
+  state.selected = stepId; state.inspectorTab = 'step'; saveDraft(); render(); openMobileInspector(); toast(`Added ${id}.`);
 }
 function moveStep(id, targetIndex) {
   captureStep(); const index = state.workflow.steps.findIndex(s => s.id === id); if (index < 0 || targetIndex < 0 || targetIndex >= state.workflow.steps.length) return;
@@ -312,6 +350,8 @@ function moveStep(id, targetIndex) {
 function removeStep(id) {
   captureStep(); const dependents = state.workflow.steps.filter(s => Object.values(s.bindings ?? {}).some(binding => binding.step === id));
   if (dependents.length) throw new Error(`Remove the bindings to ${id} in ${dependents.map(s => s.id).join(', ')} before deleting this step.`);
+  const cases = (state.workflow.testCases ?? []).filter(item => Object.hasOwn(item.steps, id) || item.stopAfterStep === id);
+  if (cases.length) throw new Error(`Update test cases ${cases.map(item => item.name).join(', ')} before removing ${id}.`);
   const index = state.workflow.steps.findIndex(s => s.id === id); state.workflow.steps.splice(index, 1);
   state.selected = state.workflow.steps[Math.min(index, state.workflow.steps.length - 1)]?.id ?? null; saveDraft(); render(); toast('Step removed.');
 }
@@ -336,19 +376,19 @@ function renderPresets() {
   $('#workflow-preset').innerHTML = '<option value="">Load a template…</option>' + presets.map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join('');
 }
 function loadPreset(id) {
-  captureStep(); const preset = state.templates?.workflows?.find(item => item.id === id) ?? (id === 'checkout' && state.templates?.workflow ? {workflow: state.templates.workflow} : null);
+  try {captureStep();} catch {captureInspectorDraft();} const preset = state.templates?.workflows?.find(item => item.id === id) ?? (id === 'checkout' && state.templates?.workflow ? {workflow: state.templates.workflow} : null);
   if (!preset) throw new Error('The starter template is unavailable. Create a component or import a workspace.');
   downloadBackupIfNeeded();
-  state.workflow = clone(preset.workflow); state.selected = state.workflow.steps[0]?.id ?? null; state.inspectorTab = 'step'; state.dirty = false;
+  state.inspectorDraft = null; state.workflow = clone(preset.workflow); state.selected = state.workflow.steps[0]?.id ?? null; state.inspectorTab = 'step'; state.dirty = false;
   saveDraft(); $('#workflow-menu').hidden = true; render(); toast('Template loaded. Your previous flow is available through Undo.');
   addUndoNotice();
 }
 let previousWorkspace = null;
-function downloadBackupIfNeeded() { previousWorkspace = {workspace: bundle(), selected: state.selected}; }
+function downloadBackupIfNeeded() { previousWorkspace = {workspace: bundle(), selected: state.selected, inspectorDraft: clone(state.inspectorDraft)}; }
 function addUndoNotice() {
   $('#validation-message').hidden = false; $('#validation-message').classList.remove('error');
   $('#validation-message').innerHTML = 'Workspace updated. <button class="text-button" id="undo-workspace">Undo this change</button>';
-  $('#undo-workspace').onclick = () => { if (!previousWorkspace) return; const saved = previousWorkspace; previousWorkspace = null; state.workflow = saved.workspace.workflow; state.components = saved.workspace.components; state.selected = saved.selected; saveDraft(); clearValidation(); render(); toast('Previous workspace restored.'); };
+  $('#undo-workspace').onclick = () => { if (!previousWorkspace) return; const saved = previousWorkspace; previousWorkspace = null; state.workflow = saved.workspace.workflow; state.components = saved.workspace.components; state.selected = saved.selected; state.inspectorDraft = saved.inspectorDraft; saveDraft(); clearValidation(); render(); toast('Previous workspace restored.'); };
 }
 
 function openComponent(id) {
@@ -421,7 +461,8 @@ function renderEnvironment() {
   $('#run-workflow').disabled = state.busy && !state.hostedActive;
 }
 function localRuntimeHelp() {
-  return '<p>Your flow is saved in this browser. Run it in your Codex workspace using your ChatGPT / Codex login.</p><ol><li><strong>Export this workspace</strong> with its contracts, context, bindings, and assertions.</li><li>Give it to your coding agent with the <strong>Xentropy skill</strong> and choose an available Codex model.</li><li>In an installed Xentropy runtime, open its <strong>/builder</strong> page, import the workspace, and run. Inspect each response and execution source.</li></ol><button class="button primary" id="runtime-export">Export workspace ↓</button><a class="button" href="/agents">Agent setup & access ↗</a><p class="hint">Component context is sent to OpenAI during simulation. Credentials are kept out of workspace exports.</p>';
+  if (state.pendingCaseIds !== null) return '<p>Export this workspace with its test cases, then import it into your local Xentropy platform at <code>/builder</code>. Open Test bench and choose Run all there. The agent API exposes the same cases and results.</p><button class="button primary" id="runtime-export">Export workspace ↓</button><a class="button" href="/agents">Agent setup ↗</a>';
+  return '<p>Run this exported flow on your machine with the open-source Xentropy core and your own Codex login.</p><ol><li><strong>Export this workspace</strong> with its contracts, context, bindings, and assertions.</li><li>Install the public package in a local project and sign in to Codex.</li><li>Validate the file, choose a model available to your account, and run. Inspect the downloaded trace.</li></ol><pre><code>npm install https://github.com/shekkizh/xentropy-core/releases/download/v0.1.0/xentropy-core-0.1.0.tgz --allow-remote=root\nnpx codex login\nnpx xentropy validate xentropy-workspace.json\nnpx xentropy run xentropy-workspace.json --model YOUR_MODEL --trace workflow-trace.json</code></pre><button class="button primary" id="runtime-export">Export workspace ↓</button><a class="button" href="https://github.com/shekkizh/xentropy-core">Open-source package ↗</a><a class="button" href="/agents">Build with an agent ↗</a><p class="hint">No platform server or private-repository access is required. Component context is sent to OpenAI during simulation. Credentials stay outside workspace exports.</p>';
 }
 function hostedRuntimePanel() {
   if (!state.hosted.available) return '<div class="hosted-unavailable"><strong>Hosted sandbox · not enabled</strong><p>Hosted execution is not available on this deployment yet. You can build here and run in your own Codex workspace.</p></div>';
@@ -432,10 +473,12 @@ function hostedRuntimePanel() {
 }
 function openRuntime() {
   captureStep();
-  $('#runtime-dialog-title').textContent = state.runtime ? 'Your execution environment' : 'Choose where to run';
-  $('#runtime-dialog-content').innerHTML = state.runtime ? `<p>This builder is connected to your local Xentropy runtime. Each simulated component receives its own contract and selected context. Your <strong>Codex / ChatGPT login</strong> provides model access.</p>${ready() ? `<label>Codex model${isCli() ? `<input id="run-model" list="available-models" placeholder="Choose an available model ID" value="${escapeHtml(state.model)}" autocomplete="off"><datalist id="available-models">${state.models.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('')}</datalist>` : `<select id="run-model"><option value="">Choose a model</option>${state.models.map(m => `<option value="${escapeHtml(m.id)}" ${m.id === state.model ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>`}</label><p class="hint">${isCli() ? 'Choose a model available to your Codex account, or enter its ID. “codex-default” uses your runtime’s configured default.' : 'Models come from the connected account. Selection is required for simulations.'} Model access errors are reported in the execution trace.</p><button class="button primary" id="runtime-start-run">Save workspace & run →</button><a class="button" href="/">Open runtime settings</a>` : '<p>Connect your ChatGPT account in the local runtime, then return here to select a model and run this flow.</p><a class="button primary" href="/">Connect ChatGPT in runtime ↗</a>'}<p class="hint">Real mode calls the endpoint you configure. Auto mode only falls back when permitted by the component’s safety setting. Usage is charged to your connected account or plan.</p>` : `<div class="runtime-options" role="group" aria-label="Execution environment"><button class="button ${state.execution === 'local' ? 'selected' : ''}" id="choose-local-runtime" aria-pressed="${state.execution === 'local'}">Your Codex workspace</button><button class="button ${state.execution === 'hosted' ? 'selected' : ''}" id="choose-hosted-runtime" aria-pressed="${state.execution === 'hosted'}" ${state.hosted.available ? '' : 'disabled'}>Hosted sandbox${state.hosted.available ? '' : ' · unavailable'}</button></div>${state.execution === 'hosted' && state.hosted.available ? hostedRuntimePanel() : localRuntimeHelp() + (state.hosted.available ? '<p class="hint">Have a private alpha invitation? Choose Hosted sandbox to run here.</p>' : hostedRuntimePanel())}`;
+  const flows = state.pendingCaseIds !== null ? (state.workflow.testCases ?? []).filter(item => state.pendingCaseIds.includes(item.id)).map(item => flowForCase(state.workflow, item)) : [state.workflow];
+  const realOnly = flows.length > 0 && flows.every(flow => flow.steps.every(step => step.mode === 'real'));
+  $('#runtime-dialog-title').textContent = state.runtime ? 'Run flow' : 'Run with your Codex account';
+  $('#runtime-dialog-content').innerHTML = state.runtime ? `<p>Run on your machine. Simulated steps use your Codex / ChatGPT account.</p>${ready() || realOnly ? `${realOnly ? '' : `<label>Codex model${isCli() ? `<input id="run-model" list="available-models" placeholder="Choose an available model ID" value="${escapeHtml(state.model)}" autocomplete="off"><datalist id="available-models">${state.models.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('')}</datalist>` : `<select id="run-model"><option value="">Choose a model</option>${state.models.map(m => `<option value="${escapeHtml(m.id)}" ${m.id === state.model ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>`}</label><p class="hint">${isCli() ? 'Choose a model available to your Codex account, or enter its ID. “codex-default” uses your runtime’s configured default.' : 'Models come from the connected account. Selection is required for simulations.'} Model access errors appear in the trace.</p>`}<button class="button primary" id="runtime-start-run">${state.pendingCaseIds !== null ? 'Run test cases' : 'Run flow'} →</button><a class="button" href="/">Open runtime settings</a>` : '<p>Connect your ChatGPT account in the local runtime, then return here to select a model and run this flow.</p><a class="button primary" href="/">Connect ChatGPT in runtime ↗</a>'}<p class="hint">Real mode calls the endpoint you configure. Auto mode only falls back when permitted by the component’s safety setting. Usage is charged to your connected account or plan.</p>` : `${state.hosted.available && state.pendingCaseIds === null ? `<div class="runtime-options" role="group" aria-label="Execution environment"><button class="button ${state.execution === 'local' ? 'selected' : ''}" id="choose-local-runtime" aria-pressed="${state.execution === 'local'}">Your Codex workspace</button><button class="button ${state.execution === 'hosted' ? 'selected' : ''}" id="choose-hosted-runtime" aria-pressed="${state.execution === 'hosted'}" ${state.hosted.available ? '' : 'disabled'}>Hosted sandbox</button></div>` : ''}${state.execution === 'hosted' && state.hosted.available && state.pendingCaseIds === null ? hostedRuntimePanel() : localRuntimeHelp()}`;
   $('#run-model')?.addEventListener('change', event => {state.model = event.target.value.trim(); saveDraft();});
-  $('#runtime-start-run')?.addEventListener('click', () => action(async () => {state.model = $('#run-model').value.trim(); saveDraft(); await startRun();}));
+  $('#runtime-start-run')?.addEventListener('click', () => action(async () => {if ($('#run-model')) state.model = $('#run-model').value.trim(); saveDraft(); await startRun();}));
   $('#runtime-export')?.addEventListener('click', () => action(exportWorkspace));
   $('#choose-local-runtime')?.addEventListener('click', () => {state.execution = 'local'; openRuntime();});
   $('#choose-hosted-runtime')?.addEventListener('click', () => action(async () => {
@@ -462,6 +505,7 @@ function openRuntime() {
   if (!$('#runtime-dialog').open) $('#runtime-dialog').showModal();
 }
 async function startHostedRun() {
+  if (state.pendingCaseIds !== null) throw new Error('Run test suites in your local runtime. Export this workspace with its cases and import it there.');
   if (!state.hosted.available || !state.hostedSession) throw new Error('Connect an available hosted runtime before running.');
   if (state.hostedActive) throw new Error('A hosted request is already in progress.');
   captureStep();
@@ -470,7 +514,8 @@ async function startHostedRun() {
   if (!state.hostedModel) throw new Error('Choose a Codex model before starting this run.');
   const limit = state.hosted.limits?.steps ?? 4;
   if (state.workflow.steps.length > limit) throw new Error(`This hosted alpha supports up to ${limit} steps per run. Export larger flows to your own runtime.`);
-  const workspace = bundle(), used = new Set(workspace.workflow.steps.map(step => step.component));
+  const workspace = bundle(); delete workspace.workflow.testCases;
+  const used = new Set(workspace.workflow.steps.map(step => step.component));
   workspace.components = workspace.components.filter(pkg => used.has(pkg.definition.id));
   state.hostedController = new AbortController(); state.hostedActive = true; state.busy = true;
   const requestSignal = AbortSignal.any([state.hostedController.signal, AbortSignal.timeout(270000)]);
@@ -491,11 +536,13 @@ async function startHostedRun() {
 }
 
 async function startRun() {
+  if (state.busy) return;
+  if (state.pendingCaseIds !== null) return startTestRun();
   captureStep();
   if (!state.runtime) { openRuntime(); return; }
   if (state.run?.state === 'running') { renderRun(); $('#run-dialog').showModal(); return; }
-  if (!ready()) { openRuntime(); return; }
-  const errors = showValidation(); if (errors.length) { $('#runtime-dialog').close(); throw new Error('Resolve the highlighted flow issues before running.'); }
+  if (state.workflow.steps.some(step => step.mode !== 'real') && !ready()) { openRuntime(); return; }
+  const errors = showValidation(); validateTestCases(state.workflow); if (errors.length) { $('#runtime-dialog').close(); throw new Error('Resolve the highlighted flow issues before running.'); }
   if (state.workflow.steps.some(step => step.mode !== 'real') && !state.model) { openRuntime(); throw new Error('Choose a Codex model before running simulations.'); }
   state.busy = true; renderEnvironment();
   try {
@@ -531,9 +578,190 @@ function pollRun() {
   }, 1200);
 }
 
+function flowForCase(workflow, testCase) {
+  const flow = clone(workflow); delete flow.testCases;
+  for (const [id, override] of Object.entries(testCase.steps)) {
+    const step = flow.steps.find(item => item.id === id);
+    if (!step) throw new Error(`${testCase.name}: unknown step ${id}.`);
+    Object.assign(step, clone(override));
+    if (step.scenario === null) delete step.scenario;
+  }
+  if (testCase.stopAfterStep !== undefined) {
+    const index = flow.steps.findIndex(step => step.id === testCase.stopAfterStep);
+    if (index < 0) throw new Error(`${testCase.name}: unknown final step.`);
+    flow.steps = flow.steps.slice(0, index + 1);
+  }
+  flow.name = testCase.name;
+  return flow;
+}
+function validateTestCases(workflow, packages = state.components) {
+  const ids = new Set();
+  if (!Array.isArray(workflow.testCases ?? []) || (workflow.testCases?.length ?? 0) > 50) throw new Error('Provide up to 50 test cases.');
+  for (const item of workflow.testCases ?? []) {
+    if (!isObject(item) || !idPattern.test(item.id) || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 120 || !isObject(item.steps) || ids.has(item.id)) throw new Error('Test cases need unique IDs, names, and step overrides.');
+    if (Object.keys(item).some(key => !['id','name','description','enabled','stopAfterStep','steps'].includes(key))) throw new Error(`${item.name}: unsupported test case field.`);
+    if (item.description !== undefined && (typeof item.description !== 'string' || item.description.length > 2000)) throw new Error('Case descriptions support up to 2000 characters.');
+    if (item.stopAfterStep !== undefined && typeof item.stopAfterStep !== 'string') throw new Error('Choose a valid final step for the case.');
+    ids.add(item.id);
+    if (item.enabled !== undefined && typeof item.enabled !== 'boolean') throw new Error('Case enabled must be boolean.');
+    for (const override of Object.values(item.steps)) {
+      if (!isObject(override) || Object.keys(override).some(key => !['input','expect','mode','scenario'].includes(key)) || (override.input !== undefined && !isObject(override.input)) || (override.expect !== undefined && (!isObject(override.expect) || !Number.isInteger(override.expect.status))) || (override.mode !== undefined && !['real','simulate','auto'].includes(override.mode)) || (override.scenario !== undefined && override.scenario !== null && typeof override.scenario !== 'string')) throw new Error(`${item.name}: invalid step override.`);
+    }
+    const flow = flowForCase(workflow, item);
+    for (const step of flow.steps) {
+      const definition = packages.find(pkg => pkg.definition.id === step.component)?.definition;
+      if (step.mode !== 'simulate' && !definition?.real) throw new Error(`${item.name}: configure a real endpoint for ${step.id} before using Real or Auto.`);
+      if (step.scenario && step.mode !== 'simulate') throw new Error(`${item.name}: scenarios require Codex mode.`);
+      if (step.scenario && definition && !Object.hasOwn(definition.scenarios ?? {}, step.scenario)) throw new Error(`${item.name}: unknown scenario ${step.scenario}.`);
+      if (!isObject(step.expect) || !Number.isInteger(step.expect.status) || step.expect.status < 200 || step.expect.status > 599 || (step.expect.source !== undefined && !['real','codex'].includes(step.expect.source)) || (step.expect.body !== undefined && !isObject(step.expect.body))) throw new Error(`${item.name}: invalid response assertions.`);
+      if (definition && !Object.hasOwn(definition.operation.responses, String(step.expect.status))) throw new Error(`${item.name}: status ${step.expect.status} is not declared for ${step.id}.`);
+    }
+  }
+}
+function renderBench() {
+  const cases = state.workflow.testCases ?? [];
+  $('#test-case-count').textContent = cases.length;
+  $('#test-case-list').innerHTML = cases.length ? cases.map(item => `<div class="case-row"><div><strong>${escapeHtml(item.name)}</strong><p>${escapeHtml(item.description || item.id)} · ${item.enabled === false ? 'Excluded from Run all' : 'Enabled'}${item.stopAfterStep ? ` · Ends after ${escapeHtml(item.stopAfterStep)}` : ''}</p></div><div><button class="button" data-run-case="${escapeHtml(item.id)}">Run</button> <button class="button" data-edit-case="${escapeHtml(item.id)}">Edit</button> <button class="button" data-copy-case="${escapeHtml(item.id)}">Duplicate</button> <button class="icon-button" data-delete-case="${escapeHtml(item.id)}" aria-label="Delete ${escapeHtml(item.name)}">×</button></div></div>`).join('') : '<p class="hint">Add a case to test another set of inputs or an expected failure.</p>';
+  $('#save-bench-runtime').hidden = !state.runtime;
+  $('.bench-actions + .hint').textContent = state.runtime ? 'Cases inherit the flow’s steps and bindings. Save or run to share changes with your registered agents.' : 'Cases inherit the flow’s steps and bindings. Export this workspace to run the suite in a local Xentropy platform.';
+  $('#save-bench-runtime').disabled = state.busy || state.suite?.state === 'running';
+  $('#add-test-case').disabled = !state.workflow.steps.length || cases.length >= 50;
+  $('#run-all-cases').disabled = state.busy || !cases.some(item => item.enabled !== false) || state.suite?.state === 'running';
+  const suite = state.suite;
+  $('#test-suite-results').hidden = !suite;
+  if (suite) $('#test-suite-results').innerHTML = `<div class="run-summary-line"><strong>${escapeHtml(suite.name)}</strong><span class="badge">${escapeHtml(suite.state)}</span></div><p class="hint">${suite.cases.filter(entry => entry.state === 'passed').length}/${suite.cases.length} passed · ${suite.cases.filter(entry => entry.state === 'failed').length} failed</p>${suite.cases.map((entry, index) => `<div class="suite-row"><div><strong>${escapeHtml(entry.testCase.name)}</strong><p>${escapeHtml(entry.run?.error ?? entry.state)}</p></div><span class="badge">${escapeHtml(entry.state)}</span>${entry.run ? `<button class="button" data-case-trace="${index}">Inspect trace</button>` : ''}</div>`).join('')}`;
+  $('#download-test-results').disabled = !suite;
+  $('#cancel-test-run').hidden = suite?.state !== 'running';
+}
+function openCase(id, duplicate = false) {
+  captureStep();
+  if (!state.workflow.steps.length) throw new Error('Add steps to your flow first.');
+  const cases = state.workflow.testCases ?? [];
+  const original = cases.find(item => item.id === id);
+  if ((!original || duplicate) && cases.length >= 50) throw new Error('A test bench supports up to 50 cases.');
+  let newId = 'case-1', index = 2; while (cases.some(item => item.id === newId)) newId = `case-${index++}`;
+  const value = original ? clone(original) : {id: newId, name: `Test case ${cases.length + 1}`, enabled: true, steps: {}};
+  if (duplicate) {value.id = newId; value.name = `${value.name.slice(0, 113)} (copy)`;}
+  state.caseEditor = { originalId: duplicate ? null : original?.id, value, step: state.workflow.steps[0].id };
+  $('#case-id').value = value.id; $('#case-name').value = value.name; $('#case-description').value = value.description ?? ''; $('#case-enabled').checked = value.enabled !== false;
+  $('#case-stop').innerHTML = '<option value="">Run the whole flow</option>' + state.workflow.steps.map(step => `<option value="${escapeHtml(step.id)}">${escapeHtml(step.id)}</option>`).join(''); $('#case-stop').value = value.stopAfterStep ?? '';
+  $('#case-step').innerHTML = state.workflow.steps.map(step => `<option value="${escapeHtml(step.id)}">${escapeHtml(step.id)}</option>`).join('');
+  $('#case-error').hidden = true; renderCaseStep(); $('#case-dialog').showModal();
+}
+function renderCaseStep() {
+  const editor = state.caseEditor, step = state.workflow.steps.find(item => item.id === editor.step), override = editor.value.steps[step.id] ?? {}, effective = {...step, ...override};
+  $('#case-step-editor').innerHTML = `<p class="hint">Unchecked fields inherit the flow. Upstream bindings still supply their connected input fields.</p><label class="checkbox-label"><input type="checkbox" id="case-override-input" ${override.input !== undefined ? 'checked' : ''}><span>Override request input</span></label><textarea id="case-input" aria-label="Case request input JSON" class="code-input" rows="5" ${override.input === undefined ? 'disabled' : ''}>${escapeHtml(pretty(effective.input))}</textarea><label class="checkbox-label"><input type="checkbox" id="case-override-expect" ${override.expect !== undefined ? 'checked' : ''}><span>Override expected output</span></label><div class="field-pair"><label>HTTP status<input id="case-status" type="number" min="200" max="599" value="${effective.expect.status}" ${override.expect === undefined ? 'disabled' : ''}></label><label>Actual source<select id="case-source" ${override.expect === undefined ? 'disabled' : ''}><option value="">Either implementation</option><option value="real">Real service</option><option value="codex">Codex</option></select></label></div><label>Expected body fields<textarea id="case-body" class="code-input" rows="5" ${override.expect === undefined ? 'disabled' : ''}>${escapeHtml(pretty(effective.expect.body ?? {}))}</textarea></label><label>Implementation<select id="case-mode"><option value="">Inherit (${modeLabel(step.mode)})</option><option value="simulate">Codex</option><option value="real">Real service</option><option value="auto">Real → Codex</option></select></label><label>Simulation scenario<select id="case-scenario"><option value="">Inherit from flow</option><option value="__normal">Normal conditions</option>${Object.keys(component(step.component)?.definition.scenarios ?? {}).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}</select></label>`;
+  $('#case-source').value = effective.expect.source ?? ''; $('#case-mode').value = override.mode ?? ''; $('#case-scenario').value = override.scenario === null ? '__normal' : override.scenario ?? '';
+  $('#case-override-input').onchange = () => {$('#case-input').disabled = !$('#case-override-input').checked;};
+  $('#case-override-expect').onchange = () => {for (const id of ['case-status','case-source','case-body']) $(`#${id}`).disabled = !$('#case-override-expect').checked;};
+}
+function captureCaseStep() {
+  const editor = state.caseEditor, override = {};
+  if ($('#case-override-input').checked) override.input = objectJson($('#case-input').value, 'Case input');
+  if ($('#case-override-expect').checked) {
+    const status = Number($('#case-status').value); if (!Number.isInteger(status) || status < 200 || status > 599) throw new Error('Expected status must be from 200 to 599.');
+    override.expect = {status, body: objectJson($('#case-body').value, 'Expected body'), ...($('#case-source').value ? {source: $('#case-source').value} : {})};
+  }
+  if ($('#case-mode').value) override.mode = $('#case-mode').value;
+  if ($('#case-scenario').value) override.scenario = $('#case-scenario').value === '__normal' ? null : $('#case-scenario').value;
+  if (Object.keys(override).length) editor.value.steps[editor.step] = override; else delete editor.value.steps[editor.step];
+}
+async function startTestRun() {
+  if (state.busy) return;
+  captureStep(); validateTestCases(state.workflow);
+  if (!state.runtime) {openRuntime(); return;}
+  if (state.suite?.state === 'running') throw new Error('Wait for the active test run or cancel it.');
+  const flows = (state.workflow.testCases ?? []).filter(item => state.pendingCaseIds.includes(item.id)).map(item => flowForCase(state.workflow, item));
+  if (!flows.length) throw new Error('Select at least one case.');
+  const needsCodex = flows.some(flow => flow.steps.some(step => step.mode !== 'real'));
+  if (needsCodex && (!ready() || !state.model)) {openRuntime(); throw new Error('Connect your account and choose a model before running simulations.');}
+  state.busy = true; renderEnvironment();
+  try {
+    await transport.importWorkspace(bundle());
+    state.suite = await transport.request('/test-runs', {method: 'POST', body: {caseIds: state.pendingCaseIds, ...(state.model ? {model: state.model} : {})}});
+    $('#runtime-dialog').close(); renderBench(); $('#bench-dialog').showModal(); pollSuite();
+  } finally {state.busy = false; renderEnvironment();}
+}
+function pollSuite() {
+  clearTimeout(state.suitePolling); if (state.suite?.state !== 'running') return;
+  state.suitePolling = setTimeout(async () => {
+    try {state.suite = await transport.request(`/test-runs/${encodeURIComponent(state.suite.id)}`); renderBench(); pollSuite();}
+    catch (error) {toast(`Could not refresh test results: ${error.message}`, true); state.suitePolling = setTimeout(pollSuite, 3000);}
+  }, 1000);
+}
+function prepareTestRun(ids) {
+  captureStep(); validateTestCases(state.workflow); state.pendingCaseIds = ids;
+  $('#bench-dialog').close(); openRuntime();
+}
+
+function setupResponsiveInspector() {
+  const dialog = document.createElement('dialog'); dialog.id = 'mobile-inspector-dialog'; dialog.className = 'utility-dialog mobile-inspector-dialog'; dialog.setAttribute('aria-label', 'Step configuration'); document.body.append(dialog);
+  const mobile = matchMedia('(max-width: 950px)');
+  const sync = () => {
+    if (mobile.matches) dialog.append($('#inspector'));
+    else {dialog.close(); $('#workspace').append($('#inspector'));}
+    drawDependencies();
+  };
+  sync(); mobile.addEventListener('change', sync);
+  dialog.addEventListener('close', () => {try {captureStep();} catch {captureInspectorDraft();}});
+  const toggle = document.createElement('button'); toggle.id = 'toggle-library'; toggle.className = 'text-button'; toggle.textContent = 'Show'; toggle.setAttribute('aria-controls', 'component-library'); toggle.setAttribute('aria-expanded', 'false');
+  $('.library .panel-heading').append(toggle); $('.library').classList.add('library-collapsed');
+  toggle.onclick = () => {const collapsed = $('.library').classList.toggle('library-collapsed'); toggle.textContent = collapsed ? 'Show' : 'Hide'; toggle.setAttribute('aria-expanded', String(!collapsed));};
+}
+function openMobileInspector() {
+  if (!matchMedia('(max-width: 950px)').matches) return;
+  $('.library').classList.add('library-collapsed'); $('#toggle-library').textContent = 'Show'; $('#toggle-library').setAttribute('aria-expanded', 'false');
+  if (!$('#mobile-inspector-dialog').open) $('#mobile-inspector-dialog').showModal();
+}
+let refreshingRuntime = false;
+async function refreshRuntime() {
+  if (!state.runtime || refreshingRuntime) return;
+  refreshingRuntime = true;
+  try {
+    const auth = await transport.request('/auth'); state.runtime.auth = auth;
+    try {state.models = await transport.request('/models');} catch {state.models = [];}
+    if (!isCli() && !state.models.some(model => model.id === state.model)) state.model = '';
+    if ($('#runtime-dialog').open) openRuntime();
+  } catch (error) {toast(`Could not refresh your runtime: ${error.message}`, true);}
+  finally {refreshingRuntime = false;}
+}
 function wireEvents() {
+  setupResponsiveInspector();
+  window.addEventListener('focus', refreshRuntime);
+  document.addEventListener('visibilitychange', () => {if (!document.hidden) refreshRuntime();});
+  $('#inspector').addEventListener('input', event => {if (event.target.matches('input,textarea,select')) captureInspectorDraft();});
+  $('#inspector').addEventListener('keydown', event => {
+    if (!event.target.matches('[role=tab]') || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'step' : event.key === 'End' ? 'contract' : state.inspectorTab === 'step' ? 'contract' : 'step';
+    action(() => {captureStep(); state.inspectorTab = next; renderInspector(); $(`#${next}-tab`).focus();});
+  });
+  $('#open-test-bench').onclick = () => action(() => {captureStep(); renderBench(); $('#bench-dialog').showModal();});
+  $('#save-bench-runtime').onclick = () => action(async () => {captureStep(); validateTestCases(state.workflow); await transport.importWorkspace(bundle()); toast('Flow and test cases saved to runtime. Agents can now use them.');});
+  $('#add-test-case').onclick = () => action(() => openCase());
+  $('#run-all-cases').onclick = () => action(() => prepareTestRun((state.workflow.testCases ?? []).filter(item => item.enabled !== false).map(item => item.id)));
+  $('#download-test-results').onclick = () => {if (state.suite) download(`xentropy-test-run-${state.suite.id}.json`, state.suite);};
+  $('#cancel-test-run').onclick = () => action(async () => {await transport.request('/test-runs/cancel', {method: 'POST', body: {}}); toast('Test run cancellation requested.');});
+  $('#case-step').onchange = () => {try {captureCaseStep(); state.caseEditor.step = $('#case-step').value; renderCaseStep();} catch (error) {$('#case-step').value = state.caseEditor.step; $('#case-error').hidden = false; $('#case-error').textContent = error.message;}};
+  $('#case-form').onsubmit = event => {
+    event.preventDefault();
+    try {
+      captureCaseStep(); const editor = state.caseEditor, value = editor.value;
+      value.id = $('#case-id').value.trim(); value.name = $('#case-name').value.trim(); value.description = $('#case-description').value; value.enabled = $('#case-enabled').checked;
+      if ($('#case-stop').value) value.stopAfterStep = $('#case-stop').value; else delete value.stopAfterStep;
+      const cases = [...(state.workflow.testCases ?? [])], index = cases.findIndex(item => item.id === editor.originalId);
+      if (index < 0) cases.push(value); else cases[index] = value;
+      validateTestCases({...state.workflow, testCases: cases}); state.workflow.testCases = cases; saveDraft(); renderBench(); $('#case-dialog').close(); toast('Test case saved.');
+    } catch (error) {$('#case-error').hidden = false; $('#case-error').textContent = error.message;}
+  };
+
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
+    if (button?.dataset.editCase) {action(() => openCase(button.dataset.editCase)); return;}
+    if (button?.dataset.copyCase) {action(() => openCase(button.dataset.copyCase, true)); return;}
+    if (button?.dataset.deleteCase) {state.workflow.testCases = (state.workflow.testCases ?? []).filter(item => item.id !== button.dataset.deleteCase); saveDraft(); renderBench(); return;}
+    if (button?.dataset.runCase) {action(() => prepareTestRun([button.dataset.runCase])); return;}
+    if (button?.dataset.caseTrace !== undefined) {state.run = state.suite.cases[Number(button.dataset.caseTrace)].run; renderRun(); $('#run-dialog').showModal(); return;}
     if (button?.dataset.close) { $(`#${button.dataset.close}`).close(); return; }
     if (button?.dataset.editComponent) { action(() => openComponent(button.dataset.editComponent)); return; }
     if (button?.dataset.addComponent) { action(() => addComponent(button.dataset.addComponent)); return; }
@@ -570,7 +798,8 @@ function wireEvents() {
     try {
       const file = event.target.files[0]; if (!file) return; if (file.size > 1024 * 1024) throw new Error('Workspace files must be at most 1 MiB.');
       let data; try {data = JSON.parse(await file.text());} catch {throw new Error('The workspace file is not valid JSON.');}
-      const imported = normalizeBundle(data); captureStep(); downloadBackupIfNeeded();
+      const imported = normalizeBundle(data); try {captureStep();} catch {captureInspectorDraft();} downloadBackupIfNeeded();
+      state.inspectorDraft = null;
       state.components = imported.components; state.workflow = imported.workflow; state.selected = state.workflow.steps[0]?.id ?? null; state.inspectorTab = 'step';
       saveDraft(); render(); addUndoNotice(); toast('Workspace imported into this browser. Run flow syncs it to your connected runtime.');
     } finally {event.target.value = '';}
@@ -578,10 +807,10 @@ function wireEvents() {
   $('#validate-workflow').onclick = () => action(showValidation);
   $('#view-json').onclick = () => action(() => {captureStep(); $('#workflow-json').textContent = pretty(state.workflow); $('#json-dialog').showModal();});
   $('#runtime-help').onclick = () => action(openRuntime);
-  $('#run-workflow').onclick = () => action(() => {if (state.run?.state === 'running') {renderRun(); $('#run-dialog').showModal();} else openRuntime();});
+  $('#run-workflow').onclick = () => action(() => {state.pendingCaseIds = null;if (state.run?.state === 'running') {renderRun(); $('#run-dialog').showModal();} else openRuntime();});
   $('#workflow-menu-button').onclick = () => {const menu = $('#workflow-menu'); menu.hidden = !menu.hidden; $('#workflow-menu-button').setAttribute('aria-expanded', String(!menu.hidden));};
   $('#load-example').onclick = () => action(() => loadPreset('checkout'));
-  $('#clear-flow').onclick = () => action(() => {captureStep(); downloadBackupIfNeeded(); state.workflow = {name: 'Untitled workflow', steps: []}; state.selected = null; saveDraft(); render(); $('#workflow-menu').hidden = true; addUndoNotice();});
+  $('#clear-flow').onclick = () => action(() => {try {captureStep();} catch {captureInspectorDraft();} downloadBackupIfNeeded(); state.inspectorDraft = null; state.workflow = {name: 'Untitled workflow', steps: []}; state.selected = null; saveDraft(); render(); $('#workflow-menu').hidden = true; addUndoNotice();});
   $('#download-run').onclick = () => {if (state.run) download(`xentropy-run-${state.run.id}.json`, state.run);};
   $('#cancel-run').onclick = () => action(async () => {if (state.hostedActive) {state.hostedController?.abort(); return;} await transport.cancelRun(); toast('Cancellation requested.');});
   document.addEventListener('dragstart', event => {
@@ -636,17 +865,20 @@ async function initialize() {
       // Newly available templates are added without overwriting authored contracts.
       const existing = state.components; state.components = draft.components;
       for (const pkg of existing) if (!component(pkg.definition.id)) state.components.push(pkg);
-      state.model = typeof saved.model === 'string' ? saved.model : ''; recovered = true;
+      state.model = typeof saved.model === 'string' ? saved.model : '';
+      if (isObject(saved.inspectorDraft) && draft.workflow.steps.some(step => step.id === saved.inspectorDraft.stepId)) state.inspectorDraft = saved.inspectorDraft;
+      recovered = true;
     }
   } catch {toast('The previous browser draft could not be loaded. Import a workspace backup to restore it.', true);}
   if (state.runtime) {
     try {state.models = await transport.request('/models');} catch {state.models = [];}
-    if (!state.model) state.model = isCli() ? state.runtime.runtime.model ?? '' : '';
-    state.run = state.runtime.runs?.[0] ?? null;
+    if (!state.model) state.model = isCli() ? state.runtime.runtime.model ?? 'codex-default' : '';
+    state.run = state.runtime.runs?.[0] ?? null; state.suite = state.runtime.testRuns?.[0] ?? null;
   }
-  state.selected = state.workflow.steps[0]?.id ?? null;
+  state.selected = state.inspectorDraft?.stepId ?? state.workflow.steps[0]?.id ?? null;
   render(); saveDraft();
   $('#save-state').textContent = state.storageAvailable ? recovered ? 'Draft restored · saved locally' : 'Draft saved on this device' : 'Export to keep this draft';
   if (state.run?.state === 'running') pollRun();
+  if (state.suite?.state === 'running') pollSuite();
 }
 initialize().catch(error => {$('#workspace').setAttribute('aria-busy', 'false'); toast(`Could not open the workspace: ${error.message}`, true);});

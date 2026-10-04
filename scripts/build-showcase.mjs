@@ -8,6 +8,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
 await cp('showcase', 'dist', { recursive: true });
 await cp('web/theme.css', 'dist/theme.css');
+for (const file of ['legal.css', 'site-footer.js', 'favicon.svg']) await cp(`web/${file}`, `dist/${file}`);
 await mkdir('dist/builder');
 await cp('web/builder.html', 'dist/builder/index.html');
 for (const file of ['builder.js', 'builder.css']) await cp(`web/${file}`, `dist/${file}`);
@@ -15,6 +16,10 @@ await cp('workflows', 'dist/workflows', { recursive: true });
 await writeFile('dist/templates.json', JSON.stringify(await templateLibrary()));
 await mkdir('dist/agents');
 await cp('resources/agents.html', 'dist/agents/index.html');
+for (const page of ['terms', 'privacy']) {
+  await mkdir(`dist/${page}`);
+  await cp(`resources/${page}.html`, `dist/${page}/index.html`);
+}
 await mkdir('dist/resources');
 await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-workflows/SKILL.md', 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)'));
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');

@@ -12,6 +12,9 @@ for (const file of ['legal.css', 'site-footer.js', 'favicon.svg']) await cp(`web
 await mkdir('dist/builder');
 await cp('web/builder.html', 'dist/builder/index.html');
 for (const file of ['builder.js', 'builder.css']) await cp(`web/${file}`, `dist/${file}`);
+await mkdir('dist/services');
+await cp('web/services.html', 'dist/services/index.html');
+for (const file of ['services.js', 'services.css']) await cp(`web/${file}`, `dist/${file}`);
 await cp('workflows', 'dist/workflows', { recursive: true });
 await writeFile('dist/templates.json', JSON.stringify(await templateLibrary()));
 await mkdir('dist/agents');
@@ -24,6 +27,7 @@ await mkdir('dist/sandbox');
 await cp('resources/sandbox.html', 'dist/sandbox/index.html');
 await cp('resources/sandbox.css', 'dist/sandbox.css');
 await mkdir('dist/resources');
+await cp('docs/service-workspaces.md', 'dist/resources/service-workspaces.md');
 await cp('resources/guides', 'dist/resources', { recursive: true });
 await cp('web/resources.css', 'dist/resources.css');
 for (const name of ['sandbox-service', 'service-boundary']) await cp(`docs/${name}.md`, `dist/resources/${name}.md`);

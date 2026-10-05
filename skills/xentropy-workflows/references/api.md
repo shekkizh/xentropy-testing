@@ -2,6 +2,72 @@
 
 The local endpoints below run on a Xentropy runtime, normally `http://127.0.0.1:4317`. Discover it using `GET /api/register`; `GET /api/capabilities` describes execution and sandbox policy. The website hosts the builder, skill, and helper, plus an optional private-alpha hosted API. Hosted availability is deployment-specific: inspect `GET /api/hosted?route=capabilities` before registering or running.
 
+## Native service workspaces (default for general simulation)
+
+A service workspace contains free-form instructions, native files, and an optional
+command argument array. Codex can prepare executable services and tests from that
+context. No input/output schema, JSON response shape, or form-defined workflow is
+required. Existing REST/RPC clients and CBOR/binary fixtures remain in their native
+formats; service and client processes communicate through actual sockets. Their
+code and available protocol libraries determine the wire format.
+
+These local endpoints accept the same registered agent credential described below.
+The optional hosted alpha and standalone structured core do not execute native
+service workspaces.
+
+| Method and path | Body or result |
+| --- | --- |
+| `GET /api/service-workspaces` | List saved service workspace records |
+| `POST /api/service-workspaces` | `{name, instructions, files: [{path, content, encoding, executable?}], command?}`; create a draft |
+| `GET /api/service-workspaces/:id` | Workspace state, command, captured output/error, and metadata |
+| `POST /api/service-workspaces/:id/prepare` | `{model?}`; HTTP 202, let Codex prepare the implementation and test setup |
+| `POST /api/service-workspaces/:id/run` | `{}`; HTTP 202, execute the configured command |
+| `POST /api/service-workspaces/:id/cancel` | Cancel preparation or execution |
+| `GET /api/service-workspaces/:id/export` | Complete workspace specification including file contents |
+
+Each file path is relative to the workspace. `encoding` is `utf8` or `base64`;
+base64 restores binary bytes exactly and is not a traffic adapter. The optional
+boolean `executable` preserves whether a file can be launched directly; the helper
+copies that flag from local executable bits. This JSON is a
+management envelope only. It never requires JSON service requests/responses.
+`command` is an argument array, for example `["python3", "tests/e2e.py"]`, and
+defaults to `["sh", "run.sh"]`. Shell scripts can start multiple service processes,
+wait for readiness, run the real clients/tests, and clean up afterward.
+
+Use the helper to create a workspace directly from ordinary files:
+
+```sh
+python3 xentropy_agent.py service-create --name "RPC prototype" --instructions instructions.md --directory ./context
+python3 xentropy_agent.py service-prepare WORKSPACE_ID --model YOUR_MODEL --wait
+python3 xentropy_agent.py service-export WORKSPACE_ID --output prepared-workspace.json
+python3 xentropy_agent.py service-run WORKSPACE_ID --wait
+```
+
+Preparation ends at `ready`; it does not mark the tests as passing. Inspect the
+prepared files and command before invoking `run`. If the directory already
+contains working tests, omit preparation and set the last CLI option to
+`--command python3 tests/e2e.py --verbose`. Native code runs with the local runtime
+user's OS permissions and network access. This path is for trusted code, not an
+untrusted-code sandbox. Do not infer authorization to use a production service
+from a request to simulate it.
+
+States are `draft`, `preparing`, `ready`, `running`, `passed`, `failed`, and
+`cancelled`. A zero command exit status yields `passed`; inspect the command's
+actual assertions and output before claiming test coverage. Preparation and
+execution errors remain in the workspace record. Use `service-status ID --wait`
+to poll or `service-cancel ID` to cancel. Failed/cancelled completion exits the
+helper with code 2; polling timeout exits 3 and leaves work active. Mutations are
+never automatically retried after an uncertain HTTP outcome.
+
+Intake limits are 500 files, 8 MiB total decoded file bytes, 256 KiB UTF-8
+instructions, and a 16 MiB request body. The helper recursively preserves file
+names, bytes, and executable flags, omits `.git`, `node_modules`, virtual environments/caches, common
+credential locations, `.env` variants, and private-key files, and rejects symlinks
+and case/Unicode path collisions. Those exclusions are not comprehensive secret
+detection: select a context directory appropriate for the task. `service-list`
+lists records, and `service-export ID --output new-file.json` saves a complete
+management archive without overwriting an existing file.
+
 ## Optional hosted API
 
 Use `--hosted` with the Python helper to select `https://www.xentropy.tech`, or supply another explicit `--base-url`. The public `https://xentropy.tech` origin redirects to `www`; the helper connects directly to the execution origin because it refuses redirects. This mode has separate, origin-bound credentials and never sends a local workspace token to the hosted API. Existing credentials remain bound to their saved origin. To register at a different origin, supply that `--base-url` and a separate `--config` file; credentials are never migrated between origins.
@@ -17,7 +83,7 @@ When capabilities report `available: false`, the helper stops registration befor
 
 Registration returns `{id, name, expires, token, scope}`. `expires` is Unix epoch milliseconds, seven days after registration. The `xenh_` bearer token uses the separate owner-only file `~/.config/xentropy/hosted-agent.json`; the invitation is never stored. `register` reuses a valid credential and can renew an expired credential for the same origin/name. Hosted `profile` reports saved registration metadata and public capabilities; there is no hosted identity/profile API.
 
-Hosted execution is stateless: every run supplies all components, documents, bindings, and assertions in one workspace bundle. There are no hosted import/export or run-history/status endpoints. Keep the submitted bundle and returned evidence locally. The helper rejects those unsupported commands and accepts `run --workspace bundle.json`; `--workflow` remains local-only. `--wait` is harmless but unnecessary for hosted calls, which always wait for the response.
+Hosted structured execution is stateless: every run supplies all components, documents, bindings, and assertions in one workspace bundle. There are no hosted import/export or run-history/status endpoints, and native `service-*` commands are local-only. Keep the submitted bundle and returned evidence locally. The helper rejects those unsupported commands and accepts `run --workspace bundle.json`; `--workflow` remains local-only. `--wait` is harmless but unnecessary for hosted calls, which always wait for the response.
 
 Hosted limits are four steps and a 240-second overall execution deadline, followed by bounded cleanup. The helper allows 285 seconds for the synchronous response. It never retries a run POST. A disconnect or timeout leaves the outcome uncertain; do not assume the run never started. A returned failed/cancelled run exits the helper with code 2, and a transport or protocol error exits with code 1.
 
@@ -51,7 +117,12 @@ The bearer token authorizes workspace read/write and run execution. It cannot co
 
 Native calls accept `x-xentropy-mode`, `x-xentropy-model`, and optional `x-xentropy-scenario`. The response headers include `x-component-source`, `x-component-revision`, and `x-component-request-id`. Use `invoke` when you need the complete trace. Paths are relative to the runtime origin.
 
-## Workspace format
+## Structured contract workspace format
+
+The remaining contract, JSON payload, stateless operation, and binding rules apply
+only to the structured workflow executor. Use native service workspaces above for
+general software simulation, stateful services, arbitrary protocols, or existing
+end-to-end test code.
 
 ```json
 {

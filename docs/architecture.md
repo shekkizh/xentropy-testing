@@ -1,37 +1,51 @@
 # Architecture and implementation plan
 
-Xentropy's core abstraction is one stateless, contract-defined software operation.
-A workflow should be able to replace its implementation without changing the
-request, response, or downstream bindings. The implementation now demonstrates
-that boundary across four components; larger orchestration features should grow
-around it rather than enlarge the component itself.
+Xentropy's default abstraction is a service workspace: a generic coding agent,
+ordinary instructions and context files, and runnable software. The agent prepares
+an implementation of the missing service or component. Existing clients and tests
+communicate with that implementation through its native interface. Input/output
+schemas and JSON payloads are optional application choices.
 
 ## Intended user workflow
 
-The product is a user-authored testing workflow. The checkout example is a
-starter, not a fixed catalog of service behavior. A user should be able to:
+1. Describe the service behavior and testing task, and attach selected docs,
+   code, configuration, fixtures, or existing tests in `/services`.
+2. Create a local workspace and choose a model. Preparation gives Codex access
+   to those files and asks it to produce runnable software and a `run.sh` command.
+3. Inspect the resulting files and output. Run the command to start a service or
+   execute the user's existing test workflow.
+4. Connect clients directly using the protocol the software implements. REST
+   methods, request headers, RPC framing, and CBOR or other binary content are
+   handled by that software, without a JSON payload proxy.
+5. Observe logs and process status, cancel running services, and export the files
+   for review or reuse. Judge behavior with the tests' assertions.
 
-1. Create a component from their service contract, specifications, selected
-   documents, and repository context. These inputs define the simulated API and
-   its behavior; the simulator must not assume checkout-specific semantics.
-2. Review the resulting input/output schemas, behavior, and scenarios, then
-   connect components by binding upstream outputs to downstream inputs.
-3. Run the complete flow with simulated components before any real dependencies
-   are available.
-4. Configure a real endpoint for any component and switch that step to real
-   execution without changing its contract or downstream bindings. Use explicit
-   auto fallback only where the component permits it.
-5. Repeat the same assertions across simulated, mixed, and real configurations,
-   inspecting which implementation ran and why a fallback or failure occurred.
+The `/api/service-workspaces` control API packages files and metadata in JSON;
+base64 encoding preserves binary bytes during transfer. It does not define a
+service's request or response shape. Preparation and execution are distinct:
+`ready` means code was prepared, while `passed` means the command exited zero.
+Neither alone establishes general service fidelity.
 
-Selected context and the reviewed contract form a versioned component package.
-Contract changes should surface incompatible bindings before execution. The UI
-and agent-facing API should expose the same create, connect, configure, and run
-operations. The editor now supports drag-and-drop composition, file attachment, contract
-editing, model selection, and portable bundle import/export. Imports validate
-contracts and declared dependency fields before replacing a workspace. Automatic
-contract drafting from prose and deeper schema compatibility checks remain
-planned improvements.
+The local manager persists workspace files and records, captures bounded output,
+and owns the process lifecycle and cancellation. Running a workspace executes
+trusted local code with local network access; it is not an OS isolation boundary.
+The setup agent's workspace and runtime policies are separate from the older
+read-only response simulator. See [service workspaces](service-workspaces.md) for
+the supported flow, API, and limits.
+
+The browser page can draft and export while disconnected. The local platform
+executes service workspaces. Hosted execution remains scoped to the existing JSON
+contract path described below; it does not run these workspaces.
+
+## Existing contract workflow compatibility
+
+`/builder`, the public `@xentropy/core` package, and the hosted adapter retain the
+versioned `xentropy-workspace` format. That path models stateless JSON operations,
+validates input/output schemas, and connects top-level JSON fields. It remains
+useful for existing examples and users who explicitly want those contracts. It is
+not the generic service boundary and must not impose schemas on the service
+workspace path. The following history and implementation details describe that
+compatibility path.
 
 ## Reviewed baseline and resulting scope
 
@@ -42,7 +56,7 @@ Vercel application returned HTTP 500 during the initial review, and the default
 test command required live inference. That made it difficult to distinguish a
 working core, a model-dependent demonstration, and a deployable website.
 
-The current iteration expands the demonstration to inventory, pricing, shipping,
+The earlier contract implementation expanded the demonstration to inventory, pricing, shipping,
 and checkout; adds reusable success, failure, and replacement experiments;
 separates deterministic tests from live validation; and uses a static website to
 show recorded execution evidence. The local runtime remains responsible for
@@ -55,7 +69,7 @@ passed through 19 actual Codex calls using `gpt-6.1-sol`. The 34 Node tests,
 seven agent-helper tests, two desktop/mobile browser tests, and website build also passed. The [published evidence](../showcase/evidence.json)
 records those focused cases; broader fidelity remains an evaluation task.
 
-## Smallest useful component
+## Contract component format
 
 A component directory contains `component.json` and explicitly selected context
 files. The contract declares one POST path, input schema, status-specific output
@@ -150,6 +164,9 @@ and runs the same compiled Codex core there, with separate operator credentials.
 
 ## Managed component service foundation
 
+This managed service executes the JSON contract component format. It is separate
+from the generic local service workspaces described above.
+
 The separate `src/service/` control plane exposes immutable component revisions
 through `/v1/components/:id/revisions/:revision/invoke` and a native-shaped JSON
 path. It is a long-lived Fastify process on loopback port 4318 by default.
@@ -198,7 +215,7 @@ provide an outer evaluation agent, stateful RL episodes, rewards, or a Gym API.
 See [service setup and API](sandbox-service.md) and
 [pricing research](sandbox-pricing-research.md).
 
-## Phased plan
+## Contract workflow roadmap
 
 | Phase | Deliverable and acceptance condition |
 | --- | --- |
@@ -209,7 +226,7 @@ See [service setup and API](sandbox-service.md) and
 | **4. Workflow extensions — after evaluation** | Nested bindings and explicit conditional edges first; then bounded parallel execution. Specify error propagation, skipped-step semantics, and cancellation before implementing each feature. Preserve the existing sequential format as a supported subset. |
 | **5. Integration and state — separate opt-in extensions** | Generate agent/MCP tool adapters from contracts; add context import with provenance; add durable simulated state only with explicit state transitions, reset/isolation rules, and idempotency. Multi-user hosted workers require identity isolation, secret handling, quotas, and durable execution design. |
 
-Prioritize the user-authored replacement workflow alongside evaluation depth:
+For the contract path, prioritize evaluation depth:
 exercise boundary inputs, conflicting context, output mismatch, and upstream
 failures across model runs. Extend workflow syntax only when a
 concrete integration needs it. Keep production requests, simulated responses,

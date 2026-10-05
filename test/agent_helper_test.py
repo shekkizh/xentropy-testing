@@ -1,5 +1,6 @@
 """Agent helper contract tests; all HTTP is mocked, no hosted spending."""
 import contextlib
+import base64
 import importlib.util
 import io
 import json
@@ -40,6 +41,9 @@ class AgentHelperTests(unittest.TestCase):
     def invoke(self, *args, hosted=True):
         with contextlib.redirect_stdout(self.stdout), contextlib.redirect_stderr(io.StringIO()):
             return agent.main((["--hosted"] if hosted else []) + ["--config", str(self.config), *args])
+
+    def saved_local(self):
+        agent.write_private(self.config, {"name": "test-agent", "token": "xen_local-credential", "base_url": "http://127.0.0.1:4317"})
 
     def test_disabled_hosting_does_not_collect_invitation(self):
         def request(client, path, *args, **kwargs):
@@ -183,6 +187,177 @@ class AgentHelperTests(unittest.TestCase):
             ("/api/test-cases", "GET", None), ("/api/test-cases", "PUT", value),
             ("/api/test-runs", "POST", {"model": "chosen-model", "caseIds": ["normal"]}),
             ("/api/test-runs/suite-1", "GET", None), ("/api/test-runs/cancel", "POST", {})])
+
+    def test_native_intake_preserves_nested_documents_code_and_binary_bytes(self):
+        self.saved_local()
+        context = self.root / "context"
+        (context / "docs").mkdir(parents=True)
+        (context / "fixtures").mkdir()
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Simulate the RPC service; preserve CBOR on the wire.\n", encoding="utf-8")
+        originals = {"docs/spec.md": "# Service\nAccept café and return native bytes.\n".encode(),
+                     "client.py": b"# Existing protocol client\nprint('CBOR')\n",
+                     "fixtures/request.cbor": b"\xa1\x65value\x42\x00\xff",
+                     "fixtures/bom.txt": b"\xef\xbb\xbfsource with BOM\r\n"}
+        for name, content in originals.items():
+            (context / name).write_bytes(content)
+        for directory in (".git", "node_modules", ".aws"):
+            (context / directory).mkdir()
+            (context / directory / "private").write_text("do not upload")
+        for filename in (".env", ".env.production", "credentials.json", "server.key"):
+            (context / filename).write_text("do not upload")
+
+        def request(client, path, method="GET", body=None, **kwargs):
+            self.calls.append(path)
+            self.assertEqual((path, method), ("/api/service-workspaces", "POST"))
+            self.assertEqual(body["name"], "Native RPC")
+            self.assertEqual(body["instructions"], instructions.read_text())
+            self.assertEqual(body["command"], ["python3", "client.py", "--verbose"])
+            self.assertEqual({item["path"]: base64.b64decode(item["content"], validate=True) for item in body["files"]}, originals)
+            self.assertTrue(all(item["encoding"] == "base64" for item in body["files"]))
+            return {"id": "service-1", "state": "draft"}
+
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("service-create", "--name", "Native RPC", "--instructions", str(instructions),
+                                         "--directory", str(context), "--command", "python3", "client.py", "--verbose", hosted=False), 0)
+        self.assertEqual(self.calls, ["/api/service-workspaces"])
+
+    def test_native_intake_rejects_symlinks_and_portable_path_collisions(self):
+        context = self.root / "context"
+        context.mkdir()
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Use the original client.")
+        original = context / "README.md"
+        original.write_bytes(b"original")
+        link = context / "linked.md"
+        link.symlink_to(original)
+        with self.assertRaisesRegex(agent.ClientError, "Symbolic links"):
+            agent.service_intake("Test", instructions, context)
+        link.unlink()
+        link.symlink_to(context, target_is_directory=True)
+        with self.assertRaisesRegex(agent.ClientError, "Symbolic links"):
+            agent.service_intake("Test", instructions, context)
+        link.unlink()
+        instruction_link = self.root / "linked-instructions.md"
+        instruction_link.symlink_to(instructions)
+        with self.assertRaisesRegex(agent.ClientError, "Symbolic links"):
+            agent.service_intake("Test", instruction_link, context)
+        # Exercise the portable collision rule even on case-insensitive hosts.
+        with patch.object(agent.os, "walk", return_value=[(str(context), [], ["README.md", "readme.md"])]):
+            with self.assertRaisesRegex(agent.ClientError, "paths collide"):
+                agent.service_intake("Test", instructions, context)
+
+    def test_native_intake_keeps_executable_flag_for_an_existing_direct_command(self):
+        context = self.root / "context"
+        (context / "tests").mkdir(parents=True)
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Run the existing executable test unchanged.")
+        script = context / "tests/e2e.sh"
+        script.write_bytes(b"#!/bin/sh\nprintf 'native test passed\\n'\n")
+        script.chmod(0o750)
+        (context / "notes.md").write_text("Ordinary documentation")
+        body = agent.service_intake("Direct test", instructions, context, ["./tests/e2e.sh"])
+        files = {file["path"]: file for file in body["files"]}
+        self.assertEqual(body["command"], ["./tests/e2e.sh"])
+        self.assertIs(files["tests/e2e.sh"]["executable"], True)
+        self.assertNotIn("executable", files["notes.md"])
+        self.assertEqual(base64.b64decode(files["tests/e2e.sh"]["content"]), script.read_bytes())
+
+    def test_native_intake_bounds_decoded_bytes_file_count_and_instructions(self):
+        context = self.root / "context"
+        context.mkdir()
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Run tests")
+        (context / "first.bin").write_bytes(b"123456")
+        (context / "second.bin").write_bytes(b"123456")
+        with patch.object(agent, "MAX_SERVICE_FILES", 10):
+            with self.assertRaisesRegex(agent.ClientError, "size limit"):
+                agent.service_intake("Test", instructions, context)
+        with patch.object(agent, "MAX_SERVICE_FILE_COUNT", 1):
+            with self.assertRaisesRegex(agent.ClientError, "exceeds 1 files"):
+                agent.service_intake("Test", instructions, context)
+        with patch.object(agent, "MAX_SERVICE_INSTRUCTIONS", 4):
+            with self.assertRaisesRegex(agent.ClientError, "size limit"):
+                agent.service_intake("Test", instructions, context)
+        with self.assertRaisesRegex(agent.ClientError, "needs an executable"):
+            agent.service_intake("Test", instructions, context, [])
+
+    def test_native_service_routes_preparation_polling_failure_and_archive(self):
+        self.saved_local()
+        archive = {"name": "Native service", "instructions": "Run client", "command": ["sh", "run.sh"],
+                   "files": [{"path": "request.cbor", "content": "oWUAAA==", "encoding": "base64"}]}
+        output = self.root / "service-export.json"
+
+        def request(client, path, method="GET", body=None, **kwargs):
+            self.calls.append((path, method, body))
+            if path == "/api/service-workspaces":
+                return []
+            if path.endswith("/prepare"):
+                return {"id": "service-1", "state": "preparing"}
+            if path.endswith("/run"):
+                return {"id": "service-1", "state": "failed", "output": "RPC assertion failed", "error": "exit 1"}
+            if path.endswith("/cancel"):
+                return {"id": "service-1", "state": "cancelled"}
+            if path.endswith("/export"):
+                return archive
+            return {"id": "service-1", "state": "ready"}
+
+        with patch.object(agent.Client, "request", request), patch.object(agent.time, "sleep"):
+            self.assertEqual(self.invoke("service-list", hosted=False), 0)
+            self.assertEqual(self.invoke("service-prepare", "service-1", "--model", "selected-model", "--wait", hosted=False), 0)
+            self.assertEqual(self.invoke("service-run", "service-1", "--wait", hosted=False), 2)
+            self.assertEqual(self.invoke("service-status", "id/with slash", hosted=False), 0)
+            self.assertEqual(self.invoke("service-cancel", "service-1", hosted=False), 0)
+            self.assertEqual(self.invoke("service-export", "service-1", "--output", str(output), hosted=False), 0)
+        self.assertEqual(json.loads(output.read_text()), archive)
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        self.assertEqual(self.calls, [
+            ("/api/service-workspaces", "GET", None),
+            ("/api/service-workspaces/service-1/prepare", "POST", {"model": "selected-model"}),
+            ("/api/service-workspaces/service-1", "GET", None),
+            ("/api/service-workspaces/service-1/run", "POST", {}),
+            ("/api/service-workspaces/id%2Fwith%20slash", "GET", None),
+            ("/api/service-workspaces/service-1/cancel", "POST", {}),
+            ("/api/service-workspaces/service-1/export", "GET", None)])
+
+    def test_native_polling_timeout_retains_active_workspace(self):
+        self.saved_local()
+        active = {"id": "service-1", "state": "running", "output": "waiting for client"}
+        with patch.object(agent.Client, "request", return_value=active) as request, patch.object(agent.time, "monotonic", side_effect=[0, 2]):
+            self.assertEqual(self.invoke("service-status", "service-1", "--wait", "--timeout", "1", hosted=False), 3)
+        self.assertEqual(json.loads(self.stdout.getvalue())["workspace"], active)
+        request.assert_called_once_with("/api/service-workspaces/service-1")
+
+    def test_native_run_transport_error_is_not_retried(self):
+        self.saved_local()
+        with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:
+            with self.assertRaisesRegex(agent.ClientError, "Outcome unknown"):
+                self.invoke("service-run", "service-1", "--wait", hosted=False)
+        request.assert_called_once_with("/api/service-workspaces/service-1/run", "POST", {})
+
+    def test_native_commands_are_rejected_by_hosted_before_intake_or_http(self):
+        self.saved_hosted()
+        commands = [("service-list",), ("service-create", "--name", "Test", "--instructions", "absent.md", "--directory", "absent"),
+                    ("service-prepare", "service-1"), ("service-run", "service-1"), ("service-status", "service-1"),
+                    ("service-cancel", "service-1"), ("service-export", "service-1", "--output", str(self.root / "out.json"))]
+        with patch.object(agent.Client, "request") as request:
+            for command in commands:
+                with self.assertRaisesRegex(agent.ClientError, "require a local runtime"):
+                    self.invoke(*command)
+        request.assert_not_called()
+
+    def test_only_native_management_requests_allow_more_than_one_mib(self):
+        client = agent.Client("http://127.0.0.1:4317")
+        body = {"files": "x" * (1024 * 1024)}
+        with patch.object(client.opener, "open", return_value=io.BytesIO(b'{"state":"draft"}')) as request:
+            self.assertEqual(client.request("/api/service-workspaces", "POST", body), {"state": "draft"})
+        request.assert_called_once()
+        with patch.object(client.opener, "open") as request:
+            with self.assertRaisesRegex(agent.ClientError, "1 MiB"):
+                client.request("/api/workspaces/import", "POST", body)
+            with self.assertRaisesRegex(agent.ClientError, "16 MiB"):
+                client.request("/api/service-workspaces", "POST", {"files": "x" * (16 * 1024 * 1024)})
+        request.assert_not_called()
 
 
 if __name__ == "__main__":

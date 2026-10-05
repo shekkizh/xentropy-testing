@@ -1,19 +1,23 @@
 ---
 name: xentropy-workflows
-description: Build and test Xentropy component workflows from service contracts, specs, and repository context. Register a coding agent, import or export a flow, swap simulated components for real services, and inspect execution evidence.
+description: Simulate services and test workflows from instructions, documents, source code, and native test clients. Use coding-agent service workspaces without input/output schemas or payload conversion; retain structured contract workflows when explicitly useful.
 ---
 
 # Xentropy workflows
 
-Build the user's flow from their service contracts and selected context. Xentropy exposes the same component through simulation, a real HTTP service, or explicit safe fallback. Use OpenAI Codex for simulation; select a model available to the user's connected account.
+Start with a native service workspace for general service simulation and end-to-end testing. Give the coding agent the user's instructions, context files, code, and existing clients/tests. The agent prepares executable service implementations and a test command. Service traffic uses actual sockets and the protocol selected by the user's software: REST, RPC, CBOR, binary, or other formats supported by that software. Do not invent JSON input/output contracts or ask the user to convert native payloads to JSON.
+
+JSON on the workspace management API is only a control-plane envelope; binary files travel as base64 and are restored byte for byte. It does not define or transform the services' traffic. The structured workflow executor remains available for users who explicitly want schema validation and step assertions.
 
 Loading this skill does not register an agent, upload context, or start a run. Perform those actions when they are part of the user's requested work. Do not publish the platform source or infer permission to call a production service from a request to mock it.
 
 ## Connect
 
-For an exported workspace, the public core CLI runs directly without a platform
-server or agent registration. Prefer this path when the user wants to run locally
-and has not selected a platform or hosted environment:
+The native service workspace requires the local platform runtime. It uses the
+runtime's configured Codex CLI or connected ChatGPT authentication for preparation.
+For an existing **structured
+contract workspace**, the public core CLI also runs directly without a platform
+server or agent registration:
 
 ```sh
 npm install https://github.com/shekkizh/xentropy-core/releases/download/v0.1.0/xentropy-core-0.1.0.tgz --allow-remote=root
@@ -29,7 +33,7 @@ resolved inputs, revisions and execution sources. Inspect its JSON trace and
 exit status before reporting success. The package's README and source are at
 https://github.com/shekkizh/xentropy-core. A drafted export is not a live run.
 
-For platform API integration, use the execution environment the user selects. The local runtime defaults to `http://127.0.0.1:4317` and uses their Codex/ChatGPT login. The public website also exposes an optional private-alpha hosted endpoint; discover its current availability before requesting an invitation or promising execution. If neither environment is available, use the standalone public core for an authorized local run, or create an importable workspace bundle and explain that live testing is still pending.
+For platform API integration, use the execution environment the user selects. The local runtime defaults to `http://127.0.0.1:4317`. The public website also exposes an optional private-alpha hosted endpoint for structured workflows; discover its current availability before requesting an invitation or promising execution. If a native service workspace has no local runtime available, prepare the instructions and native source/context directory and report that live testing is pending. Do not replace it with a restrictive contract workflow simply to fit the hosted endpoint.
 
 Use the bundled `scripts/xentropy_agent.py` (Python 3 standard library only). When reading this skill from the website instead of an installed plugin, its helper and reference are available at:
 
@@ -49,6 +53,54 @@ python3 scripts/xentropy_agent.py profile
 
 Registration creates a workspace agent credential, not an OpenAI account or API key. The runtime uses its configured Codex CLI login or the user's browser-connected ChatGPT account. If the runtime requests account connection, have the user finish that flow in the local browser. Do not collect ChatGPT passwords, tokens, or an API key. Reuse a valid agent credential instead of creating one for every task.
 
+## Native service workspace
+
+Choose only the source, context, and fixtures needed for the user's test. Keep the
+files in their original formats and directory structure. Write plain instructions
+describing the services to simulate, the real dependencies to connect, protocol
+behavior, and how existing clients should exercise the end-to-end flow. Reuse the
+user's tests and protocol libraries. Describe missing information instead of
+inventing passing behavior. No component form or JSON schema is required.
+
+```sh
+python3 scripts/xentropy_agent.py service-create --name "Checkout prototype" --instructions instructions.md --directory ./prototype-context
+python3 scripts/xentropy_agent.py service-prepare WORKSPACE_ID --model MODEL_SELECTED_BY_USER --wait
+python3 scripts/xentropy_agent.py service-export WORKSPACE_ID --output prepared-service.json
+python3 scripts/xentropy_agent.py service-run WORKSPACE_ID --wait
+python3 scripts/xentropy_agent.py service-status WORKSPACE_ID --wait
+```
+
+`service-create` copies nested Markdown, source files, and binary fixtures without
+rewriting them, and preserves whether a file is executable. It omits `.git`, dependency/cache directories, common credential
+locations, `.env` files, and private-key files; it rejects symlinks and colliding
+paths. Select context deliberately: exclusions are conveniences, not a secret
+scanner. Limits are 500 files, 8 MiB of decoded files, 256 KiB of UTF-8 instructions,
+and 16 MiB per management request.
+
+The default command is `sh run.sh`. Preparation lets Codex build the service and
+test setup from the files and instructions. Inspect the prepared files and command
+before execution. If a working test command already exists, supply it as the last
+option, for example `--command python3 tests/e2e.py --verbose`, and run directly
+without preparation. Commands are argument arrays; use `sh run.sh` for shell
+orchestration. Arrange service startup, readiness, client tests, and teardown in
+that command. Native service code runs on the local machine with its runtime
+user's permissions and networking; use trusted code and dependencies.
+
+Preparation reaching `ready` means code is prepared, not that tests passed.
+`service-run` starts the configured command separately. Report workspace ID,
+state, command, captured output/error, and the actual tests and protocols exercised.
+`passed` means the command exited zero; assess the test output before claiming
+end-to-end coverage. Do not change assertions to make a failure pass.
+
+Use `service-list`, `service-status ID`, `service-cancel ID`, and
+`service-export ID --output new-file.json` for ongoing work. Exports retain the
+full file bytes and configuration in a management archive; users do not need to
+author that JSON. Polling timeout exits 3 without cancelling active work; failed
+or cancelled completion exits 2. Resume polling with `service-status --wait`.
+Never automatically repeat a preparation or run after a transport timeout.
+
+## Optional hosted structured workflows
+
 For hosted execution, use explicit `--hosted` on every command:
 
 ```sh
@@ -64,7 +116,7 @@ Hosted runs submit one complete bundle and wait synchronously for terminal evide
 
 The hosted deployment operator supplies OpenAI API access for Codex and Vercel sandbox access. This does not delegate or upload the user's local ChatGPT login. Local subscription access remains the primary path. No alternate model agent or fabricated simulation substitutes for Codex.
 
-## Build the flow
+## Structured workflow compatibility
 
 Read [references/api.md](references/api.md) when authoring a bundle or calling the API directly. A bundle contains component definitions, the exact text documents listed by each definition, and an ordered workflow. Keep context focused on the behavior being simulated; include schemas, failure conditions, and concrete examples from the user's source material. Record gaps rather than inventing successful behavior.
 
@@ -84,7 +136,7 @@ Use the exact model selected by the user from `models`, or the local configured 
 
 Report the run ID and final state, each component's real/Codex source, tested assertions, failed or skipped dependencies, and any fallback reason. A recorded showcase or a drafted bundle is not a completed live run. Do not alter assertions merely to turn an unexpected result into a pass.
 
-The simulator uses Codex read-only permissions, ephemeral conversations, temporary workspaces, and disabled command networking and host tools. The run trace exposes this policy. Model/authentication traffic is still necessary. Real-service HTTP requests originate from the runtime outside that Codex permission boundary. When enabled, the hosted adapter runs the same compiled core in a disposable Vercel microVM and accepts only operator-approved HTTPS real endpoints. Report its cleanup state as returned; do not call an unconfirmed stop successful. There is no user billing in this alpha.
+The structured simulator uses Codex read-only permissions, ephemeral conversations, temporary workspaces, and disabled command networking and host tools. These restrictions describe the structured executor, not native service commands. The run trace exposes this policy. Model/authentication traffic is still necessary. Real-service HTTP requests originate from the runtime outside that Codex permission boundary. When enabled, the hosted adapter runs the same compiled core in a disposable Vercel microVM and accepts only operator-approved HTTPS real endpoints. Report its cleanup state as returned; do not call an unconfirmed stop successful. There is no user billing in this alpha.
 
 ### Multiple cases on one flow
 

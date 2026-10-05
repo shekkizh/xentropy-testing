@@ -4,7 +4,7 @@ The local endpoints below run on a Xentropy runtime, normally `http://127.0.0.1:
 
 ## Optional hosted API
 
-Use `--hosted` with the Python helper to select `https://xentropy-tech.vercel.app`, or supply another explicit `--base-url`. This mode has separate, origin-bound credentials and never sends a local workspace token to the hosted API.
+Use `--hosted` with the Python helper to select `https://www.xentropy.tech`, or supply another explicit `--base-url`. The public `https://xentropy.tech` origin redirects to `www`; the helper connects directly to the execution origin because it refuses redirects. This mode has separate, origin-bound credentials and never sends a local workspace token to the hosted API. Existing credentials remain bound to their saved origin. To register at a different origin, supply that `--base-url` and a separate `--config` file; credentials are never migrated between origins.
 
 | Method and path | Authentication and result |
 | --- | --- |

@@ -19,7 +19,8 @@ import warnings
 
 DEFAULT_URL = "http://127.0.0.1:4317"
 DEFAULT_CONFIG = Path.home() / ".config" / "xentropy" / "agent.json"
-DEFAULT_HOSTED_URL = "https://xentropy-tech.vercel.app"
+# Connect directly: the public apex origin redirects, and credentials must not.
+DEFAULT_HOSTED_URL = "https://www.xentropy.tech"
 DEFAULT_HOSTED_CONFIG = Path.home() / ".config" / "xentropy" / "hosted-agent.json"
 HOSTED_TIMEOUT = 285
 MAX_RESPONSE = 8 * 1024 * 1024

@@ -33,8 +33,8 @@ For platform API integration, use the execution environment the user selects. Th
 
 Use the bundled `scripts/xentropy_agent.py` (Python 3 standard library only). When reading this skill from the website instead of an installed plugin, its helper and reference are available at:
 
-- https://xentropy-tech.vercel.app/resources/xentropy_agent.py
-- https://xentropy-tech.vercel.app/resources/api-reference.md
+- https://xentropy.tech/resources/xentropy_agent.py
+- https://xentropy.tech/resources/api-reference.md
 
 Download the helper to the task's working area and inspect it before executing it. It does not require platform source access. Keep credentials outside the repository. Local credentials default to `~/.config/xentropy/agent.json`; hosted credentials use the separate `~/.config/xentropy/hosted-agent.json`. Both are owner-only and bound to their origin and execution mode.
 

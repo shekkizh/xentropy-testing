@@ -3,25 +3,28 @@
 Use a coding agent, instructions, and existing files to simulate a service or
 component while testing a complete system. **Service workspaces** keep source,
 documents, fixtures, and native clients together. Codex prepares runnable code;
-you inspect it and run it locally. No input/output schema is required.
+you inspect it and run it locally or in an operator-configured hosted sandbox. No input/output schema is required.
 
-Start at **`/services`**. Describe the behavior, attach files or a folder, and
+Start at **`/services`**. Describe the behavior, drag in files or a folder, and
 create a workspace. Choose a model, select **Prepare with Codex**, inspect the
 generated files, then **Run workspace**. The generated `run.sh` can start a
 service, run existing tests, or orchestrate several components. Clients connect
 directly, so HTTP methods, RPC framing, CBOR, and other payload formats belong to
 the service implementation rather than a JSON conversion layer.
 
-Browser drafts can be exported and imported into the local platform. Preparation
-and execution require that local runtime; the optional hosted sandbox and
-standalone public core still support the existing JSON contract workflows only.
-Run executes trusted workspace code on your machine with local network access.
+Browser drafts can be exported and imported into the local platform, or sent to a
+managed runtime using **Connect hosted runtime**. Hosted execution runs your
+service and native test client together in a disposable VM for up to four minutes,
+then retains the files and result in the account's workspace. It does not expose
+a persistent public service endpoint. Local Run executes trusted workspace code
+on your machine with local network access. The legacy hosted workflow gateway
+and standalone public core retain their separate JSON contract format.
 See [service workspace setup and API](docs/service-workspaces.md).
 
 The [Xentropy core](https://github.com/shekkizh/xentropy-core) remains a separate
 Apache-2.0 package for the contract-based workflow path. This private platform
-provides the service workspace UI, agent integration, persistence, and local
-execution. See [architecture](docs/architecture.md), [core installation](docs/core.md),
+provides the service workspace UI, agent integration, persistence, and execution.
+See [architecture](docs/architecture.md), [core installation](docs/core.md),
 and [hosting/access](docs/hosting.md).
 
 ## Existing JSON contract flows
@@ -51,7 +54,7 @@ the sanitized evidence is included in the public recorded examples.
 
 Use the service workspace API to supply a plain-language brief and selected files
 in their original formats, prepare the workspace, and inspect or run its command.
-The [service guide](docs/service-workspaces.md) documents this local path. The
+The [service guide](docs/service-workspaces.md) documents local and hosted execution. The
 JSON control envelope preserves file bytes; it does not require JSON service
 requests, JSON responses, or authored schemas.
 
@@ -59,7 +62,9 @@ Fetch the shared `/resources/skill.md`, or install the downloadable skill-only C
 from `/agents`. The Python standard-library helper registers an agent against the
 local runtime and stores its token outside the repository with owner-only access.
 Use its `service-create`, `service-prepare`, and `service-run` commands for native
-service workspaces. It also supports imports and runs for existing contract flows. Authentication tokens are hashed at rest on the runtime and revocable.
+service workspaces. For a managed hosted runtime, use `--service --base-url ORIGIN connect`
+once, then `--service` with the same commands. It also supports imports and runs for
+existing contract flows. Authentication tokens are hashed at rest on the runtime and revocable.
 No plugin-store publication or source-code access is required to download the
 integration instructions. See [the API reference](skills/xentropy-workflows/references/api.md).
 

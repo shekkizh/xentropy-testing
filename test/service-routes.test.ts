@@ -13,6 +13,8 @@ test('service workspaces use local/agent authorization and execute files without
     assert.equal((await app.inject({ url: '/api/service-workspaces', headers: host })).statusCode, 401);
     const page = await app.inject({ url: '/services', headers: host });
     assert.equal(page.statusCode, 200);
+    assert.match(String(page.headers['content-security-policy']), /connect-src 'self' https: http:\/\/127.0.0.1:\* http:\/\/localhost:\*/);
+    assert.doesNotMatch(String((await app.inject({ url: '/builder', headers: host })).headers['content-security-policy']), /connect-src 'self' https:/);
     const session = { ...host, cookie: String(page.headers['set-cookie']).split(';')[0] };
     const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
     const authorized = { ...session, 'x-xentropy-csrf': bootstrap.csrf };

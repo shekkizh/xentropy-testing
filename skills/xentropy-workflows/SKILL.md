@@ -33,14 +33,14 @@ resolved inputs, revisions and execution sources. Inspect its JSON trace and
 exit status before reporting success. The package's README and source are at
 https://github.com/shekkizh/xentropy-core. A drafted export is not a live run.
 
-For platform API integration, use the execution environment the user selects. The local runtime defaults to `http://127.0.0.1:4317`. The public website also exposes an optional private-alpha hosted endpoint for structured workflows; discover its current availability before requesting an invitation or promising execution. If a native service workspace has no local runtime available, prepare the instructions and native source/context directory and report that live testing is pending. Do not replace it with a restrictive contract workflow simply to fit the hosted endpoint.
+For platform API integration, use the execution environment the user selects. The local runtime defaults to `http://127.0.0.1:4317`. Generic native workspaces also support an operator-configured managed hosted runtime through `--service`. Discover its workspace and preparation capabilities before promising execution. The separate `--hosted` endpoint supports legacy structured workflows. If no compatible runtime is available, prepare the instructions and native source/context directory and report that live testing is pending. Do not replace it with a restrictive contract workflow simply to fit a hosted endpoint.
 
 Use the bundled `scripts/xentropy_agent.py` (Python 3 standard library only). When reading this skill from the website instead of an installed plugin, its helper and reference are available at:
 
 - https://xentropy.tech/resources/xentropy_agent.py
 - https://xentropy.tech/resources/api-reference.md
 
-Download the helper to the task's working area and inspect it before executing it. It does not require platform source access. Keep credentials outside the repository. Local credentials default to `~/.config/xentropy/agent.json`; hosted credentials use the separate `~/.config/xentropy/hosted-agent.json`. Both are owner-only and bound to their origin and execution mode.
+Download the helper to the task's working area and inspect it before executing it. It does not require platform source access. Keep credentials outside the repository. Local credentials default to `~/.config/xentropy/agent.json`; legacy hosted credentials use `~/.config/xentropy/hosted-agent.json`; managed service credentials use `~/.config/xentropy/service-agent.json`. All are owner-only and bound to their origin and execution mode.
 
 For the local runtime:
 
@@ -98,6 +98,46 @@ full file bytes and configuration in a management archive; users do not need to
 author that JSON. Polling timeout exits 3 without cancelling active work; failed
 or cancelled completion exits 2. Resume polling with `service-status --wait`.
 Never automatically repeat a preparation or run after a transport timeout.
+
+## Hosted native service workspaces
+
+Use the operator-provided HTTPS runtime origin; do not assume the public website
+is the managed execution host. In the browser, `/services` supports dragging files
+and folders and connecting a hosted runtime with an in-memory service credential.
+
+```sh
+python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN discover
+python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN connect
+python3 scripts/xentropy_agent.py --service models
+python3 scripts/xentropy_agent.py --service service-create --name "Native workflow" --instructions instructions.md --directory ./context --command sh run.sh
+python3 scripts/xentropy_agent.py --service service-run WORKSPACE_ID
+python3 scripts/xentropy_agent.py --service service-export WORKSPACE_ID --output result.json
+```
+
+`connect` reads the operator-issued credential from secure `XENTROPY_SERVICE_TOKEN`
+or a hidden terminal prompt. Never put credentials in arguments, chat, workspace
+files, or logs. Saved credentials are reusable only with the matching origin/mode.
+Use `--service service-prepare WORKSPACE_ID --model APPROVED_MODEL` only when
+`serviceWorkspaces.prepareAvailable` is true. Preparation can be unavailable
+while running supplied code is available; do not claim it is enabled from the
+top-level component capability flag.
+
+Hosted preparation and execution each use a fresh VM, with a 240-second total
+deadline and up to 30 seconds of cleanup. Run a bounded service-plus-client/test
+command and inspect its actual output. Native protocols and binary fixtures stay
+unchanged. No persistent public service ports are exposed. Include dependency
+installation in the launch command because dependencies/caches are not exported.
+The account retains workspace files and operation evidence.
+
+Each prepare/run consumes one admission shared with component calls, including
+failed operations. The free pilot allows 10/month, 2/day, 1/minute, and one
+concurrent account operation, within global caps. The helper prints an operation
+key before submission. After an unknown outcome, recover using the same command
+and `--idempotency-key SAME_KEY`; do not start another operation or invent a result.
+Report `record.state`, output, and `hosting.cleanup`. Unconfirmed cleanup remains
+unconfirmed. Preparation's requested-model allowlist and VM admission counts are
+not inference-spend caps. Hosted preparation is an operator opt-in for trusted code;
+do not enable it for untrusted tenants without an enforcing model relay.
 
 ## Optional hosted structured workflows
 

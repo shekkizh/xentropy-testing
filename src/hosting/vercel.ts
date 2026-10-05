@@ -52,6 +52,7 @@ export interface HostedOptions {
   componentCoreDirectory?: string;
   approvedRealUrls?: readonly string[];
   componentTimeoutMs?: number;
+  sandboxCredentials?: { token: string; teamId: string; projectId: string };
 }
 
 export function hostedSandboxConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -123,7 +124,7 @@ async function executeHostedRequest<T>(request: {
   try {
     sandbox = await createSandbox({ persistent: false, timeout: Math.max(1, deadline - Date.now()),
       image: 'vercel/sandbox/node:24', resources: { vcpus: 2 }, signal,
-      networkPolicy: { allow: ['registry.npmjs.org'], subnets: { deny: [...PRIVATE_NETWORKS] } } });
+      networkPolicy: { allow: ['registry.npmjs.org'], subnets: { deny: [...PRIVATE_NETWORKS] } }, ...options.sandboxCredentials });
     signal.throwIfAborted();
     phase = 'provisioning';
     await sandbox.mkDir(`${ROOT}/core`, { signal });

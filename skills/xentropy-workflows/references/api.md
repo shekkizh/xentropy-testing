@@ -12,8 +12,9 @@ formats; service and client processes communicate through actual sockets. Their
 code and available protocol libraries determine the wire format.
 
 These local endpoints accept the same registered agent credential described below.
-The optional hosted alpha and standalone structured core do not execute native
-service workspaces.
+The managed hosted runtime exposes the same workspace operations under
+`/v1/workspaces`, as described below. The separate legacy hosted gateway and
+standalone structured core keep their JSON contract format.
 
 | Method and path | Body or result |
 | --- | --- |
@@ -68,6 +69,39 @@ detection: select a context directory appropriate for the task. `service-list`
 lists records, and `service-export ID --output new-file.json` saves a complete
 management archive without overwriting an existing file.
 
+## Managed hosted native workspaces
+
+Connect using `--service --base-url HTTPS_ORIGIN connect`; supply the credential
+through `XENTROPY_SERVICE_TOKEN` or the hidden prompt. Every subsequent managed
+command uses `--service`. The helper stores this credential separately from local
+and legacy hosted credentials. `discover` reads `/v1/capabilities`;
+`serviceWorkspaces.available` and `prepareAvailable` identify enabled operations.
+
+Replace `/api/service-workspaces` in the table above with `/v1/workspaces`.
+Creation still returns a draft record, and list/get/export/cancel have the same
+shapes. Hosted prepare/run wait synchronously and return
+`{callId, replayed, record, spec, hosting}`. Both require `Idempotency-Key` (8–128
+letters/digits/`_.:-`); prepare also requires `{model: APPROVED_MODEL}`. Run needs
+only `{}` and does not require model access. The helper creates a key and prints
+it before submission. Recover unknown outcomes with the same command and
+`--idempotency-key SAME_KEY`; no automatic retry allocates another worker.
+
+All actual workspace calls require the operator-issued account bearer credential.
+Browser access additionally requires an operator-configured exact origin. The UI
+keeps that credential only in page memory. Workspace ownership, shared admission
+quotas, replay records, and crash recovery are enforced by the persistent control
+plane. Each prepare/run uses one admission shared with component calls; failed
+operations retain their reservation.
+
+Each VM lasts at most 240 seconds including provisioning, with an independent
+30-second cleanup allowance. The client waits up to 285 seconds. Services and
+their native clients/tests run together; no persistent public service ports are
+exposed. Files persist between operations, dependency directories and processes
+do not. Include setup in the entry point. Report `hosting.cleanup` accurately.
+Hosted preparation is a separate trusted-code operator opt-in, because its model
+access grants guest Responses spending authority; operation quotas do not bound
+inference tokens or currency. See the [service guide](https://www.xentropy.tech/resources/service-workspaces.md).
+
 ## Optional hosted API
 
 Use `--hosted` with the Python helper to select `https://www.xentropy.tech`, or supply another explicit `--base-url`. The public `https://xentropy.tech` origin redirects to `www`; the helper connects directly to the execution origin because it refuses redirects. This mode has separate, origin-bound credentials and never sends a local workspace token to the hosted API. Existing credentials remain bound to their saved origin. To register at a different origin, supply that `--base-url` and a separate `--config` file; credentials are never migrated between origins.
@@ -83,7 +117,7 @@ When capabilities report `available: false`, the helper stops registration befor
 
 Registration returns `{id, name, expires, token, scope}`. `expires` is Unix epoch milliseconds, seven days after registration. The `xenh_` bearer token uses the separate owner-only file `~/.config/xentropy/hosted-agent.json`; the invitation is never stored. `register` reuses a valid credential and can renew an expired credential for the same origin/name. Hosted `profile` reports saved registration metadata and public capabilities; there is no hosted identity/profile API.
 
-Hosted structured execution is stateless: every run supplies all components, documents, bindings, and assertions in one workspace bundle. There are no hosted import/export or run-history/status endpoints, and native `service-*` commands are local-only. Keep the submitted bundle and returned evidence locally. The helper rejects those unsupported commands and accepts `run --workspace bundle.json`; `--workflow` remains local-only. `--wait` is harmless but unnecessary for hosted calls, which always wait for the response.
+Hosted structured execution is stateless: every run supplies all components, documents, bindings, and assertions in one workspace bundle. This legacy gateway has no import/export or run-history/status endpoints, and does not handle native `service-*` commands; use the managed `--service` mode above for those. Keep the submitted bundle and returned evidence locally. The helper rejects unsupported commands and accepts `run --workspace bundle.json`; `--workflow` remains local-only. `--wait` is harmless but unnecessary for hosted calls, which always wait for the response.
 
 Hosted limits are four steps and a 240-second overall execution deadline, followed by bounded cleanup. The helper allows 285 seconds for the synchronous response. It never retries a run POST. A disconnect or timeout leaves the outcome uncertain; do not assume the run never started. A returned failed/cancelled run exits the helper with code 2, and a transport or protocol error exits with code 1.
 

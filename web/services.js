@@ -1,7 +1,7 @@
 /* Service payloads remain files and native traffic. JSON is only the control-plane envelope. */
 const $ = selector => document.querySelector(selector);
 const storageKey = 'xentropy.service-draft.v1';
-const state = {runtime: null, records: [], selected: null, files: [], command: null, exported: null, timer: null, busy: false};
+const state = {runtime: null, records: [], selected: null, files: [], command: null, exported: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, localModel: null};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
 const validPath = path => typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/^[a-z]:/i.test(path) && !/[\\\x00-\x1f]/.test(path) && !path.split('/').some(part => !part || ['.', '..', '.git', '.codex'].includes(part.normalize('NFC').toLowerCase()));
@@ -62,18 +62,21 @@ function renderDraft() {
   });
   $('#file-count').textContent = state.files.length ? `${state.files.length} files · ${sizeLabel(state.files.reduce((sum, file) => sum + bytes(file), 0))}` : 'No files selected';
 }
-async function addFiles(files) {
-  const omitDirectories = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', '.aws', '.ssh', '.config', '.codex', '.cache']);
-  const omitFiles = new Set(['.npmrc', '.netrc', '.pypirc', 'credentials', 'credentials.json', 'credentials.ini', 'secrets.json', 'secrets.yaml', 'secrets.yml', 'id_rsa', 'id_ed25519']);
-  const suppliedCount = files.length;
-  files = files.filter(file => {
-    if (!file.webkitRelativePath) return true;
-    const parts = file.webkitRelativePath.split('/').slice(1).map(part => part.toLowerCase()), name = parts.at(-1);
-    return !parts.slice(0, -1).some(part => omitDirectories.has(part)) && !omitFiles.has(name) && name !== '.env' && !name.startsWith('.env.') && !/\.(pem|key|p12|pfx)$/.test(name);
-  });
-  const skipped = suppliedCount - files.length;
+const omittedDirectories = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', '.aws', '.ssh', '.config', '.codex', '.cache']);
+const omittedFiles = new Set(['.npmrc', '.netrc', '.pypirc', 'credentials', 'credentials.json', 'credentials.ini', 'secrets.json', 'secrets.yaml', 'secrets.yml', 'id_rsa', 'id_ed25519']);
+function excludedContextFile(path) {
+  const parts = path.split('/').map(part => part.normalize('NFC').toLowerCase()), name = parts.at(-1);
+  return parts.slice(0, -1).some(part => omittedDirectories.has(part)) || omittedFiles.has(name) || name === '.env' || name.startsWith('.env.') || /\.(pem|key|p12|pfx)$/.test(name);
+}
+function checkIntakeBudget(files) {
   if (state.files.length + files.length > 500) throw new Error('Choose up to 500 files. Select the files relevant to your service.');
   if (state.files.reduce((sum, file) => sum + bytes(file), 0) + files.reduce((sum, file) => sum + file.size, 0) > 8 * 1024 * 1024) throw new Error('Selected files exceed the 8 MiB limit.');
+}
+async function addFiles(files, omitted = {}) {
+  const suppliedCount = files.length;
+  files = files.filter(file => !file.webkitRelativePath || !excludedContextFile(file.webkitRelativePath.split('/').slice(1).join('/')));
+  const skipped = suppliedCount - files.length + (omitted.files ?? 0);
+  checkIntakeBudget(files);
   const pending = [...state.files], seen = new Set(), prefixes = new Map();
   for (const file of pending) registerPath(file.path, seen, prefixes);
   for (const file of files) {
@@ -84,13 +87,202 @@ async function addFiles(files) {
     pending.push({path, content: btoa(binary), encoding: 'base64'});
   }
   state.files = pending; renderDraft(); saveDraft();
-  if (skipped) message(`Added ${files.length} files. Skipped ${skipped} dependency, cache, or common credential files from the folder.`);
+  if (skipped || omitted.folders) message(`Added ${files.length} files. Skipped ${skipped} files${omitted.folders ? ` and ${omitted.folders} ${omitted.folders === 1 ? 'folder' : 'folders'}` : ''} containing dependencies, caches, or common credentials.`);
+  else if (!files.length) message('No files were found. Use Add files or Add folder to choose your service context.');
+  else message(`Added ${files.length} ${files.length === 1 ? 'file' : 'files'} to the draft.`);
 }
-async function request(path, method = 'GET', body) {
-  const response = await fetch(`/api${path}`, {method, credentials: 'same-origin', headers: {'content-type': 'application/json', 'x-xentropy-csrf': state.runtime?.csrf ?? ''}, ...(body === undefined ? {} : {body: JSON.stringify(body)})});
-  let value; try {value = await response.json();} catch {throw new Error('Open this page from your running local Xentropy platform.');}
-  if (!response.ok) throw new Error(typeof value.error === 'string' ? value.error : value.error?.message ?? `Request failed (${response.status}).`);
+// Capture every entry/handle inside the drop event before awaiting anything:
+// https://developer.mozilla.org/en-US/docs/Web/API/DataTransferItem/getAsFileSystemHandle
+function captureDroppedItems(transfer) {
+  const items = Array.from(transfer?.items ?? []).filter(item => item.kind === 'file');
+  if (!items.length) return Array.from(transfer?.files ?? []).map(file => ({file}));
+  return items.map(item => {
+    const entry = (item.getAsEntry ?? item.webkitGetAsEntry)?.call(item);
+    if (entry) return {entry};
+    if (typeof item.getAsFileSystemHandle === 'function') return {handle: Promise.resolve(item.getAsFileSystemHandle()).then(value => ({value}), error => ({error}))};
+    const file = item.getAsFile?.();
+    if (!file) throw new Error('This browser cannot read the dropped folder. Use Add folder instead.');
+    return {file};
+  });
+}
+async function readDroppedFiles(items) {
+  const files = [], omitted = {files: 0, folders: 0};
+  const add = (file, path = '') => {
+    files.push(path ? {name: file.name, size: file.size, webkitRelativePath: path, arrayBuffer: () => file.arrayBuffer()} : file);
+    checkIntakeBudget(files);
+  };
+  const skip = (path, directory) => {
+    if (directory && omittedDirectories.has(path.split('/').at(-1).normalize('NFC').toLowerCase())) {omitted.folders++; return true;}
+    if (!directory && excludedContextFile(path.split('/').slice(1).join('/'))) {omitted.files++; return true;}
+    // Reject malformed names before descending into potentially deep trees.
+    if (!validPath(path)) throw new Error(`Invalid relative file path: ${path}`);
+    return false;
+  };
+  async function entryFiles(entry, path) {
+    if (skip(path, entry.isDirectory)) return;
+    if (entry.isFile) {add(await new Promise((resolve, reject) => entry.file(resolve, reject)), path); return;}
+    if (!entry.isDirectory) throw new Error(`Unsupported dropped entry: ${path}`);
+    const reader = entry.createReader();
+    // Chromium returns directory contents in batches, often 100 entries each.
+    while (true) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const child of batch) await entryFiles(child, `${path}/${child.name}`);
+    }
+  }
+  async function handleFiles(handle, path) {
+    if (skip(path, handle.kind === 'directory')) return;
+    if (handle.kind === 'file') {add(await handle.getFile(), path); return;}
+    if (handle.kind !== 'directory' || typeof handle.values !== 'function') throw new Error('This browser cannot read the dropped folder. Use Add folder instead.');
+    for await (const child of handle.values()) await handleFiles(child, `${path}/${child.name}`);
+  }
+  for (const item of items) {
+    if (item.entry) {
+      if (item.entry.isDirectory) await entryFiles(item.entry, item.entry.name);
+      else if (item.entry.isFile) add(await new Promise((resolve, reject) => item.entry.file(resolve, reject)));
+      else throw new Error('The dropped item is not a file or folder.');
+    } else if (item.handle) {
+      const {value: handle, error} = await item.handle;
+      if (error || !handle) throw new Error('The dropped item could not be read. Use Add files or Add folder instead.');
+      if (handle.kind === 'directory') await handleFiles(handle, handle.name);
+      else if (handle.kind === 'file') add(await handle.getFile());
+      else throw new Error('The dropped item is not a file or folder.');
+    } else add(item.file);
+  }
+  return {files, omitted};
+}
+function wireDropZone() {
+  const zone = $('#context-dropzone'); let depth = 0;
+  const isFileDrag = event => Array.from(event.dataTransfer?.types ?? []).includes('Files');
+  const reset = () => {depth = 0; zone.classList.remove('is-dragging');};
+  zone.onclick = () => {if (!state.busy) $('#context-files').click();};
+  zone.ondragenter = event => {if (isFileDrag(event)) {event.preventDefault(); depth++; if (!state.busy) zone.classList.add('is-dragging');}};
+  zone.ondragleave = event => {if (isFileDrag(event) && --depth <= 0) reset();};
+  zone.ondragover = event => {if (isFileDrag(event)) {event.preventDefault(); event.dataTransfer.dropEffect = state.busy ? 'none' : 'copy';}};
+  zone.ondrop = event => {
+    event.preventDefault(); event.stopPropagation(); reset();
+    if (state.busy) {message('Wait for the current operation before adding files.'); return;}
+    let dropped; try {dropped = captureDroppedItems(event.dataTransfer);} catch (error) {message(error.message, true); return;}
+    return action(async () => {
+      zone.setAttribute('aria-busy', 'true');
+      try {const {files, omitted} = await readDroppedFiles(dropped); await addFiles(files, omitted);}
+      finally {zone.setAttribute('aria-busy', 'false');}
+    });
+  };
+  // A missed drop must never replace the workspace page with the dropped file.
+  document.addEventListener('dragover', event => {if (isFileDrag(event)) event.preventDefault();});
+  document.addEventListener('drop', event => {if (isFileDrag(event)) {event.preventDefault(); reset(); message('Drop files in the marked area, or use Add files.');}});
+}
+function remoteOrigin(value) {
+  let parsed; try {parsed = new URL(value.trim());} catch {throw new Error('Enter a valid hosted runtime origin.');}
+  const loopback = ['127.0.0.1', 'localhost'].includes(parsed.hostname);
+  if ((parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback)) || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/') throw new Error('Use an HTTPS origin without a path, credentials, query, or fragment. HTTP is allowed only on loopback.');
+  return parsed.origin;
+}
+function remotePath(path) {
+  if (path === '/capabilities') return '/v1/capabilities';
+  if (!/^\/service-workspaces(?:\/[a-zA-Z0-9_-]+(?:\/(?:prepare|run|cancel|export))?)?$/.test(path)) throw new Error('Unsupported hosted workspace operation.');
+  return path.replace('/service-workspaces', '/v1/workspaces');
+}
+async function apiRequest(path, method = 'GET', body, options = {}, remote = state.remote) {
+  const token = remote?.token;
+  const url = remote ? new URL(remotePath(path), remote.origin).href : `/api${path}`;
+  let response;
+  try {
+    response = await fetch(url, {method, credentials: remote ? 'omit' : 'same-origin', redirect: 'error',
+      headers: {'content-type': 'application/json', ...(remote ? {authorization: `Bearer ${token}`} : {'x-xentropy-csrf': state.runtime?.csrf ?? ''}), ...(options.idempotencyKey ? {'idempotency-key': options.idempotencyKey} : {})},
+      ...(body === undefined ? {} : {body: JSON.stringify(body)}), ...(options.signal ? {signal: options.signal} : {})});
+  } catch {throw new Error(remote ? 'Could not reach the hosted runtime. Check its availability and whether it permits this page’s origin.' : 'Could not reach the local runtime.');}
+  let value; try {value = await response.json();} catch {throw new Error('The runtime returned an unreadable response.');}
+  if (!response.ok) {
+    const reason = typeof value.error === 'string' ? value.error : value.error?.message ?? `Request failed (${response.status}).`;
+    const error = new Error(token ? reason.replaceAll(token, '[credential removed]') : reason); error.status = response.status; throw error;
+  }
   return value;
+}
+const request = (path, method = 'GET', body, options = {}) => apiRequest(path, method, body, options);
+function responseRecord(value) {
+  const record = value?.record ?? value;
+  if (!record || typeof record.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(record.id) || typeof record.name !== 'string' || typeof record.output !== 'string' || !['draft', 'preparing', 'ready', 'running', 'passed', 'failed', 'cancelled'].includes(record.state)) throw new Error('The runtime returned an invalid workspace record.');
+  return record;
+}
+function resetConnectionRecords() {
+  clearTimeout(state.timer); state.records = []; state.selected = null; state.attempt = null; state.operation = null; state.epoch++; clearInspection();
+  $('#record-hosting').hidden = true;
+}
+function renderConnection() {
+  const hosted = Boolean(state.remote);
+  $('#hosted-connect-form').hidden = hosted; $('#hosted-connected').hidden = !hosted;
+  $('#connection-summary').textContent = hosted ? 'Hosted runtime connected' : 'Connect hosted runtime';
+  $('#connect-hosted').disabled = state.busy || Boolean(state.operation);
+  $('#disconnect-hosted').disabled = state.busy || Boolean(state.operation);
+  $('#runtime-help').hidden = hosted || Boolean(state.runtime);
+  $('#execution-title').textContent = hosted ? 'Hosted execution' : state.runtime ? 'Local execution' : 'Execution';
+  $('#runtime-state').textContent = hosted ? 'Connected to hosted runtime' : state.runtime ? 'Connected to local runtime' : 'Browser draft · choose a runtime';
+  $('#hosted-origin-label').textContent = state.remote?.origin ?? '';
+  $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and use its launch command. Hosted preparation is disabled here; you can prepare locally and import the resulting files.' : 'Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.';
+  const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
+  $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Every Prepare or Run uses a plan admission. Replaying a request uses its existing idempotency key.`;
+  $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and import the files.' : 'Preparation uses your connected local Codex account.';
+  if (!hosted) {const link = document.createElement('a'); link.href = '/'; link.textContent = ' Account settings →'; $('#account-help').append(link);}
+  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and consumes a plan admission.' : 'Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.';
+  $('#run-explanation').textContent = hosted ? `Keep the service and test client in the same run, with the server stopped when tests finish. Runs have a ${seconds}-second limit and do not expose a persistent public service.` : 'A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.';
+}
+async function connectHosted(origin, token) {
+  const remote = {origin: remoteOrigin(origin), token: token.trim(), capabilities: null};
+  if (!/^xent_s_[A-Za-z0-9_-]+$/.test(remote.token)) throw new Error('Enter the operator-issued service credential beginning xent_s_.');
+  const capabilities = await apiRequest('/capabilities', 'GET', undefined, {}, remote);
+  if (!capabilities.serviceWorkspaces?.available) throw new Error('This runtime does not currently offer hosted service workspaces.');
+  const records = await apiRequest('/service-workspaces', 'GET', undefined, {}, remote);
+  if (!Array.isArray(records)) throw new Error('The hosted runtime returned an invalid workspace list.');
+  records.forEach(responseRecord);
+  if (!state.remote) state.localModel = $('#model').value;
+  remote.capabilities = capabilities; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
+  $('#available-models').replaceChildren();
+  const models = Array.isArray(capabilities.models) ? capabilities.models.filter(model => typeof model === 'string') : [];
+  for (const model of models) $('#available-models').append(new Option(model, model));
+  $('#model').value = models[0] ?? ''; $('#hosted-connection').open = true;
+  renderConnection(); renderRecords(); schedulePoll();
+  message('Hosted runtime connected. Your existing draft is ready to create here; saved workspaces belong to this runtime.');
+}
+async function disconnectHosted() {
+  const uncertain = Boolean(state.attempt?.ambiguous);
+  resetConnectionRecords(); state.remote = null; $('#hosted-credential').value = ''; $('#available-models').replaceChildren();
+  $('#model').value = state.localModel ?? ''; state.localModel = null;
+  if (state.runtime) await refreshRecords();
+  renderConnection(); renderRecords(); message(uncertain ? 'Hosted credential cleared. The last operation may continue on the runtime; reconnect to check its status. Your draft remains on this device.' : 'Hosted credential cleared from this tab. Your draft remains on this device.');
+}
+function acceptExecution(value) {
+  const record = responseRecord(value); updateRecord(record);
+  if (value?.callId) {
+    const cleanup = typeof value.hosting?.cleanup === 'string' ? ` · Sandbox cleanup: ${value.hosting.cleanup}` : '';
+    $('#record-hosting').textContent = `Call ${value.callId}${value.replayed ? ' · Replayed result' : ''}${cleanup}`; $('#record-hosting').hidden = false;
+  }
+  if (value?.spec) {try {showExport(normalizeSpec(value.spec));} catch (error) {message(`Execution returned; workspace files could not be displayed: ${error.message}`, true);}}
+  return record;
+}
+async function executeWorkspace(kind, recover = false) {
+  if (!state.remote) return action(async () => {clearInspection(); acceptExecution(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/${kind}`, 'POST', kind === 'prepare' && $('#model').value.trim() ? {model: $('#model').value.trim()} : {})); schedulePoll();});
+  if (state.busy || state.operation) return;
+  const attempt = recover ? state.attempt : {id: state.selected, kind, key: crypto.randomUUID(), previous: structuredClone(current()), body: kind === 'prepare' ? {model: $('#model').value.trim()} : {}, epoch: state.epoch};
+  if (!attempt || attempt.id !== state.selected || attempt.epoch !== state.epoch) return;
+  state.attempt = attempt; state.operation = attempt; clearInspection(); message('');
+  updateRecord({...current(), state: attempt.kind === 'prepare' ? 'preparing' : 'running'}); renderRecords(); schedulePoll();
+  try {
+    const result = await request(`/service-workspaces/${encodeURIComponent(attempt.id)}/${attempt.kind}`, 'POST', attempt.body, {idempotencyKey: attempt.key, signal: AbortSignal.timeout(285000)});
+    if (attempt.epoch !== state.epoch) return;
+    acceptExecution(result); state.attempt = null;
+  } catch (error) {
+    if (attempt.epoch !== state.epoch) return;
+    if (error.status && error.status < 500 && error.status !== 409) {
+      state.attempt = null; updateRecord(attempt.previous);
+      try {updateRecord(responseRecord(await request(`/service-workspaces/${encodeURIComponent(attempt.id)}`)));} catch { /* Keep the last observed state if status also fails. */ }
+      message(error.message, true);
+    } else {
+      attempt.ambiguous = true;
+      message(`${error.message} The operation may still be running. Refresh status or use Recover last request to reuse the same admission.`, true);
+    }
+  } finally {if (attempt.epoch === state.epoch) {state.operation = null; renderRecords(); schedulePoll();}}
 }
 function updateRecord(record) {
   const index = state.records.findIndex(item => item.id === record.id);
@@ -101,9 +293,12 @@ function renderRecords() {
   const select = $('#saved-workspaces'); select.replaceChildren();
   if (!state.records.length) select.add(new Option('Create a workspace to begin', ''));
   for (const record of state.records) select.add(new Option(`${record.name} · ${record.state}`, record.id));
-  select.value = state.selected ?? ''; select.disabled = !state.runtime || !state.records.length || state.busy;
-  $('#create-workspace').disabled = !state.runtime || state.busy;
-  $('#refresh-workspaces').disabled = !state.runtime || state.busy;
+  const connected = Boolean(state.runtime || state.remote);
+  select.value = state.selected ?? ''; select.disabled = !connected || !state.records.length || state.busy || Boolean(state.operation) || Boolean(state.attempt?.ambiguous);
+  for (const selector of ['#context-dropzone', '#add-files', '#add-folder']) $(selector).disabled = state.busy;
+  $('#create-workspace').disabled = !connected || state.busy || Boolean(state.operation) || Boolean(state.attempt?.ambiguous);
+  $('#refresh-workspaces').disabled = !connected || state.busy;
+  renderConnection();
   const record = current(); $('#workspace-empty').hidden = Boolean(record); $('#workspace-detail').hidden = !record;
   if (!record) return;
   $('#record-name').textContent = record.name; $('#record-instructions').textContent = record.instructions;
@@ -111,9 +306,12 @@ function renderRecords() {
   $('#record-command').textContent = (record.command ?? ['sh', 'run.sh']).join(' ');
   $('#record-output').textContent = record.output || 'No output yet.';
   $('#record-error').textContent = record.error ?? ''; $('#record-error').hidden = !record.error;
-  $('#prepare-workspace').disabled = state.busy || active(record);
-  $('#run-workspace').disabled = state.busy || active(record);
-  $('#cancel-workspace').disabled = state.busy || !active(record);
+  const uncertain = Boolean(state.attempt?.ambiguous && state.attempt.id === record.id);
+  $('#prepare-workspace').disabled = state.busy || active(record) || Boolean(state.operation) || uncertain || (state.remote && !state.remote.capabilities.serviceWorkspaces.prepareAvailable);
+  $('#run-workspace').disabled = state.busy || active(record) || Boolean(state.operation) || uncertain;
+  $('#cancel-workspace').disabled = state.busy || (!active(record) && !state.operation);
+  $('#recover-request').hidden = !uncertain; $('#recover-request').disabled = state.busy || Boolean(state.operation);
+  $('#model').disabled = Boolean(state.operation) || Boolean(state.remote && !state.remote.capabilities.serviceWorkspaces.prepareAvailable);
   $('#inspect-files').disabled = state.busy || active(record);
 }
 async function action(work) {
@@ -124,27 +322,31 @@ async function action(work) {
 }
 async function refreshRecords() {
   state.records = await request('/service-workspaces');
-  if (!Array.isArray(state.records)) throw new Error('The local runtime returned an invalid workspace list.');
+  if (!Array.isArray(state.records)) throw new Error('The runtime returned an invalid workspace list.');
   if (!state.records.some(record => record.id === state.selected)) state.selected = state.records[0]?.id ?? null;
   renderRecords(); schedulePoll();
 }
-function clearInspection() {state.exported = null; $('#generated-files').hidden = true;}
+function clearInspection() {state.exported = null; $('#generated-files').hidden = true; $('#record-hosting').hidden = true;}
 function schedulePoll() {
   clearTimeout(state.timer);
   if (active(current())) state.timer = setTimeout(pollRecord, 1500);
 }
 async function pollRecord() {
-  const id = state.selected; if (!id) return;
+  const id = state.selected, epoch = state.epoch; if (!id) return;
   try {
     const previous = current()?.state, record = await request(`/service-workspaces/${encodeURIComponent(id)}`);
+    if (epoch !== state.epoch) return;
     updateRecord(record);
     if (id === state.selected && previous === 'preparing' && record.state === 'ready') {await inspectFiles(); message('Preparation finished. Inspect the workspace files, then run the command.');}
-  } catch (error) {message(`Could not refresh status: ${error.message} Use Refresh to reconnect.`, true); return;}
+  } catch (error) {if (epoch !== state.epoch) return; message(`Could not refresh status: ${error.message} Use Refresh to reconnect.`, true); return;}
   schedulePoll();
 }
 async function inspectFiles() {
-  const id = state.selected, exported = normalizeSpec(await request(`/service-workspaces/${encodeURIComponent(id)}/export`));
-  if (id !== state.selected) return;
+  const id = state.selected, epoch = state.epoch, exported = normalizeSpec(await request(`/service-workspaces/${encodeURIComponent(id)}/export`));
+  if (id !== state.selected || epoch !== state.epoch) return;
+  showExport(exported);
+}
+function showExport(exported) {
   state.exported = exported; const select = $('#generated-file-select'); select.replaceChildren();
   for (const file of exported.files) select.add(new Option(file.path, file.path));
   $('#generated-files').hidden = false; renderPreview();
@@ -161,6 +363,9 @@ function renderPreview() {
   } catch {$('#file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect with an appropriate reader. Original bytes are preserved.`;}
 }
 function wire() {
+  wireDropZone();
+  $('#hosted-connect-form').onsubmit = event => {event.preventDefault(); const origin = $('#hosted-origin').value, token = $('#hosted-credential').value; $('#hosted-credential').value = ''; action(() => connectHosted(origin, token));};
+  $('#disconnect-hosted').onclick = () => action(disconnectHosted);
   $('#workspace-name').oninput = $('#workspace-instructions').oninput = saveDraft;
   $('#workspace-command').oninput = () => {const command = $('#workspace-command').value; state.command = command.trim() ? command.replace(/\r\n/g, '\n').split('\n') : null; saveDraft();};
   $('#add-files').onclick = () => $('#context-files').click(); $('#add-folder').onclick = () => $('#context-folder').click();
@@ -169,18 +374,16 @@ function wire() {
   $('#import-draft').onclick = () => $('#draft-file').click();
   $('#draft-file').onchange = event => action(async () => {
     const file = event.target.files[0]; if (!file) return;
-    try {if (file.size > 16 * 1024 * 1024) throw new Error('Draft exceeds the 16 MiB import limit.'); const spec = normalizeSpec(JSON.parse(await file.text())); $('#workspace-name').value = spec.name; $('#workspace-instructions').value = spec.instructions; state.files = spec.files; state.command = spec.command ?? null; $('#workspace-command').value = state.command?.join('\n') ?? ''; renderDraft(); saveDraft(); message('Draft imported. Create a local workspace when you are ready.');} finally {event.target.value = '';}
+    try {if (file.size > 16 * 1024 * 1024) throw new Error('Draft exceeds the 16 MiB import limit.'); const spec = normalizeSpec(JSON.parse(await file.text())); $('#workspace-name').value = spec.name; $('#workspace-instructions').value = spec.instructions; state.files = spec.files; state.command = spec.command ?? null; $('#workspace-command').value = state.command?.join('\n') ?? ''; renderDraft(); saveDraft(); message('Draft imported. Create a workspace on your selected runtime when you are ready.');} finally {event.target.value = '';}
   });
   $('#workspace-form').onsubmit = event => {event.preventDefault(); action(async () => {
-    const record = await request('/service-workspaces', 'POST', normalizeSpec(specification())); state.selected = record.id; clearInspection(); updateRecord(record); message('Workspace created. Choose a model and prepare it with Codex.');
+    const record = responseRecord(await request('/service-workspaces', 'POST', normalizeSpec(specification()))); state.selected = record.id; clearInspection(); updateRecord(record); message(state.remote && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Workspace created. Hosted preparation is disabled here. Run the supplied code with its existing launch command, or prepare locally and import the files.' : 'Workspace created. Choose a model and prepare it with Codex.');
   });};
   $('#saved-workspaces').onchange = event => {state.selected = event.target.value; clearInspection(); renderRecords(); schedulePoll();};
   $('#refresh-workspaces').onclick = () => action(refreshRecords);
-  $('#prepare-workspace').onclick = () => action(async () => {
-    const model = $('#model').value.trim(); clearInspection();
-    updateRecord(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/prepare`, 'POST', model ? {model} : {})); schedulePoll();
-  });
-  $('#run-workspace').onclick = () => action(async () => {updateRecord(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/run`, 'POST', {})); schedulePoll();});
+  $('#prepare-workspace').onclick = () => executeWorkspace('prepare');
+  $('#run-workspace').onclick = () => executeWorkspace('run');
+  $('#recover-request').onclick = () => executeWorkspace(state.attempt?.kind, true);
   $('#cancel-workspace').onclick = () => action(async () => {updateRecord(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/cancel`, 'POST', {})); schedulePoll();});
   $('#inspect-files').onclick = () => action(inspectFiles); $('#generated-file-select').onchange = renderPreview;
   $('#export-workspace').onclick = () => {if (state.exported) downloadSpec(state.exported, 'xentropy-service-workspace.json');};
@@ -200,7 +403,6 @@ async function initialize() {
       $('#runtime-state').textContent = 'Connected to local runtime';
     } catch (error) {state.runtime = null; message(`Local runtime unavailable: ${error.message}`, true);}
   }
-  if (!state.runtime) {$('#runtime-state').textContent = 'Browser draft · local execution'; $('#runtime-help').hidden = false;}
-  renderRecords();
+  renderConnection(); renderRecords();
 }
 initialize().catch(error => message(error.message, true));

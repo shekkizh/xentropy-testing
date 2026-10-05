@@ -99,10 +99,14 @@ export class ServiceWorkspaceManager {
   private readonly timeoutMs: number;
   private readonly prepareTimeoutMs: number;
   private readonly maxOutputBytes: number;
-  constructor(readonly root: string, options: { timeoutMs?: number; prepareTimeoutMs?: number; maxOutputBytes?: number } = {}) {
+  private readonly runtimeEnvironment: Record<string, string>;
+  constructor(readonly root: string, options: { timeoutMs?: number; prepareTimeoutMs?: number; maxOutputBytes?: number; runtimeEnvironment?: Record<string, string> } = {}) {
     this.timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
     this.prepareTimeoutMs = options.prepareTimeoutMs ?? 10 * 60 * 1000;
     this.maxOutputBytes = options.maxOutputBytes ?? 64 * 1024;
+    // Runtime-supplied transport configuration, never accepted from an imported
+    // workspace. Hosted execution uses this for the VM's public TLS trust paths.
+    this.runtimeEnvironment = { ...options.runtimeEnvironment };
     if ([this.timeoutMs, this.prepareTimeoutMs, this.maxOutputBytes].some(value => !Number.isSafeInteger(value) || value <= 0)) throw new Error('Service limits must be positive integers.');
   }
   async init() {
@@ -245,7 +249,7 @@ export class ServiceWorkspaceManager {
       await mkdir(runtimeHome, { recursive: true, mode: 0o700 });
       signal.throwIfAborted();
       const child = spawn(process.execPath, ['-e', SUPERVISOR, JSON.stringify(record.command)], {
-        cwd: directory, env: { ...serviceProcessEnvironment(), HOME: runtimeHome, USERPROFILE: runtimeHome }, stdio: ['pipe', 'pipe', 'pipe']
+        cwd: directory, env: { ...serviceProcessEnvironment(), ...this.runtimeEnvironment, HOME: runtimeHome, USERPROFILE: runtimeHome }, stdio: ['pipe', 'pipe', 'pipe']
       });
       await this.trackProcess(child, record, signal);
     });

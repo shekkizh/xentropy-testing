@@ -66,11 +66,15 @@ test('hosted real-service egress needs an exact approved HTTPS URL and denies pr
 
 test('adapter provisions the built core, narrows networking before execution and always stops', async () => {
   const stub = transport();
-  const result = await runHostedWorkflow({ bundle: await fixture(), model: 'test-model' }, { enabled: true, apiKey: secret, coreDirectory }, stub.create);
+  const sandboxCredentials = { token: 'test-vercel-token', teamId: 'test-team', projectId: 'test-project' };
+  const result = await runHostedWorkflow({ bundle: await fixture(), model: 'test-model' }, { enabled: true, apiKey: secret, coreDirectory, sandboxCredentials }, stub.create);
   assert.equal(result.state, 'passed');
   assert.equal(result.hosting?.cleanup, 'stopped');
   const creation = stub.calls.find(call => call.method === 'create')!.params;
   assert.equal(creation.persistent, false);
+  assert.equal(creation.token, sandboxCredentials.token);
+  assert.equal(creation.teamId, sandboxCredentials.teamId);
+  assert.equal(creation.projectId, sandboxCredentials.projectId);
   assert.ok(creation.timeout <= 240000);
   assert.equal(creation.env, undefined, 'Provisioning must never receive the OpenAI key');
   assert.deepEqual(creation.networkPolicy.allow, ['registry.npmjs.org']);
@@ -78,6 +82,7 @@ test('adapter provisions the built core, narrows networking before execution and
   assert.ok(uploads.some(file => file.path === '/vercel/sandbox/core/index.js'));
   assert.ok(uploads.some(file => file.path === '/vercel/sandbox/core/codex-exec.mjs' && file.mode === 0o755));
   assert.ok(!uploads.some(file => file.content.toString().includes(secret)));
+  assert.ok(!uploads.some(file => file.content.toString().includes(sandboxCredentials.token)));
   const manifest = JSON.parse(uploads.find(file => file.path === '/vercel/sandbox/core/package.json').content.toString());
   assert.ok(Object.values(manifest.dependencies).every(version => /^\d+\.\d+\.\d+$/.test(String(version))));
   const commands = stub.calls.filter(call => call.method === 'command').map(call => call.params);

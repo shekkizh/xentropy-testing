@@ -21,7 +21,8 @@ Open `http://127.0.0.1:4317/services`.
 1. Give the workspace a name and describe the behavior and testing task. Include
    service routes or protocols, local ports, dependency expectations, and the
    existing client or test command when known.
-2. Add selected files or a folder. Docs, code, configuration, and binary fixtures
+2. Drag files or folders into the marked area, or use **Add files** / **Add folder**.
+   The drop area also opens the file picker with Enter or Space. Docs, code, configuration, and binary fixtures
    retain their bytes and nested relative paths. Folder contents become the
    workspace root. Folder intake skips dependency caches and common credential
    files; review the selection before sharing it with Codex. File readers and dependencies must be available to the local tools;
@@ -52,9 +53,10 @@ the resulting process. Xentropy does not rewrite the payload to JSON.
 ## Browser drafts and portability
 
 The public `/services` page can retain a draft in browser storage and export it.
-Import that draft on the local `/services` page to prepare and execute it. If the
+Import that draft on the local `/services` page, or connect a configured hosted
+runtime, to prepare and execute it. If the
 browser's storage quota is exhausted, the page tells you to export the draft.
-Creating a workspace sends the selected files to your local runtime. Preparation
+Creating a workspace sends the selected files to the connected runtime. Preparation
 makes them available to Codex through the configured account.
 
 The control API uses a JSON envelope with base64 file content. This is automatic
@@ -63,8 +65,8 @@ Limits are 500 files, 8 MiB of decoded file content, 256 KiB of instructions, an
 16 MiB per API request. Folder selection places its contents at the workspace root and preserves nested
 relative paths.
 
-Service workspaces are local only. The hosted sandbox, public core CLI, and
-existing `/builder` continue to use `xentropy-workspace` JSON contracts. Their
+The legacy hosted workflow gateway, public core CLI, and existing `/builder`
+continue to use `xentropy-workspace` JSON contracts. Their
 schema requirements and JSON POST adapters do not apply to service workspace
 processes. A service workspace export is a different format from a contract flow.
 
@@ -99,6 +101,97 @@ with optional error and timestamps. States are `draft`, `preparing`, `ready`,
 `running`, `passed`, `failed`, and `cancelled`. Poll the record for progress and
 retain the export and test output as evidence. A prepared workspace has not run;
 report preparation and actual execution separately.
+
+## Hosted execution
+
+On `/services`, expand **Connect hosted runtime**, enter the operator's HTTPS
+runtime origin and service credential, then connect. The credential stays in
+page memory; it is not saved with drafts, exports, URLs, or browser storage.
+The runtime must allow the page's exact origin. Model choices and preparation
+availability come from its capabilities. Preparation may be disabled even when
+running existing code is available; use an existing launch command in that case.
+
+Create a workspace with the same files and instructions used locally. Each hosted
+**Prepare** or **Run** starts a fresh Vercel Sandbox microVM with a 240-second
+deadline, including provisioning, plus up to 30 seconds for independent cleanup.
+The command should start its services, exercise native clients, and exit with the
+test status. Arbitrary public ports and persistent server sessions are not exposed.
+Uploaded and generated files are retained by the control plane; running processes,
+dependency directories, and caches are not. Put dependency installation in the
+launch command so the next VM can reproduce the environment. Stop uncertainty is
+reported as `cleanup: "unconfirmed"`, not successful cleanup.
+
+Every preparation or run consumes one shared admission, including failed or
+indeterminate operations. Component calls and generic workspaces use the same
+account/global limits: the free account has 10 admissions/month, 2/day, 1/minute,
+and 1 concurrent operation, within the service's daily/concurrency limits.
+Creating, reading, exporting, and cancelling a workspace do not start billable
+workers. After an ambiguous connection failure, use **Recover last request**;
+the same operation key retrieves evidence without creating another worker.
+
+The managed API mirrors the local routes under `/v1/workspaces`. Creation returns
+201 and a record. `prepare` and `run` wait synchronously and return
+`{callId, replayed, record, spec, hosting}`; both require an 8–128 character
+`Idempotency-Key`. `prepare` requires an approved `model`; `run` accepts `{}`.
+Read the workspace during execution for its active state, or POST `cancel`.
+All routes use an account's operator-issued bearer credential. Another account
+cannot list or access its workspaces. `/v1/subscription` and `/v1/usage` expose
+shared admission counts. A completed idempotent replay returns the original
+operation's result, even if a later operation changed the workspace.
+
+The Python helper supports the managed service separately from the legacy
+`--hosted` workflow gateway:
+
+```sh
+python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN discover
+python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN connect
+python3 scripts/xentropy_agent.py --service service-create --name "Native workflow" --instructions instructions.md --directory ./context --command sh run.sh
+python3 scripts/xentropy_agent.py --service service-run WORKSPACE_ID
+python3 scripts/xentropy_agent.py --service service-export WORKSPACE_ID --output result.json
+```
+
+`connect` reads `XENTROPY_SERVICE_TOKEN` or a hidden terminal prompt, verifies the
+account, and saves an owner-only, origin-bound credential outside the repository.
+Each operation prints its recovery key before submission. On an unknown outcome,
+repeat that command with `--idempotency-key SAME_KEY`; the helper never retries
+automatically. For enabled preparation, use
+`--service service-prepare WORKSPACE_ID --model APPROVED_MODEL`.
+
+### Operator configuration
+
+Run one persistent managed control plane using `npm run build` then
+`npm run start:service`. Follow [account setup](sandbox-service.md); give the
+process one durable `XENTROPY_SERVICE_DATA_DIR`. Do not run multiple replicas or
+place its ledger in a stateless function. Configure these environment variables
+through the deployment's secret/configuration store:
+
+| Variable | Purpose |
+| --- | --- |
+| `XENTROPY_HOSTED_SANDBOX=vercel` | Select sandbox provider |
+| `XENTROPY_SERVICE_WORKSPACES=1` | Enable hosted generic execution |
+| `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` | Complete external-host Sandbox authentication; Vercel-hosted environments may instead use `VERCEL_OIDC_TOKEN` |
+| `XENTROPY_SERVICE_BROWSER_ORIGINS` | Comma-separated exact HTTPS page origins; no wildcard |
+| `XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS=1` | Development-only permission to include HTTP loopback page origins |
+| `XENTROPY_SERVICE_DOMAINS` | Optional exact public outbound hostnames; npm/PyPI registries are already allowed |
+| `CODEX_API_KEY` | Operator-owned model access for preparation |
+| `XENTROPY_SERVICE_MODELS` or `CODEX_MODEL` | Approved requested preparation models |
+| `XENTROPY_SERVICE_TRUSTED_PREPARATION=1` | Explicitly enable model access for trusted preparation code; defaults off |
+
+Include `dist-service-workspace/` in the deployment (`npm run build:service-workspaces`
+stages it); the existing component/workflow adapters still need `dist-service-core/`
+and `dist-core/`. Configure the HTTPS proxy for a 16 MiB body and at least a
+300-second request timeout. Capabilities are configuration status, not a live
+provider health check. No endpoint or deployment is created by changing these flags.
+
+Vercel's egress firewall inserts model authorization outside the preparation VM.
+The model key is never written to guest files or environment; Run receives no
+model authorization. Private networks and metadata addresses are denied.
+During trusted preparation, guest code can itself invoke the allowed Responses
+routes using operator funding. The requested-model allowlist does **not** constrain
+all guest requests, and admission quotas are **not** token or currency budgets.
+Keep preparation off for untrusted public tenants; enabling that requires an
+authenticated model relay that enforces model/request/token budgets. Existing-code
+execution works without preparation access or a model key.
 
 ## Verification
 

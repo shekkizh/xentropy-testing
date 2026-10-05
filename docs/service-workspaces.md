@@ -193,6 +193,11 @@ Keep preparation off for untrusted public tenants; enabling that requires an
 authenticated model relay that enforces model/request/token budgets. Existing-code
 execution works without preparation access or a model key.
 
+The preparation agent uses the disposable VM as its isolation boundary; it does
+not start a second OS sandbox inside that VM. Local preparation continues to use
+Codex's workspace-write mode. This is operator-controlled runtime configuration,
+not an option accepted from uploaded files or API callers.
+
 ## Verification
 
 Run `npm test` and `npm run test:ui` for deterministic runtime, intake, process

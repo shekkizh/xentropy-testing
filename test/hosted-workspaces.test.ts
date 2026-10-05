@@ -74,8 +74,11 @@ test('prepare brokers credentials outside the VM and returns safe generic artifa
   assert.equal(policy.allow['api.openai.com'].at(-1).response.statusCode, 403);
   assert.deepEqual(policy.allow['api.example.com'], []);
   assert.ok(policy.subnets.deny.includes('169.254.0.0/16'));
+  assert.ok(policy.subnets.deny.every((cidr: string) => !cidr.includes(':')), 'The provider rejects IPv6 CIDRs during sandbox creation.');
   const commands = stub.calls.filter(call => call.method === 'command').map(call => call.params);
-  assert.equal(commands.length, 2); assert.equal(commands[0].cmd, 'npm'); assert.ok(commands[0].args.includes('--ignore-scripts'));
+  assert.equal(commands.length, 3);
+  assert.deepEqual({ cmd: commands[0].cmd, args: commands[0].args, cwd: commands[0].cwd }, { cmd: 'mkdir', args: ['-p', '/vercel/sandbox/service-workspace'], cwd: '/vercel' });
+  assert.equal(commands[1].cmd, 'npm'); assert.ok(commands[1].args.includes('--ignore-scripts'));
   assert.ok(commands.every(command => command.env === undefined));
   const uploads = stub.calls.filter(call => call.method === 'write').flatMap(call => call.params);
   assert.ok(!uploads.some(file => Buffer.from(file.content).includes(Buffer.from(secret)) || Buffer.from(file.content).includes(Buffer.from(credentials.token))));
@@ -89,7 +92,7 @@ test('run has no model credential injection and preserves failed command evidenc
   assert.equal(result.record.state, 'failed'); assert.match(result.record.error ?? '', /code 7/);
   assert.ok(result.spec.files.length);
   const commands = stub.calls.filter(call => call.method === 'command');
-  assert.equal(commands.length, 1); assert.equal(commands[0].params.cmd, 'node');
+  assert.equal(commands.length, 2); assert.equal(commands[1].params.cmd, 'node');
   const policy = hostedServiceNetworkPolicy('run', options);
   assert.doesNotMatch(JSON.stringify(policy), /openai|authorization|transform/);
   assert.ok(!JSON.stringify(stub.calls).includes(secret));
@@ -193,7 +196,7 @@ test('actual worker returns failed-run artifacts and prepares with a credential-
   const prepared = await runWorker(spec({ files: [{ path: 'instructions.md', content: 'Native RPC spec.' }] }), 'prepare', `
 import assert from 'node:assert/strict'; import {readFile,writeFile} from 'node:fs/promises'; import {join} from 'node:path';
 export class CodexWorkspaceAgent {
- constructor(options) { assert.equal(options.useCliAuth,false); assert.equal(options.apiKey,'xentropy-egress-placeholder'); assert.equal(options.config.model_provider,'xentropy_hosted'); assert.equal(options.config.model_providers.xentropy_hosted.supports_websockets,false); assert.ok(!JSON.stringify(options).includes('${secret}')); }
+ constructor(options) { assert.equal(options.useCliAuth,false); assert.equal(options.sandboxMode,'danger-full-access'); assert.equal(options.apiKey,'xentropy-egress-placeholder'); assert.equal(options.config.model_provider,'xentropy_hosted'); assert.equal(options.config.model_providers.xentropy_hosted.supports_websockets,false); assert.ok(!JSON.stringify(options).includes('${secret}')); }
  async prepare(directory,instructions,signal) { assert.match(instructions,/separate VMs/); assert.equal(await readFile(join(directory,'instructions.md'),'utf8'),'Native RPC spec.'); await writeFile(join(directory,'run.sh'),'echo ready'); return 'Prepared from files with real tools.'; }
 }
 `);

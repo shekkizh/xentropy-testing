@@ -10,7 +10,9 @@ const ROOT = '/vercel/sandbox/service-workspace';
 const MAX_TIMEOUT = 240000;
 const CLEANUP_TIMEOUT = 30000;
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
-const PRIVATE_NETWORKS = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4', '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8'];
+// The provider currently rejects IPv6 CIDRs. Keep its supported IPv4 private
+// ranges denied; exact-domain allowlists still deny other egress by default.
+const PRIVATE_NETWORKS = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4'];
 const PACKAGE_DOMAINS = ['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org'];
 const ARTIFACT_FILES = ['service-workspaces.js', 'service-agent.js', 'service-workspace-worker.mjs', 'package.json'];
 export interface HostedServiceWorkspaceOptions {
@@ -132,7 +134,9 @@ export async function runHostedServiceWorkspace(
       networkPolicy: { allow: ['registry.npmjs.org'], subnets: { deny: [...PRIVATE_NETWORKS] } }, ...options.sandboxCredentials });
     signal.throwIfAborted();
     phase = 'provisioning';
-    await sandbox.mkDir(ROOT, { signal });
+    // The Node image starts at /vercel; create all parents idempotently.
+    const directory = await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', ROOT], cwd: '/vercel', signal, timeoutMs: Math.max(1, deadline - Date.now()) });
+    if (directory.exitCode !== 0) throw new HostedExecutionError('workspace_provisioning_failed', 'The sandbox could not create its workspace directory.');
     await sandbox.writeFiles(files, { signal });
     if (operation === 'prepare') {
       const install = await sandbox.runCommand({ cmd: 'npm', args: ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'], cwd: ROOT, signal, timeoutMs: Math.max(1, deadline - Date.now()) });

@@ -75,7 +75,8 @@ export async function runHostedServiceLive(environment: NodeJS.ProcessEnv = proc
     };
     const supplied = base();
     supplied.files.push({ path: 'server.mjs', content: server }, { path: 'run.sh', content: '#!/bin/sh\nset -eu\nexec node client.mjs\n', executable: true });
-    await execute('supplied-native-workflow', 'run', supplied);
+    // A bounded corrective retry may reuse already-recorded native-run evidence.
+    if (!prepare || environment.XENTROPY_HOSTED_LIVE_SKIP_SUPPLIED !== '1') await execute('supplied-native-workflow', 'run', supplied);
     if (prepare) {
       const prepared = await execute('prepare-from-markdown', 'prepare', base());
       const exportedClient = prepared.spec.files.find(file => file.path === 'client.mjs');

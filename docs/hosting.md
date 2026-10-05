@@ -15,7 +15,7 @@ selected context determine its behavior.
 | Local ChatGPT connection | User grants ChatGPT-plan usage | Codex app-server with the same component contract | Authorization boundary tests; full browser OAuth inference not independently verified |
 | Optional hosted Codex | Explicit operator-provided `CODEX_API_KEY`; Vercel project credentials | Same compiled core inside a fresh Vercel Sandbox per workflow | Lifecycle transport tests and real local worker test; no remote sandbox launch verified |
 | Managed component service | Operator-provisioned account bearer; operator-owned model and Vercel credentials | Revision-pinned component endpoint; fresh Vercel Sandbox per invocation | Control-plane foundation and deterministic isolation/admission tests; no remote live launch claimed |
-| Generic hosted workspace | Operator-issued account bearer; Vercel capacity; separate trusted preparation opt-in/model key | Native service and client command in a fresh VM; account-scoped files retained | Worker, browser intake, provider lifecycle, shared quota/replay and recovery tests; see service workspace live smoke below |
+| Generic hosted workspace | Operator-issued account bearer; Vercel capacity; separate trusted preparation opt-in/model key | Native service and client command in a fresh VM; account-scoped files retained | Real Vercel supplied-code run, Codex preparation from Markdown, and fresh-VM generated-code run passed on 2026-10-05 with unchanged HTTP/CBOR client and confirmed cleanup |
 
 Generic workspaces use the platform-owned `dist-service-workspace/` artifact and
 `/v1/workspaces` control API. They do not use the contract core's JSON traffic

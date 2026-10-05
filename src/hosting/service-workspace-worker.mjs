@@ -26,7 +26,9 @@ async function execute() {
       const { CodexWorkspaceAgent } = await import('./service-agent.js');
       // Vercel installs a per-VM firewall CA. Preserve its transport settings in
       // the Codex child, without passing unrelated environment or credentials.
-      const agent = new CodexWorkspaceAgent({ model: request.model, useCliAuth: false, apiKey: 'xentropy-egress-placeholder', env: transportEnvironment,
+      // The disposable microVM is the isolation boundary. Codex's nested Linux
+      // sandbox requires namespaces this provider does not expose to the guest.
+      const agent = new CodexWorkspaceAgent({ model: request.model, useCliAuth: false, sandboxMode: 'danger-full-access', apiKey: 'xentropy-egress-placeholder', env: transportEnvironment,
         config: { model_provider: 'xentropy_hosted', model_providers: { xentropy_hosted: { name: 'Xentropy hosted', base_url: 'https://api.openai.com/v1', env_key: 'CODEX_API_KEY', wire_api: 'responses', requires_openai_auth: false, supports_websockets: false } } } });
       // A fresh VM executes every remote operation; dependency directories are
       // omitted from export, so the generated entry point must reinstall them.

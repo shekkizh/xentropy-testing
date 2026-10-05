@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs WireMock: two ways to simulate dependencies | Xentropy</title>
-<meta name="description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs WireMock: test service rules without writing mock logic | Xentropy</title>
+<meta name="description" content="Use Xentropy alongside WireMock to turn contracts and service rules into simulated responses. Test connected cases before implementing mock behavior.">
 <link rel="canonical" href="https://xentropy.tech/resources/xentropy-vs-wiremock/">
-<meta property="og:title" content="Xentropy vs WireMock: two ways to simulate dependencies">
-<meta property="og:description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<meta property="og:title" content="Xentropy vs WireMock: test service rules without writing mock logic">
+<meta property="og:description" content="Use Xentropy alongside WireMock to turn contracts and service rules into simulated responses. Test connected cases before implementing mock behavior.">
 <meta property="og:url" content="https://xentropy.tech/resources/xentropy-vs-wiremock/">
 <meta property="og:type" content="article">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -13,48 +13,113 @@
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/resources.css">
 <script src="/site-footer.js" defer></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: two ways to simulate dependencies", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: two ways to simulate dependencies", "description": "Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script></head>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: test service rules without writing mock logic", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: test service rules without writing mock logic", "description": "Use Xentropy alongside WireMock to turn contracts and service rules into simulated responses. Test connected cases before implementing mock behavior.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script></head>
 
 <body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/builder">Open the platform ↗</a></nav>
 </header>
 <main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
 <header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
-<h1>Xentropy vs WireMock: two ways to simulate dependencies</h1>
+
+<h1>Xentropy vs WireMock: test service rules without writing mock logic</h1>
 <p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
+
 </header>
-<p class="answer"><strong>Xentropy and WireMock solve the same broad dependency-testing problem with different response mechanisms.</strong> Xentropy generates service responses with an agent at invocation time. WireMock serves configured stub behavior; its open-source scenarios support state transitions. WireMock Cloud also offers AI-assisted simulation authoring.</p>
-<section><h2>Is AI-based service simulation unique to Xentropy?</h2>
-<p>No. WireMock Cloud describes agents building simulations from code, OpenAPI, and recorded traffic, then validating them with schemas and tests. Grounding a simulation in service evidence is shared territory. The distinction we are exploring is generating behavior during execution rather than preparing configured behavior ahead of the test. <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud’s AI testing approach</a>.</p>
+<p class="answer"><strong>Already using WireMock? Test service rules without building another mock implementation.</strong> Give Xentropy the contract and behavior context. An agent generates responses for each request. Reuse the definition across changing inputs, connect it with real services, and check the workflow outcome.</p>
+
+<div class="article-actions"><a class="resource-button" href="/builder">Start testing with Xentropy →</a><a href="#checkout-example">See how checkout works</a></div>
+
+<div class="value-flow" aria-label="From service rules to workflow checks">
+<div><span>YOU BRING</span><h2>The service contract and rules</h2>
+<p>API schemas, selected source files, specs, or reference data that describe the missing dependency.</p>
+</div>
+
+<div><span>XENTROPY RUNS</span><h2>An agent for each request</h2>
+<p>The agent uses those rules and the current input to generate the service’s JSON response.</p>
+</div>
+
+<div><span>YOU CHECK</span><h2>The connected outcome</h2>
+<p>Pass responses to later steps. Assert business results and inspect the trace when a case fails.</p>
+</div>
+
+</div>
+
+<section><h2>Stop translating service rules into mock logic before you can test.</h2>
+
+<p><strong>Use the service knowledge you already have as the simulation’s input.</strong> You are adding an integration whose behavior is documented, but writing and updating mock behavior is blocking the integration tests you need to run. You need answers about the workflow now: how quantities affect the quote, where a failure stops execution, and what reaches the next service.</p>
+<p>Xentropy gives the agent your selected rules at execution time. Change the workflow input or declared condition, reuse the component definition, and inspect the resulting responses. You write the business checks; the agent produces the modeled dependency behavior.</p>
+
 </section>
-<div class="table-scroll" role="region" aria-label="Capability comparison" tabindex="0"><table><caption>Published capabilities reviewed October 5, 2026</caption>
-<thead><tr><th scope="col">Question</th><th scope="col">Xentropy today</th><th scope="col">WireMock / WireMock Cloud</th></tr>
+
+<section id="checkout-example"><h2>Example: test checkout before shipping is ready</h2>
+
+<p>You have inventory and a pricing specification, but the shipping integration is still being built. You need to understand how availability, price, and shipping affect checkout.</p>
+
+<div class="workflow-strip" aria-label="Example workflow"><span>Inventory</span><span aria-hidden="true">→</span><span>Pricing</span><span aria-hidden="true">→</span><span>Shipping</span><span aria-hidden="true">→</span><strong>Checkout outcome</strong></div>
+
+<p>In Xentropy, define the missing operations, attach their rules, and bind outputs between steps. Reuse those service definitions as you change the workflow input or declare a service condition.</p>
+
+<ul class="case-questions"><li><strong>Normal order:</strong> do subtotal and shipping combine into the expected quote?</li>
+<li><strong>Insufficient stock:</strong> does the flow stop before checkout?</li>
+<li><strong>Carrier unavailable:</strong> does the shipping failure reach the workflow instead of producing a successful quote?</li>
+</ul>
+<p>You supply the cases and expected outcomes. Xentropy executes the connected flow and records what each step received and returned.</p>
+
+<p class="source-note">Our recorded examples show a $57 simulated quote and two cases that stop at shipping. Checkout itself is simulated in those recordings; to verify your application, keep the implementation you are testing real. <a href="/#experiment">Inspect the recorded checkout cases →</a></p>
+
+</section>
+
+<div class="table-scroll" role="region" aria-label="Choosing a testing approach" tabindex="0"><table><caption>Choose by the work you need to do</caption><thead><tr><th scope="col">Your situation</th><th scope="col">How Xentropy helps</th><th scope="col">Where WireMock fits</th></tr>
 </thead>
-<tbody><tr><th scope="row">What produces the response?</th><td>An agent generates a JSON response from the request and supplied service rules.</td><td>Configured request matching and response behavior.</td></tr>
-<tr><th scope="row">Where does AI help?</th><td>During each simulated invocation.</td><td>WireMock Cloud describes AI-assisted creation and maintenance of simulations.</td></tr>
-<tr><th scope="row">What about state?</th><td>Stateless operations today. Sequential bindings pass data onward.</td><td>Open-source WireMock scenarios model state transitions.</td></tr>
-<tr><th scope="row">What about repeatability?</th><td>Generated responses can vary; assertions constrain accepted outcomes.</td><td>Configured behavior supports controlled, reproducible cases.</td></tr>
-<tr><th scope="row">What should you measure?</th><td>Rule fidelity, variation, authoring time, latency, and model usage.</td><td>Scenario correctness, coverage, and maintenance effort.</td></tr>
+<tbody><tr><th scope="row">You have rules but have not built the service double.</th><td>Attach them as context and ask the agent to generate each invocation’s response.</td><td>Configure matching and response behavior, manually or with authoring tools.</td></tr>
+
+<tr><th scope="row">You are exploring changing inputs.</th><td>Reuse the definition while the agent interprets new requests; assert the expected rules.</td><td>Encode the variations in configured behavior, templates, or scenarios.</td></tr>
+
+<tr><th scope="row">You want connected workflow evidence.</th><td>Bind outputs across real and simulated steps and inspect per-step traces.</td><td>Use dependency doubles with your application and test harness.</td></tr>
+
+<tr><th scope="row">You need exact replay or durable service state.</th><td>Keep Xentropy focused on stateless exploration with validated outcomes.</td><td>Prefer explicit responses and stateful scenarios for controlled regression cases.</td></tr>
+
 </tbody>
-</table>
-</div><p class="source-note">Sources: <a href="https://wiremock.org/docs/stubbing/">WireMock stubbing</a>, <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud AI testing</a> and <a href="https://wiremock.org/docs/stateful-behaviour/">open-source WireMock stateful scenarios</a>. Cloud AI features and open-source capabilities are distinguished here; availability depends on the product and configuration.</p>
-<section><h2>When would you choose each?</h2>
-<p><strong>Choose WireMock</strong> for explicitly controlled dependency responses, state transitions, and reproducible regression tests. <strong>Evaluate Xentropy</strong> for exploring stateless service rules across changing inputs when writing and maintaining mock behavior is the bottleneck.</p>
-<p>WireMock’s AI-assisted authoring narrows that advantage. Xentropy needs to demonstrate that inference during execution saves enough work to justify variation and inference cost. We have not established a general accuracy or cost advantage.</p>
+</table></div>
+
+<section><h2>Add Xentropy before you write the next service double.</h2>
+
+<p>WireMock serves configured request-matching and response behavior, with stateful scenarios in the open-source product. WireMock Cloud also uses AI to create and maintain simulations from service evidence. <a href="https://wiremock.org/docs/stubbing/">Stubbing documentation</a> · <a href="https://wiremock.org/docs/stateful-behaviour/">Stateful scenarios</a> · <a href="https://www.wiremock.io/solutions/ai-testing">Cloud AI authoring</a>.</p>
+<p>Give Xentropy the rules you would otherwise translate into configured mock behavior. The agent interprets them for each request, so you can test new inputs against the same component definition. Use WireMock for controlled regression coverage; use Xentropy to run the integration cases you have not implemented mocks for yet.</p>
+
 </section>
-<section><h2>What Xentropy can do today</h2>
-<p>Define a stateless JSON operation with input and response schemas and selected service context. The core calls a Codex agent to produce a response for each simulated invocation. A sequential workflow can mix real APIs and simulated steps, bind earlier outputs to later inputs, and check status, schemas, response fields, and execution source.</p>
-<p>Persistent service state, concurrent execution, and transport-level retry testing need additional infrastructure. Schema validity does not prove business correctness. See the <a href="https://github.com/shekkizh/xentropy-core/tree/v0.1.0">published open-source core</a> and <a href="/#experiment">recorded workflow examples</a>.</p>
+
+<section><h2>Put Xentropy to work on your blocked integration</h2>
+
+<ol><li><strong>Choose a dependency whose rules you have.</strong> Start with a stateless JSON operation, such as a price calculation or shipping quote.</li>
+<li><strong>Define the operation and attach its context.</strong> Add input and response schemas plus selected behavior documents, code, or data. Choose which workflow steps stay real.</li>
+<li><strong>Run the case and check the outcome.</strong> Bind earlier outputs into later inputs and add assertions for status, fields, and execution source. Run locally with the open-source core and your Codex account, or a configured runtime.</li>
+</ol>
+
+<div class="article-actions"><a class="resource-button" href="/builder">Build your first workflow →</a><a href="/agents">Set up execution</a></div>
+
+<p class="source-note">To call a simulated component from your application or evaluation harness, see the <a href="/sandbox">invite-only sandbox-service pilot</a>.</p>
+
 </section>
-<section><h2>Does Xentropy simulate the whole software system?</h2>
-<p>No. It models selected service behavior at a JSON API boundary. It does not execute the original implementation or reproduce its database, concurrency, or network stack. A connected workflow gives you a useful place to test outcomes, but every simulated dependency remains an assumption to validate.</p>
+
+<section><h2>Use it for the right tests</h2>
+
+<p>Use it to explore stateless service behavior in sequential workflows. Persistent simulated state, concurrency, and transport-level retry testing need other infrastructure. Agent responses can vary and involve model latency and usage cost.</p>
+
+<p>Assert business results as well as response schemas. Check important cases against the real service when it becomes available. <a href="/resources/workflow-testing-with-simulated-services/">Read the workflow-testing guide</a> for a practical evaluation.</p>
+
 </section>
-<aside class="next-step"><h2>Start with one blocked workflow.</h2>
-<p>Describe the missing service, connect the steps, and check the outcome.</p>
-<a href="/builder">Build a workflow →</a> · <a href="/resources/">All resources</a></aside>
+
+<aside class="next-step"><h2>You have the rules. Start testing the integration.</h2>
+<p>Pick one missing dependency and one outcome you need to check. Start with the checkout example, then replace its components with your own.</p>
+<div class="article-actions"><a class="resource-button" href="/builder">Use Xentropy →</a><a href="/#experiment">See the checkout cases</a></div>
+</aside>
+
 </article>
 </main>
 <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>
-</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+
+</div>
+<nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
 </footer>
 </body>
 </html>

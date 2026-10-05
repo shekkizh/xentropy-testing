@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs Postman: agent responses and API mocks | Xentropy</title>
-<meta name="description" content="Compare Xentropy and Postman for dependency simulation and workflow testing, including agent authoring, state, repeatability, and current limits.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs Postman: test the workflow before every service is ready | Xentropy</title>
+<meta name="description" content="Use Xentropy alongside Postman to simulate missing service behavior from contracts and rules. Run connected cases without first writing response handlers.">
 <link rel="canonical" href="https://xentropy.tech/resources/xentropy-vs-postman/">
-<meta property="og:title" content="Xentropy vs Postman: agent responses and API mocks">
-<meta property="og:description" content="Compare Xentropy and Postman for dependency simulation and workflow testing, including agent authoring, state, repeatability, and current limits.">
+<meta property="og:title" content="Xentropy vs Postman: test the workflow before every service is ready">
+<meta property="og:description" content="Use Xentropy alongside Postman to simulate missing service behavior from contracts and rules. Run connected cases without first writing response handlers.">
 <meta property="og:url" content="https://xentropy.tech/resources/xentropy-vs-postman/">
 <meta property="og:type" content="article">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -13,47 +13,113 @@
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/resources.css">
 <script src="/site-footer.js" defer></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs Postman: agent responses and API mocks", "item": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}, {"@type": "Article", "headline": "Xentropy vs Postman: agent responses and API mocks", "description": "Compare Xentropy and Postman for dependency simulation and workflow testing, including agent authoring, state, repeatability, and current limits.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}</script></head>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs Postman: test the workflow before every service is ready", "item": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}, {"@type": "Article", "headline": "Xentropy vs Postman: test the workflow before every service is ready", "description": "Use Xentropy alongside Postman to simulate missing service behavior from contracts and rules. Run connected cases without first writing response handlers.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}</script></head>
 
 <body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/builder">Open the platform ↗</a></nav>
 </header>
 <main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
 <header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
-<h1>Xentropy vs Postman: agent responses and API mocks</h1>
+
+<h1>Xentropy vs Postman: test the workflow before every service is ready</h1>
 <p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
+
 </header>
-<p class="answer"><strong>Xentropy and Postman overlap in API simulation and connected testing.</strong> Xentropy uses an agent during each simulated service invocation. Postman’s documented JavaScript mocks execute handlers that can serve examples, compute responses, and maintain state. Its Agent Mode can help create those handlers.</p>
-<section><h2>Does Postman already test workflows?</h2>
-<p>Yes. Postman is not limited to static input/output examples. It documents agent-assisted mock creation, stateful behavior, and multi-step workflows. Its Simulator, currently documented as beta, combines dependency conditions such as errors, delays, and rate limits. <a href="https://learning.postman.com/docs/design-apis/mock-apis/local-mock-servers/">JavaScript mock documentation</a>; <a href="https://learning.postman.com/docs/design-apis/simulate-conditions/">Simulator documentation</a>.</p>
+<p class="answer"><strong>Already using Postman? Test the integration before every dependency is ready.</strong> Give Xentropy the missing service’s contract and behavior rules. An agent generates responses for each request, so you can run connected test cases without first writing response handlers.</p>
+
+<div class="article-actions"><a class="resource-button" href="/builder">Start testing with Xentropy →</a><a href="#checkout-example">See how checkout works</a></div>
+
+<div class="value-flow" aria-label="From service rules to workflow checks">
+<div><span>YOU BRING</span><h2>The service contract and rules</h2>
+<p>API schemas, selected source files, specs, or reference data that describe the missing dependency.</p>
+</div>
+
+<div><span>XENTROPY RUNS</span><h2>An agent for each request</h2>
+<p>The agent uses those rules and the current input to generate the service’s JSON response.</p>
+</div>
+
+<div><span>YOU CHECK</span><h2>The connected outcome</h2>
+<p>Pass responses to later steps. Assert business results and inspect the trace when a case fails.</p>
+</div>
+
+</div>
+
+<section><h2>Your API tests are ready. The dependency is not.</h2>
+
+<p><strong>An API contract tells you the shape of a response. Your integration needs its behavior.</strong> You already know which requests to test, but an unavailable dependency is holding up the integration. You have rules for how it should behave, and translating those rules into mock implementations is work you want to avoid before exploring the workflow.</p>
+<p>Xentropy lets you put those rules into the simulated operation’s context. When you change an input, the agent interprets that request against the same supplied rules. Describe the dependency. Run the workflow. Check the outcome. Your cases and assertions define what must be correct; the agent generates the modeled responses.</p>
+
 </section>
-<div class="table-scroll" role="region" aria-label="Capability comparison" tabindex="0"><table><caption>Published capabilities reviewed October 5, 2026</caption>
-<thead><tr><th scope="col">Question</th><th scope="col">Xentropy today</th><th scope="col">Postman</th></tr>
+
+<section id="checkout-example"><h2>Example: test checkout before shipping is ready</h2>
+
+<p>You have inventory and a pricing specification, but the shipping integration is still being built. You need to understand how availability, price, and shipping affect checkout.</p>
+
+<div class="workflow-strip" aria-label="Example workflow"><span>Inventory</span><span aria-hidden="true">→</span><span>Pricing</span><span aria-hidden="true">→</span><span>Shipping</span><span aria-hidden="true">→</span><strong>Checkout outcome</strong></div>
+
+<p>In Xentropy, define the missing operations, attach their rules, and bind outputs between steps. Reuse those service definitions as you change the workflow input or declare a service condition.</p>
+
+<ul class="case-questions"><li><strong>Normal order:</strong> do subtotal and shipping combine into the expected quote?</li>
+<li><strong>Insufficient stock:</strong> does the flow stop before checkout?</li>
+<li><strong>Carrier unavailable:</strong> does the shipping failure reach the workflow instead of producing a successful quote?</li>
+</ul>
+<p>You supply the cases and expected outcomes. Xentropy executes the connected flow and records what each step received and returned.</p>
+
+<p class="source-note">Our recorded examples show a $57 simulated quote and two cases that stop at shipping. Checkout itself is simulated in those recordings; to verify your application, keep the implementation you are testing real. <a href="/#experiment">Inspect the recorded checkout cases →</a></p>
+
+</section>
+
+<div class="table-scroll" role="region" aria-label="Choosing a testing approach" tabindex="0"><table><caption>Choose by the work you need to do</caption><thead><tr><th scope="col">Your situation</th><th scope="col">How Xentropy helps</th><th scope="col">Where Postman fits</th></tr>
 </thead>
-<tbody><tr><th scope="row">What produces the response?</th><td>A model interprets the request using the supplied schemas and service context.</td><td>JavaScript handlers and saved examples in its documented mock runtime.</td></tr>
-<tr><th scope="row">Where does AI help?</th><td>The agent participates in simulated response execution.</td><td>Agent Mode can generate and edit mocks, including from repository endpoints.</td></tr>
-<tr><th scope="row">Can behavior span requests?</th><td>Current service simulations are stateless; workflow bindings carry outputs between steps.</td><td>Mock scripts can persist data with pm.state.</td></tr>
-<tr><th scope="row">What about failure conditions?</th><td>Declare modeled conditions and check the resulting JSON/status in a sequential flow.</td><td>Simulator coordinates errors, delays, rate limits, and chaos across mocks.</td></tr>
-<tr><th scope="row">What must you validate?</th><td>Output variation, rule fidelity, model latency and inference cost.</td><td>The correctness of mock handlers and their configured scenarios.</td></tr>
+<tbody><tr><th scope="row">You have a specification but no usable service.</th><td>Supply the contract and behavior context to generate responses during the run.</td><td>Create a mock implementation; Agent Mode can help generate it.</td></tr>
+
+<tr><th scope="row">You want to explore input variations.</th><td>Reuse the service definition across quantities and declared conditions; inspect generated responses.</td><td>Express the behavior in examples, scripts, datasets, or scenarios.</td></tr>
+
+<tr><th scope="row">You need to see the whole outcome.</th><td>Bind step outputs and assert intermediate and final results in a sequential flow.</td><td>Continue using API collections and Postman’s testing tools.</td></tr>
+
+<tr><th scope="row">You need persistent state or controlled fault injection.</th><td>Choose a bounded, stateless operation for Xentropy.</td><td>Stateful JavaScript mocks and Simulator provide these controls.</td></tr>
+
 </tbody>
-</table>
-</div><section><h2>When would you choose each?</h2>
-<p><strong>Choose Postman</strong> when your team already works with collections and wants API testing plus explicit mock implementations and state. <strong>Evaluate Xentropy</strong> when the missing dependency’s behavior is described in rules or selected code and you want to explore input variations without first writing all response handlers.</p>
-<p>That potential reduction in authoring work is a hypothesis to measure. A model call introduces latency, cost, and output variation. We have not published a head-to-head benchmark showing Xentropy is faster, cheaper, or more accurate.</p>
+</table></div>
+
+<section><h2>Keep your Postman tests. Add the missing service behavior.</h2>
+
+<p>Postman can already create sophisticated mocks: JavaScript handlers, persistent state, and agent-assisted authoring. Its Simulator, documented as beta, coordinates dependency errors, delays, and rate limits. <a href="https://learning.postman.com/docs/design-apis/mock-apis/local-mock-servers/">Mock documentation</a> · <a href="https://learning.postman.com/docs/design-apis/simulate-conditions/">Simulator documentation</a>.</p>
+<p>Use Xentropy for the gap between an API contract and a working dependency. Supply the rules, run the connected cases, and check the results. Keep your existing Postman tests for the APIs you already exercise. Start with the dependency whose mock implementation is holding you up.</p>
+
 </section>
-<section><h2>What Xentropy can do today</h2>
-<p>Define a stateless JSON operation with input and response schemas and selected service context. The core calls a Codex agent to produce a response for each simulated invocation. A sequential workflow can mix real APIs and simulated steps, bind earlier outputs to later inputs, and check status, schemas, response fields, and execution source.</p>
-<p>Persistent service state, concurrent execution, and transport-level retry testing need additional infrastructure. Schema validity does not prove business correctness. See the <a href="https://github.com/shekkizh/xentropy-core/tree/v0.1.0">published open-source core</a> and <a href="/#experiment">recorded workflow examples</a>.</p>
+
+<section><h2>Put Xentropy to work on your blocked integration</h2>
+
+<ol><li><strong>Choose a dependency whose rules you have.</strong> Start with a stateless JSON operation, such as a price calculation or shipping quote.</li>
+<li><strong>Define the operation and attach its context.</strong> Add input and response schemas plus selected behavior documents, code, or data. Choose which workflow steps stay real.</li>
+<li><strong>Run the case and check the outcome.</strong> Bind earlier outputs into later inputs and add assertions for status, fields, and execution source. Run locally with the open-source core and your Codex account, or a configured runtime.</li>
+</ol>
+
+<div class="article-actions"><a class="resource-button" href="/builder">Build your first workflow →</a><a href="/agents">Set up execution</a></div>
+
+<p class="source-note">To call a simulated component from your application or evaluation harness, see the <a href="/sandbox">invite-only sandbox-service pilot</a>.</p>
+
 </section>
-<section><h2>Can they be used together?</h2>
-<p>Yes, at the testing-strategy level: keep your existing API assertions and deterministic regression tests, and use Xentropy to explore a bounded dependency model. Current Xentropy workflows call real APIs directly; a native Postman collection import or integration is not claimed here.</p>
+
+<section><h2>Use it for the right tests</h2>
+
+<p>Use it to explore stateless service behavior in sequential workflows. Persistent simulated state, concurrency, and transport-level retry testing need other infrastructure. Agent responses can vary and involve model latency and usage cost.</p>
+
+<p>Assert business results as well as response schemas. Check important cases against the real service when it becomes available. <a href="/resources/workflow-testing-with-simulated-services/">Read the workflow-testing guide</a> for a practical evaluation.</p>
+
 </section>
-<aside class="next-step"><h2>Start with one blocked workflow.</h2>
-<p>Describe the missing service, connect the steps, and check the outcome.</p>
-<a href="/builder">Build a workflow →</a> · <a href="/resources/">All resources</a></aside>
+
+<aside class="next-step"><h2>You have the rules. Start testing the integration.</h2>
+<p>Pick one missing dependency and one outcome you need to check. Start with the checkout example, then replace its components with your own.</p>
+<div class="article-actions"><a class="resource-button" href="/builder">Use Xentropy →</a><a href="/#experiment">See the checkout cases</a></div>
+</aside>
+
 </article>
 </main>
 <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>
-</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+
+</div>
+<nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
 </footer>
 </body>
 </html>

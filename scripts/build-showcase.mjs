@@ -20,7 +20,11 @@ for (const page of ['terms', 'privacy']) {
   await mkdir(`dist/${page}`);
   await cp(`resources/${page}.html`, `dist/${page}/index.html`);
 }
+await mkdir('dist/sandbox');
+await cp('resources/sandbox.html', 'dist/sandbox/index.html');
+await cp('resources/sandbox.css', 'dist/sandbox.css');
 await mkdir('dist/resources');
+for (const name of ['sandbox-service', 'service-boundary']) await cp(`docs/${name}.md`, `dist/resources/${name}.md`);
 await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-workflows/SKILL.md', 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)'));
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');
 await cp('skills/xentropy-workflows/scripts/xentropy_agent.py', 'dist/resources/xentropy_agent.py');

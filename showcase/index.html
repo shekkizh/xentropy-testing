@@ -16,7 +16,7 @@
 <body>
 <header class="topbar">
   <a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
-  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a href="/sandbox">Sandbox service</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
 </header>
 <main>
   <section class="hero" aria-labelledby="hero-title">
@@ -85,6 +85,16 @@
 <span># Give this skill to your Codex agent.
 # Import a workflow, choose a model,
 # run the cases, and inspect the trace.</span></code></pre><div class="terminal-foot"><a href="/agents">Agent setup and execution options →</a></div></div>
+  </section>
+
+  <section class="start" aria-labelledby="service-title">
+    <div><div class="eyebrow">COMPONENT SANDBOX SERVICE · FREE PILOT</div><h2 id="service-title">Give each component<br>its own endpoint.</h2><p>Publish a contract and selected context as an immutable revision. Invoke it from your application or evaluation harness with small pilot quotas, idempotency, and a fresh simulation sandbox per call.</p><a class="text-link" href="/sandbox">Service docs and subscriptions coming soon →</a></div>
+    <div class="terminal"><div class="terminal-bar"><span>VERSIONED COMPONENT API</span><span>SIMULATE</span></div><pre><code>POST /v1/components/:id/revisions/:revision/invoke
+
+{
+  "input": { "sku": "WIDGET-1", "quantity": 2 },
+  "model": "APPROVED_MODEL"
+}</code></pre><div class="terminal-foot">Invite-only free pilot. Subscriptions coming soon; reach out to share your needs.</div></div>
   </section>
 
   <section class="scope" aria-labelledby="scope-title">

@@ -24,6 +24,8 @@ await mkdir('dist/sandbox');
 await cp('resources/sandbox.html', 'dist/sandbox/index.html');
 await cp('resources/sandbox.css', 'dist/sandbox.css');
 await mkdir('dist/resources');
+await cp('resources/guides', 'dist/resources', { recursive: true });
+await cp('web/resources.css', 'dist/resources.css');
 for (const name of ['sandbox-service', 'service-boundary']) await cp(`docs/${name}.md`, `dist/resources/${name}.md`);
 await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-workflows/SKILL.md', 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)'));
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');

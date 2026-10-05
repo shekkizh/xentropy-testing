@@ -170,6 +170,12 @@ export async function createPlatform(options: { directory: string; port: number;
       .replace('href="/style.css"', 'href="/showcase.css"')
       .replace('href="/api/hosted?route=capabilities"', 'href="https://www.xentropy.tech/api/hosted?route=capabilities"'),
   ));
+  app.get('/resources.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../web/resources.css', import.meta.url), 'utf8')));
+  for (const slug of ['', 'xentropy-vs-postman', 'xentropy-vs-wiremock', 'workflow-testing-with-simulated-services']) {
+    const route = slug ? `/resources/${slug}` : '/resources';
+    const file = slug ? `${slug}/index.html` : 'index.html';
+    for (const path of [route, `${route}/`, `${route}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/guides/${file}`, import.meta.url), 'utf8')));
+  }
   app.get('/resources/xentropy-plugin.zip', async (_request, reply) => {
     try {
       const archive = await readFile(new URL('../../dist/resources/xentropy-plugin.zip', import.meta.url));

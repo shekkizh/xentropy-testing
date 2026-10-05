@@ -16,7 +16,7 @@
 <body>
 <header class="topbar">
   <a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
-  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a href="/resources/">Resources</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a href="/resources/">Resources</a><a href="/sandbox">Sandbox service</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
 </header>
 <main>
   <section class="hero" aria-labelledby="hero-title">
@@ -88,6 +88,15 @@
   </section>
 
   <section class="resource-links" aria-labelledby="resources-title"><div class="eyebrow">GUIDES & COMPARISONS</div><h2 id="resources-title">Is service simulation right for your workflow?</h2><p>Compare the approaches, understand the limits, and choose what to test.</p><div><a href="/resources/xentropy-vs-postman/">Xentropy vs Postman →</a><a href="/resources/xentropy-vs-wiremock/">Xentropy vs WireMock →</a><a href="/resources/workflow-testing-with-simulated-services/">Workflow testing guide →</a></div></section>
+  <section class="start" aria-labelledby="service-title">
+    <div><div class="eyebrow">COMPONENT SANDBOX SERVICE · FREE PILOT</div><h2 id="service-title">Give each component<br>its own endpoint.</h2><p>Publish a contract and selected context as an immutable revision. Invoke it from your application or evaluation harness with small pilot quotas, idempotency, and a fresh simulation sandbox per call.</p><a class="text-link" href="/sandbox">Service docs and subscriptions coming soon →</a></div>
+    <div class="terminal"><div class="terminal-bar"><span>VERSIONED COMPONENT API</span><span>SIMULATE</span></div><pre><code>POST /v1/components/:id/revisions/:revision/invoke
+
+{
+  "input": { "sku": "WIDGET-1", "quantity": 2 },
+  "model": "APPROVED_MODEL"
+}</code></pre><div class="terminal-foot">Invite-only free pilot. Subscriptions coming soon; reach out to share your needs.</div></div>
+  </section>
 
   <section class="scope" aria-labelledby="scope-title">
     <div><div class="eyebrow">WHAT YOU CAN TEST TODAY</div><h2 id="scope-title">Service behavior at an API boundary.</h2><p>Xentropy currently models stateless JSON operations in sequential workflows. It checks response schemas and your assertions. Simulation quality depends on the service rules and context you supply; a passing case does not establish equivalence to the real service.</p></div>

@@ -148,6 +148,56 @@ Codex child processes, cancellable runs, and local dependency connections. The
 optional hosted gateway instead creates an isolated Vercel Sandbox per workflow
 and runs the same compiled Codex core there, with separate operator credentials.
 
+## Managed component service foundation
+
+The separate `src/service/` control plane exposes immutable component revisions
+through `/v1/components/:id/revisions/:revision/invoke` and a native-shaped JSON
+path. It is a long-lived Fastify process on loopback port 4318 by default.
+Operators invite free accounts and rotate bearer credentials through the
+account CLI; only credential hashes are persisted. Account packages and their
+revision history are isolated by bearer
+authentication.
+
+The service installs a pinned prerelease as `@xentropy/service-core` and stages
+it separately in `dist-service-core/` with `npm run build:service-core`. Its
+[provider information boundary](service-boundary.md) belongs to this managed
+component path. The local workflow platform retains its existing core dependency
+and staged artifact; introducing the service does not migrate those execution
+paths.
+
+An invocation validates the input/model/scenario and idempotency key, then
+atomically reserves one call against the calendar-UTC-month admission budget
+and daily/minute/concurrency limits. The free pilot permits 10 calls per account
+per month, 2 per day, 1 per minute, and one concurrent call; the default shared
+budget is 10 calls per day and one concurrent call. Approved models are configured
+by the operator through `XENTROPY_SERVICE_MODELS` or `CODEX_MODEL`; no approved
+model disables invocation. Every reserved attempt consumes quota even if execution
+later fails. Matching terminal replays return the retained result; in-progress
+and conflicting requests return 409. The same core runs simulation only in a
+fresh Vercel Sandbox microVM for each admitted component call. Real routing and
+simulated state are not executed by this path. Complete packages are capped at
+16 KiB and input at 8 KiB. Provisioning and execution have a 90-second total
+deadline; cleanup has a separate wait of up to 30 seconds.
+
+The owner-only JSON ledger stores component packages, reservations, terminal
+responses, and metadata. An exclusive process lock admits one owner per data
+directory. Graceful shutdown releases it; crash recovery requires an operator to
+confirm the owner has stopped before removing the stale lock. Recovered running
+calls become indeterminate with retained quota and no automatic execution retry.
+This requires a persistent volume and does not support stateless serverless
+instances, shared-store replicas, or durable queued execution.
+
+`GET /v1/plans` publishes the free pilot and subscriptions **Coming soon** with a
+contact link. `/v1/subscription` reports free-pilot access and quota, and
+`/v1/usage` returns account-scoped metadata without payloads. Provider capacity is
+operator-funded. Paid entitlements, public paid prices, payments, and
+resource/token currency billing are not implemented.
+This commercial control plane remains outside `@xentropy/core`. External
+evaluation harnesses can use revision-pinned endpoints, but the service does not
+provide an outer evaluation agent, stateful RL episodes, rewards, or a Gym API.
+See [service setup and API](sandbox-service.md) and
+[pricing research](sandbox-pricing-research.md).
+
 ## Phased plan
 
 | Phase | Deliverable and acceptance condition |

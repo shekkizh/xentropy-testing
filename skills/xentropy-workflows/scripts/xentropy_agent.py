@@ -2,6 +2,7 @@
 """Xentropy local and optional hosted agent client. Python standard library only."""
 
 import argparse
+import base64
 import getpass
 import http.cookiejar
 import json
@@ -12,6 +13,7 @@ import stat
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,6 +26,13 @@ DEFAULT_HOSTED_URL = "https://www.xentropy.tech"
 DEFAULT_HOSTED_CONFIG = Path.home() / ".config" / "xentropy" / "hosted-agent.json"
 HOSTED_TIMEOUT = 285
 MAX_RESPONSE = 8 * 1024 * 1024
+MAX_SERVICE_REQUEST = 16 * 1024 * 1024
+MAX_SERVICE_FILES = 8 * 1024 * 1024
+MAX_SERVICE_INSTRUCTIONS = 256 * 1024
+MAX_SERVICE_FILE_COUNT = 500
+SERVICE_ROUTE = "/api/service-workspaces"
+OMIT_DIRECTORIES = {".git", "node_modules", ".venv", "venv", "__pycache__", ".aws", ".ssh", ".config", ".codex", ".cache"}
+OMIT_FILES = {".git", ".codex", ".npmrc", ".netrc", ".pypirc", "credentials", "credentials.json", "credentials.ini", "secrets.json", "secrets.yaml", "secrets.yml", "id_rsa", "id_ed25519"}
 SECRETS = set()
 
 
@@ -78,15 +87,18 @@ class Client:
         if headers:
             values.update(headers)
         data = None if body is None else json.dumps(body).encode("utf-8")
+        service_request = path == SERVICE_ROUTE or path.startswith(SERVICE_ROUTE + "/")
         if data is not None:
-            if len(data) > 1024 * 1024:
-                raise ClientError("Request exceeds the runtime's 1 MiB limit.")
+            limit = MAX_SERVICE_REQUEST if service_request else 1024 * 1024
+            if len(data) > limit:
+                raise ClientError("Request exceeds the runtime's %d MiB limit." % (limit // (1024 * 1024)))
             values["Content-Type"] = "application/json"
         req = urllib.request.Request(self.origin + path, data=data, headers=values, method=method)
         try:
             with self.opener.open(req, timeout=timeout) as response:
-                result = response.read(MAX_RESPONSE + 1)
-                if len(result) > MAX_RESPONSE:
+                response_limit = MAX_SERVICE_REQUEST if service_request else MAX_RESPONSE
+                result = response.read(response_limit + 1)
+                if len(result) > response_limit:
                     raise ClientError("Runtime response exceeds the client limit.")
                 if raw:
                     return result
@@ -149,6 +161,70 @@ def load_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_regular_file(path, limit):
+    """Read bounded bytes and file mode without following a final symlink."""
+    if path.is_symlink():
+        raise ClientError("Symbolic links are not accepted in service intake: %s" % path)
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(descriptor, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ClientError("Service intake requires regular files: %s" % path)
+        if info.st_size > limit:
+            raise ClientError("Service intake exceeds its size limit at %s." % path)
+        content = handle.read(limit + 1)
+        if len(content) > limit:
+            raise ClientError("Service intake exceeds its size limit at %s." % path)
+        return content, info.st_mode
+
+
+def service_intake(name, instructions, directory, command=None):
+    """Bundle native source/context bytes; no service input/output schema needed."""
+    instructions_text = read_regular_file(instructions.expanduser(), MAX_SERVICE_INSTRUCTIONS)[0].decode("utf-8")
+    directory = directory.expanduser()
+    if directory.is_symlink() or not directory.is_dir():
+        raise ClientError("Service directory must be a real directory, not a symbolic link.")
+    files, seen, total = [], {}, 0
+    for current, folders, names in os.walk(directory, followlinks=False):
+        folders.sort()
+        names.sort()
+        for entry in folders + names:
+            if (Path(current) / entry).is_symlink():
+                raise ClientError("Symbolic links are not accepted in service intake: %s" % (Path(current) / entry))
+        folders[:] = [name for name in folders if name.lower() not in OMIT_DIRECTORIES]
+        for filename in names:
+            lower = filename.lower()
+            if (lower in OMIT_FILES or lower == ".env" or lower.startswith(".env.")
+                    or lower.endswith((".pem", ".key", ".p12", ".pfx"))):
+                continue
+            path = Path(current) / filename
+            relative = path.relative_to(directory).as_posix()
+            if "\\" in relative or any(ord(character) < 32 for character in relative):
+                raise ClientError("Unsupported service file path: %s" % relative)
+            # Avoid collisions when an export is used on a case-insensitive filesystem.
+            parts = relative.split("/")
+            for length in range(1, len(parts) + 1):
+                prefix = "/".join(parts[:length])
+                key = unicodedata.normalize("NFC", prefix).casefold()
+                if key in seen and seen[key] != prefix:
+                    raise ClientError("Service file paths collide: %s" % relative)
+                seen[key] = prefix
+            if len(files) >= MAX_SERVICE_FILE_COUNT:
+                raise ClientError("Service intake exceeds %d files." % MAX_SERVICE_FILE_COUNT)
+            content, mode = read_regular_file(path, MAX_SERVICE_FILES - total)
+            total += len(content)
+            entry = {"path": relative, "content": base64.b64encode(content).decode("ascii"), "encoding": "base64"}
+            if mode & 0o111:
+                entry["executable"] = True
+            files.append(entry)
+    body = {"name": name, "instructions": instructions_text, "files": files}
+    if command is not None:
+        if not command:
+            raise ClientError("--command needs an executable and optional arguments; place it last.")
+        body["command"] = command
+    return body
+
+
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--hosted", action="store_true", help="Use optional private-alpha hosted execution instead of a local runtime")
@@ -187,6 +263,22 @@ def parser():
     suite_status.add_argument("--wait", action="store_true")
     suite_status.add_argument("--timeout", type=int, default=600)
     sub.add_parser("cancel-tests", help="Cancel the active test suite")
+    sub.add_parser("service-list", help="List native service workspaces (local runtime)")
+    creating = sub.add_parser("service-create", help="Upload instructions and a native source/context directory; no JSON contracts required")
+    creating.add_argument("--name", required=True)
+    creating.add_argument("--instructions", type=Path, required=True, help="UTF-8 instructions file")
+    creating.add_argument("--directory", type=Path, required=True, help="Directory containing source, documents, tests, and binary fixtures")
+    creating.add_argument("--command", dest="execution_command", nargs=argparse.REMAINDER, help="Optional executable and arguments; put this option last")
+    for action in ("prepare", "run", "status", "cancel", "export"):
+        service = sub.add_parser("service-" + action, help=action.capitalize() + " a local native service workspace")
+        service.add_argument("workspace_id")
+        if action in ("prepare", "run", "status"):
+            service.add_argument("--wait", action="store_true")
+            service.add_argument("--timeout", type=int, default=600)
+        if action == "prepare":
+            service.add_argument("--model", help="Selected model, or runtime-configured default")
+        if action == "export":
+            service.add_argument("--output", type=Path, required=True, help="New file for the complete workspace archive")
     return result
 
 
@@ -195,6 +287,8 @@ def hosted_path(route):
 
 
 def hosted_main(args, path, config, client):
+    if args.command.startswith("service-"):
+        raise ClientError("Native service workspaces require a local runtime. Hosted alpha supports only the structured workflow executor.")
     if args.command in ("import", "export", "status", "cases", "save-cases", "run-tests", "test-status", "cancel-tests"):
         raise ClientError("Hosted execution is stateless: there is no saved workspace or run history. Submit run --workspace bundle.json and retain its returned evidence; use the builder for import/export.")
     if args.command == "register":
@@ -270,6 +364,49 @@ def wait_for_run(client, run, timeout, route="/api/runs/"):
     return 0 if run.get("state") == "passed" else 2
 
 
+def wait_for_service(client, workspace, timeout):
+    deadline = time.monotonic() + timeout
+    while workspace.get("state") in ("preparing", "running"):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            emit({"state": "polling-timeout", "workspace": workspace,
+                  "message": "Work remains active. Use service-status with its ID to continue."})
+            return 3
+        time.sleep(min(2, remaining))
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            workspace = client.request(SERVICE_ROUTE + "/" + urllib.parse.quote(workspace["id"], safe=""), timeout=min(30, remaining))
+    if workspace.get("state") not in ("draft", "ready", "passed", "failed", "cancelled"):
+        raise ClientError("Runtime returned an unknown service workspace state.")
+    emit(workspace)
+    return 2 if workspace["state"] in ("failed", "cancelled") else 0
+
+
+def service_main(args, client):
+    if args.command == "service-list":
+        emit(client.request(SERVICE_ROUTE))
+        return 0
+    if args.command == "service-create":
+        body = service_intake(args.name, args.instructions, args.directory, args.execution_command)
+        emit(client.request(SERVICE_ROUTE, "POST", body))
+        return 0
+    route = SERVICE_ROUTE + "/" + urllib.parse.quote(args.workspace_id, safe="")
+    if args.command == "service-export":
+        write_private(args.output.expanduser(), client.request(route + "/export"))
+        emit({"exported": str(args.output)})
+        return 0
+    if args.command == "service-status":
+        workspace = client.request(route)
+    else:
+        action = args.command[len("service-"):]
+        body = {"model": args.model} if action == "prepare" and args.model else {}
+        workspace = client.request(route + "/" + action, "POST", body)
+    if getattr(args, "wait", False):
+        return wait_for_service(client, workspace, args.timeout)
+    emit(workspace)
+    return 0
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     if getattr(args, "timeout", None) is not None and not 1 <= args.timeout <= 600:
@@ -310,6 +447,8 @@ def main(argv=None):
         return 0
     if not config:
         raise ClientError("No saved credential. Register this agent first.")
+    if args.command.startswith("service-"):
+        return service_main(args, client)
     if args.command == "models":
         emit(client.request("/api/models"))
     elif args.command == "profile":

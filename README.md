@@ -1,30 +1,30 @@
 # Xentropy
 
-Turn a component specification into a callable API, then test a workflow before
-every dependency is available. Each component has a JSON contract and selected
-context files. Its runtime can invoke real software, ask Codex to simulate the
-operation, or fall back to Codex when an explicitly permitted upstream failure
-occurs.
+Use a coding agent, instructions, and existing files to simulate a service or
+component while testing a complete system. **Service workspaces** keep source,
+documents, fixtures, and native clients together. Codex prepares runnable code;
+you inspect it and run it locally. No input/output schema is required.
 
-The smallest unit is a **stateless JSON operation**, exposed through both a
-native HTTP endpoint and a generic invocation API. The local UI lets humans
-compose workflows; coding agents can use the same APIs.
+Start at **`/services`**. Describe the behavior, attach files or a folder, and
+create a workspace. Choose a model, select **Prepare with Codex**, inspect the
+generated files, then **Run workspace**. The generated `run.sh` can start a
+service, run existing tests, or orchestrate several components. Clients connect
+directly, so HTTP methods, RPC framing, CBOR, and other payload formats belong to
+the service implementation rather than a JSON conversion layer.
 
-The public website includes a **drag-and-drop flow builder**, the recorded live
-examples, and a downloadable Codex skill/plugin. Browser drafts stay on the
-user's device until explicitly exported or run. The local runtime supports
-ChatGPT/Codex login, user-selected models, agent registration, and atomic workspace
-imports. The optional hosted adapter runs the **same Codex core** inside Vercel
-Sandbox; it is disabled until an operator configures access and credentials.
+Browser drafts can be exported and imported into the local platform. Preparation
+and execution require that local runtime; the optional hosted sandbox and
+standalone public core still support the existing JSON contract workflows only.
+Run executes trusted workspace code on your machine with local network access.
+See [service workspace setup and API](docs/service-workspaces.md).
 
-The reusable [Xentropy core](https://github.com/shekkizh/xentropy-core) is a
-separate public package under Apache-2.0. Anyone can install it, validate an
-exported workspace, and run it with their own Codex login. This platform and its
-demos remain in this private repository and consume that package. See [core
-installation and separation](docs/core.md), [architecture and phased plan](docs/architecture.md),
+The [Xentropy core](https://github.com/shekkizh/xentropy-core) remains a separate
+Apache-2.0 package for the contract-based workflow path. This private platform
+provides the service workspace UI, agent integration, persistence, and local
+execution. See [architecture](docs/architecture.md), [core installation](docs/core.md),
 and [hosting/access](docs/hosting.md).
 
-## Build a flow
+## Existing JSON contract flows
 
 For a complete creation → local export → execution walkthrough, run `npm run demo`.
 It opens separate browser and local-runtime builders with isolated demo data.
@@ -49,11 +49,17 @@ the sanitized evidence is included in the public recorded examples.
 
 ## Coding agents
 
-Fetch `/resources/skill.md`, or install the downloadable skill-only Codex plugin
+Use the service workspace API to supply a plain-language brief and selected files
+in their original formats, prepare the workspace, and inspect or run its command.
+The [service guide](docs/service-workspaces.md) documents this local path. The
+JSON control envelope preserves file bytes; it does not require JSON service
+requests, JSON responses, or authored schemas.
+
+Fetch the shared `/resources/skill.md`, or install the downloadable skill-only Codex plugin
 from `/agents`. The Python standard-library helper registers an agent against the
 local runtime and stores its token outside the repository with owner-only access.
-The same helper imports a workspace, selects a model, starts a run, and inspects
-its trace. Authentication tokens are hashed at rest on the runtime and revocable.
+Use its `service-create`, `service-prepare`, and `service-run` commands for native
+service workspaces. It also supports imports and runs for existing contract flows. Authentication tokens are hashed at rest on the runtime and revocable.
 No plugin-store publication or source-code access is required to download the
 integration instructions. See [the API reference](skills/xentropy-workflows/references/api.md).
 
@@ -114,7 +120,7 @@ npx codex login
 npm run start:local
 ```
 
-Open **http://127.0.0.1:4317/builder** (or `/` for the original lab). `start:local` sets `XENTROPY_CODEX_AUTH=cli` and
+Open **http://127.0.0.1:4317/services** (or `/builder` for JSON flows and `/` for account settings). `start:local` sets `XENTROPY_CODEX_AUTH=cli` and
 uses this machine's Codex CLI authentication. The simulation adapter ignores user
 configuration and starts ephemeral sessions: set `CODEX_MODEL` to explicitly
 select a model; otherwise Codex uses its built-in default. A model saved in your
@@ -125,9 +131,10 @@ CODEX_MODEL=<model-id> npm run start:local
 ```
 
 Alternatively, **`npm start` remains the default ChatGPT authorization flow**.
-Open the same local URL, choose **Continue with ChatGPT**, authorize **Use your
+Open `/` for account settings, choose **Continue with ChatGPT**, authorize **Use your
 ChatGPT plan**, select an available model, and run a workflow. This mode uses
-app-specific authorization and Codex app-server, separately from CLI login.
+app-specific authorization for service preparation and contract simulation,
+separately from CLI login.
 Successful sign-in alone does not establish inference access; the account must
 authorize plan usage. Usage shares that account's limits.
 
@@ -176,7 +183,7 @@ the bundled inventory service as required. You can also toggle that service
 manually. The selection does not supply response fixtures to Codex. An expected
 shipping error passes its experiment without claiming that checkout succeeded.
 
-## Component boundary
+## Existing JSON component boundary
 
 A `component.json` declares an ID/version, one native POST operation, JSON Schema
 for input and each supported response status, context files, optional scenarios,

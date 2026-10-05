@@ -16,6 +16,9 @@ import { AgentRegistry } from './agents.js';
 import { importWorkspace, validateBundle, type WorkspaceBundle } from './workspaces.js';
 import { baseWorkflow, validateBench, validateCases, resolveCase, type BenchWorkflow, type TestCase } from './test-bench.js';
 import { inventoryService } from '../../examples/inventory/service.js';
+import { ServiceWorkspaceManager } from './service-workspaces.js';
+import { CodexWorkspaceAgent } from './service-agent.js';
+import { serviceRoutes } from './service-routes.js';
 
 export interface TestRunRecord {
   id: string; name: string; state: RunRecord['state']; startedAt: string; finishedAt?: string; workflow: BenchWorkflow; model?: string;
@@ -60,6 +63,9 @@ export async function createPlatform(options: { directory: string; port: number;
   const cookie = randomBytes(32).toString('hex');
   const csrf = randomBytes(32).toString('hex');
   const auth = new AuthManager(directory); await auth.init();
+  const services = new ServiceWorkspaceManager(join(directory, 'service-workspaces'));
+  cleanup = () => services.close();
+  await services.init();
   const agents = new AgentRegistry(directory); await agents.init();
   const catalog = new Catalog(join(directory, 'components')); await catalog.init();
   const workflowFile = join(directory, 'workflow.json');
@@ -89,7 +95,7 @@ export async function createPlatform(options: { directory: string; port: number;
   let active: { controller: AbortController; done?: Promise<void>; id: string } | undefined;
   let busy = false;
   let real = await inventoryService();
-  cleanup = async () => { active?.controller.abort(); try { await active?.done; } finally { await real.close(); } };
+  cleanup = async () => { active?.controller.abort(); try { await active?.done; } finally { try { await services.close(); } finally { await real.close(); } } };
   let realAddress = await real.listen({ host: '127.0.0.1', port: 0 });
   let realRunning = true;
   const existing = await catalog.ids();
@@ -141,7 +147,7 @@ export async function createPlatform(options: { directory: string; port: number;
     if (!request.url.startsWith('/api/')) return;
     if (request.method === 'GET' && request.url === '/api/register') return;
     const agent = agents.authenticate(request.headers.authorization);
-    if (agent && /^\/api\/(components|workflow|test-cases|test-runs|workspaces|runs|native|models|agents\/me|capabilities)(\/|\?|$)/.test(request.url)) {
+    if (agent && /^\/api\/(components|workflow|test-cases|test-runs|workspaces|service-workspaces|runs|native|models|agents\/me|capabilities)(\/|\?|$)/.test(request.url)) {
       if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ error: 'Unexpected request origin.' });
       return;
     }
@@ -160,6 +166,11 @@ export async function createPlatform(options: { directory: string; port: number;
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
     return reply.type('text/html').send(await readFile(new URL('../../web/builder.html', import.meta.url), 'utf8'));
   });
+  for (const path of ['/services', '/services/']) app.get(path, async (_request, reply) => {
+    reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
+    return reply.type('text/html').send(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8'));
+  });
+  for (const [name, contentType] of [['services.js', 'text/javascript'], ['services.css', 'text/css']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
   for (const [name, contentType] of [['app.js', 'text/javascript'], ['style.css', 'text/css'], ['theme.css', 'text/css'], ['builder.js', 'text/javascript'], ['builder.css', 'text/css'], ['legal.css', 'text/css'], ['site-footer.js', 'text/javascript'], ['favicon.svg', 'image/svg+xml']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
   for (const page of ['terms', 'privacy']) {
     for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/${page}.html`, import.meta.url), 'utf8')));
@@ -188,11 +199,24 @@ export async function createPlatform(options: { directory: string; port: number;
   app.get('/resources/xentropy_agent.py', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/scripts/xentropy_agent.py', import.meta.url), 'utf8')));
   app.get('/resources/skill.md', async (_request, reply) => reply.type('text/plain').send((await readFile(new URL('../../skills/xentropy-workflows/SKILL.md', import.meta.url), 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)')));
   app.get('/resources/api-reference.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/references/api.md', import.meta.url), 'utf8')));
+  app.get('/resources/service-workspaces.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../docs/service-workspaces.md', import.meta.url), 'utf8')));
   app.get('/templates.json', async () => templateLibrary());
+  app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, sandbox: SANDBOX_POLICY, modelSelection: 'user', billing: false, serviceWorkspaces: { path: '/api/service-workspaces', setup: 'instructions-and-files', execution: 'trusted-local-process', traffic: 'direct-native-interfaces', schemasRequired: false, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024, maxInstructionsBytes: 256 * 1024, timeoutMs: 1800000, prepareTimeoutMs: 600000 }, testBench: { maxCases: 50, execution: 'sequential', cases: '/api/test-cases', runs: '/api/test-runs' }, workspaceFormat: { format: 'xentropy-workspace', version: 1 } }));
+  serviceRoutes(app, services, async requestedModel => {
+    const model = requestedModel && requestedModel !== 'codex-default' ? requestedModel : configuredModel;
+    if (cliAuth) return new CodexWorkspaceAgent({ model });
+    if (!model) throw new AuthError('Select a model for service preparation.');
+    const token = await auth.token(auth.activeAccount());
+    return new CodexWorkspaceAgent({ model, useCliAuth: false, env: { XENTROPY_ACCESS_TOKEN: token }, config: {
+      model_provider: 'openai_chatgpt_plan', model_providers: { openai_chatgpt_plan: {
+        name: 'ChatGPT plan', base_url: 'https://api.openai.com/v1', env_key: 'XENTROPY_ACCESS_TOKEN',
+        wire_api: 'responses', requires_openai_auth: false, supports_websockets: false,
+      } },
+    } });
+  });
   for (const path of ['/sandbox', '/sandbox/', '/sandbox/index.html']) app.get(path, async (_request, reply) => reply.type('text/html').send((await readFile(new URL('../../resources/sandbox.html', import.meta.url), 'utf8')).replace('href="/style.css"', 'href="/showcase.css"')));
   app.get('/sandbox.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../resources/sandbox.css', import.meta.url), 'utf8')));
   for (const name of ['sandbox-service', 'service-boundary']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
-  app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, sandbox: SANDBOX_POLICY, modelSelection: 'user', billing: false, testBench: { maxCases: 50, execution: 'sequential', cases: '/api/test-cases', runs: '/api/test-runs' }, workspaceFormat: { format: 'xentropy-workspace', version: 1 } }));
   app.get('/api/usage', async () => ({ scope: 'this-local-workspace', registeredAgents: agents.list().filter(a => !a.revokedAt).length, retainedRuns: runs.length, retention: 100, passedRuns: runs.filter(r => r.state === 'passed').length, mixedRuns: runs.filter(r => r.workflow.steps.some(s => s.mode === 'real') && r.workflow.steps.some(s => s.mode !== 'real')).length, fallbackSteps: runs.flatMap(r => Object.values(r.steps)).filter(s => s.result?.trace.fallbackReason).length, billing: false }));
   app.get('/api/register', async () => ({ name: 'Xentropy', version: 1, execution: 'local-codex', registration: { method: 'POST', path: '/api/register', fields: { name: '2–64 lowercase letters, numbers, hyphens' }, session: 'GET /builder, then GET /api/bootstrap with its cookie. Send x-xentropy-csrf for registration.' }, skill: '/resources/skill.md', api: '/resources/api-reference.md', workspaceFormat: 'xentropy-workspace', billing: false }));
   app.post<{ Body: { name: string } }>('/api/register', async ({ body }, reply) => {

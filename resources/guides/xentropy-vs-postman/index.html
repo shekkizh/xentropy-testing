@@ -15,23 +15,24 @@
 <script src="/site-footer.js" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs Postman: agent responses and API mocks", "item": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}, {"@type": "Article", "headline": "Xentropy vs Postman: agent responses and API mocks", "description": "Compare Xentropy and Postman for dependency simulation and workflow testing, including agent authoring, state, repeatability, and current limits.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-postman/"}]}</script></head>
 
-<body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/builder">Open the platform ↗</a></nav>
+<body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/services">Open the platform ↗</a></nav>
 </header>
 <main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
 <header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
 <h1>Xentropy vs Postman: agent responses and API mocks</h1>
 <p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
 </header>
-<p class="answer"><strong>Xentropy and Postman overlap in API simulation and connected testing.</strong> Xentropy uses an agent during each simulated service invocation. Postman’s documented JavaScript mocks execute handlers that can serve examples, compute responses, and maintain state. Its Agent Mode can help create those handlers.</p>
+<p class="source-note"><strong>Scope:</strong> This comparison describes Xentropy’s existing JSON contract workflows. For the default setup, use <a href="/services">local service workspaces</a>: a coding agent prepares runnable software from instructions and files, and your clients use its native interfaces. That path requires no input/output schemas; protocol and state behavior depend on the supplied or generated code.</p>
+<p class="answer"><strong>Xentropy and Postman overlap in API simulation and connected testing.</strong> Xentropy’s contract workflow path uses an agent during each simulated service invocation. Postman’s documented JavaScript mocks execute handlers that can serve examples, compute responses, and maintain state. Its Agent Mode can help create those handlers.</p>
 <section><h2>Does Postman already test workflows?</h2>
 <p>Yes. Postman is not limited to static input/output examples. It documents agent-assisted mock creation, stateful behavior, and multi-step workflows. Its Simulator, currently documented as beta, combines dependency conditions such as errors, delays, and rate limits. <a href="https://learning.postman.com/docs/design-apis/mock-apis/local-mock-servers/">JavaScript mock documentation</a>; <a href="https://learning.postman.com/docs/design-apis/simulate-conditions/">Simulator documentation</a>.</p>
 </section>
 <div class="table-scroll" role="region" aria-label="Capability comparison" tabindex="0"><table><caption>Published capabilities reviewed October 5, 2026</caption>
-<thead><tr><th scope="col">Question</th><th scope="col">Xentropy today</th><th scope="col">Postman</th></tr>
+<thead><tr><th scope="col">Question</th><th scope="col">Xentropy contract flows</th><th scope="col">Postman</th></tr>
 </thead>
 <tbody><tr><th scope="row">What produces the response?</th><td>A model interprets the request using the supplied schemas and service context.</td><td>JavaScript handlers and saved examples in its documented mock runtime.</td></tr>
 <tr><th scope="row">Where does AI help?</th><td>The agent participates in simulated response execution.</td><td>Agent Mode can generate and edit mocks, including from repository endpoints.</td></tr>
-<tr><th scope="row">Can behavior span requests?</th><td>Current service simulations are stateless; workflow bindings carry outputs between steps.</td><td>Mock scripts can persist data with pm.state.</td></tr>
+<tr><th scope="row">Can behavior span requests?</th><td>Contract simulations are stateless; workflow bindings carry outputs between steps.</td><td>Mock scripts can persist data with pm.state.</td></tr>
 <tr><th scope="row">What about failure conditions?</th><td>Declare modeled conditions and check the resulting JSON/status in a sequential flow.</td><td>Simulator coordinates errors, delays, rate limits, and chaos across mocks.</td></tr>
 <tr><th scope="row">What must you validate?</th><td>Output variation, rule fidelity, model latency and inference cost.</td><td>The correctness of mock handlers and their configured scenarios.</td></tr>
 </tbody>
@@ -40,7 +41,7 @@
 <p><strong>Choose Postman</strong> when your team already works with collections and wants API testing plus explicit mock implementations and state. <strong>Evaluate Xentropy</strong> when the missing dependency’s behavior is described in rules or selected code and you want to explore input variations without first writing all response handlers.</p>
 <p>That potential reduction in authoring work is a hypothesis to measure. A model call introduces latency, cost, and output variation. We have not published a head-to-head benchmark showing Xentropy is faster, cheaper, or more accurate.</p>
 </section>
-<section><h2>What Xentropy can do today</h2>
+<section><h2>What the contract workflow path supports</h2>
 <p>Define a stateless JSON operation with input and response schemas and selected service context. The core calls a Codex agent to produce a response for each simulated invocation. A sequential workflow can mix real APIs and simulated steps, bind earlier outputs to later inputs, and check status, schemas, response fields, and execution source.</p>
 <p>Persistent service state, concurrent execution, and transport-level retry testing need additional infrastructure. Schema validity does not prove business correctness. See the <a href="https://github.com/shekkizh/xentropy-core/tree/v0.1.0">published open-source core</a> and <a href="/#experiment">recorded workflow examples</a>.</p>
 </section>
@@ -49,7 +50,7 @@
 </section>
 <aside class="next-step"><h2>Start with one blocked workflow.</h2>
 <p>Describe the missing service, connect the steps, and check the outcome.</p>
-<a href="/builder">Build a workflow →</a> · <a href="/resources/">All resources</a></aside>
+<a href="/services">Start a service workspace →</a> · <a href="/builder">JSON flow builder</a> · <a href="/resources/">All resources</a></aside>
 </article>
 </main>
 <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>

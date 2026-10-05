@@ -13,17 +13,17 @@
 <body>
   <header class="app-header">
     <a class="brand" href="/" aria-label="Xentropy home"><span class="brand-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
-    <nav class="top-nav" aria-label="Primary navigation"><a href="/builder" aria-current="page">Flow builder</a><a href="/agents">For agents</a><a href="/">Overview</a></nav>
+    <nav class="top-nav" aria-label="Primary navigation"><a href="/services">Service workspaces</a><a href="/builder" aria-current="page">JSON flow builder</a><a href="/agents">For agents</a><a href="/">Overview</a></nav>
     <div class="header-actions"><span class="save-state" id="save-state" role="status">Loading workspace…</span><button class="button" id="import-workspace">Import</button><button class="button" id="export-workspace">Export workspace <span aria-hidden="true">↓</span></button><button class="button primary" id="run-workflow">Run flow <span aria-hidden="true">↗</span></button></div>
   </header>
   <div class="environment-bar"><div><span class="status-dot" aria-hidden="true"></span><strong id="environment-label">Browser workspace</strong><span class="environment-detail" id="environment-detail">Your draft stays on this device.</span></div><button class="text-button" id="runtime-help">How to run <span aria-hidden="true">↗</span></button></div>
   <main class="workspace" id="workspace" aria-busy="true">
     <aside class="library" aria-labelledby="library-title">
       <div class="panel-heading"><div><span class="eyebrow">LIBRARY</span><h2 id="library-title">Components <span class="count" id="component-count">0</span></h2></div><button id="create-component" class="icon-button" aria-label="Create component">+</button></div>
-      <p class="panel-intro">Add a component, then configure its inputs and implementation.</p>
+      <p class="panel-intro"><a href="/services"><strong>Start from instructions and files →</strong></a><br>Use a service workspace for native clients, REST, RPC, and binary payloads. This builder edits existing JSON contract flows.</p>
       <label class="search-label"><span aria-hidden="true">⌕</span><input type="search" id="component-search" placeholder="Find a component" aria-label="Find a component"></label>
       <div class="component-library" id="component-library"></div>
-      <button class="button create-button" id="create-component-bottom">+ Create from context</button>
+      <button class="button create-button" id="create-component-bottom">+ Create JSON component</button>
       <div class="library-footer"><span class="small-icon" aria-hidden="true">◇</span><strong>Simulation context</strong><p>Add contracts, docs, and example data. Codex simulates behavior from that context.</p><a href="/agents">Build with a coding agent <span aria-hidden="true">↗</span></a></div>
     </aside>
     <section class="flow-panel" aria-label="Workflow canvas">

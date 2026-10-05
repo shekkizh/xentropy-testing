@@ -5,6 +5,7 @@ import { hostedSandboxConfigured } from '../hosting/vercel.js';
 import { createService } from './server.js';
 import { ServiceStore } from './store.js';
 import { servicePlan } from './plans.js';
+import { serviceSandboxAuthentication } from './config.js';
 
 const directory = process.env.XENTROPY_SERVICE_DATA_DIR ? resolve(process.env.XENTROPY_SERVICE_DATA_DIR) : join(homedir(), '.config', 'xentropy-service');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { name: { type: 'string' }, plan: { type: 'string' }, account: { type: 'string' } } });
@@ -13,7 +14,15 @@ if (command === 'serve') {
   const port = Number(process.env.PORT ?? 4318);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('PORT must be between 1024 and 65535.');
   const allowedModels = (process.env.XENTROPY_SERVICE_MODELS ?? process.env.CODEX_MODEL ?? '').split(',').map(model => model.trim()).filter(Boolean);
-  const app = await createService({ directory, allowedModels, hosted: { enabled: hostedSandboxConfigured(), apiKey: process.env.CODEX_API_KEY, coreDirectory: join(process.cwd(), 'dist-core'), componentCoreDirectory: join(process.cwd(), 'dist-service-core') } });
+  const { sandboxCredentials, sandboxAvailable } = serviceSandboxAuthentication();
+  const browserOrigins = (process.env.XENTROPY_SERVICE_BROWSER_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean);
+  const approvedDomains = (process.env.XENTROPY_SERVICE_DOMAINS ?? '').split(',').map(domain => domain.trim()).filter(Boolean);
+  const app = await createService({ directory, allowedModels, browserOrigins, allowLocalBrowserOrigins: process.env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1',
+    hosted: { enabled: hostedSandboxConfigured() && sandboxAvailable, apiKey: process.env.CODEX_API_KEY, sandboxCredentials,
+      coreDirectory: join(process.cwd(), 'dist-core'), componentCoreDirectory: join(process.cwd(), 'dist-service-core') },
+    workspaces: { enabled: process.env.XENTROPY_SERVICE_WORKSPACES === '1' && sandboxAvailable, apiKey: process.env.CODEX_API_KEY,
+      trustedPreparation: process.env.XENTROPY_SERVICE_TRUSTED_PREPARATION === '1',
+      artifactDirectory: join(process.cwd(), 'dist-service-workspace'), approvedDomains, sandboxCredentials } });
   try { await app.listen({ port, host: process.env.XENTROPY_SERVICE_HOST ?? '127.0.0.1' }); }
   catch (error) { await app.close(); throw error; }
   console.log(`Xentropy component service → port ${port}. Free pilot only; subscriptions coming soon.`);

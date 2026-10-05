@@ -17,6 +17,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import warnings
 
 DEFAULT_URL = "http://127.0.0.1:4317"
@@ -24,6 +25,7 @@ DEFAULT_CONFIG = Path.home() / ".config" / "xentropy" / "agent.json"
 # Connect directly: the public apex origin redirects, and credentials must not.
 DEFAULT_HOSTED_URL = "https://www.xentropy.tech"
 DEFAULT_HOSTED_CONFIG = Path.home() / ".config" / "xentropy" / "hosted-agent.json"
+DEFAULT_SERVICE_CONFIG = Path.home() / ".config" / "xentropy" / "service-agent.json"
 HOSTED_TIMEOUT = 285
 MAX_RESPONSE = 8 * 1024 * 1024
 MAX_SERVICE_REQUEST = 16 * 1024 * 1024
@@ -31,6 +33,7 @@ MAX_SERVICE_FILES = 8 * 1024 * 1024
 MAX_SERVICE_INSTRUCTIONS = 256 * 1024
 MAX_SERVICE_FILE_COUNT = 500
 SERVICE_ROUTE = "/api/service-workspaces"
+REMOTE_SERVICE_ROUTE = "/v1/workspaces"
 OMIT_DIRECTORIES = {".git", "node_modules", ".venv", "venv", "__pycache__", ".aws", ".ssh", ".config", ".codex", ".cache"}
 OMIT_FILES = {".git", ".codex", ".npmrc", ".netrc", ".pypirc", "credentials", "credentials.json", "credentials.ini", "secrets.json", "secrets.yaml", "secrets.yml", "id_rsa", "id_ed25519"}
 SECRETS = set()
@@ -60,7 +63,7 @@ def redact(value):
     text = str(value)
     for secret in sorted(SECRETS, key=len, reverse=True):
         text = text.replace(secret, "[redacted]")
-    return re.sub(r"xenh?_[A-Za-z0-9_.-]+", "[redacted]", text)
+    return re.sub(r"(?:xenh?_|xent_s_)[A-Za-z0-9_.-]+", "[redacted]", text)
 
 
 def emit(value):
@@ -79,7 +82,8 @@ class Client:
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def request(self, path, method="GET", body=None, headers=None, timeout=30, raw=False):
-        if not path.startswith("/api/") and path != "/builder":
+        managed = path in ("/v1/capabilities", "/v1/subscription", "/v1/usage", REMOTE_SERVICE_ROUTE) or path.startswith(REMOTE_SERVICE_ROUTE + "/")
+        if not path.startswith("/api/") and path != "/builder" and not managed:
             raise ClientError("Unsupported runtime path.")
         values = {"Accept": "application/json"}
         if self.token:
@@ -87,7 +91,7 @@ class Client:
         if headers:
             values.update(headers)
         data = None if body is None else json.dumps(body).encode("utf-8")
-        service_request = path == SERVICE_ROUTE or path.startswith(SERVICE_ROUTE + "/")
+        service_request = any(path == route or path.startswith(route + "/") for route in (SERVICE_ROUTE, REMOTE_SERVICE_ROUTE))
         if data is not None:
             limit = MAX_SERVICE_REQUEST if service_request else 1024 * 1024
             if len(data) > limit:
@@ -125,7 +129,9 @@ def read_config(path):
     config = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(config, dict) or not isinstance(config.get("hosted", False), bool):
         raise ClientError("Invalid agent credential file.")
-    prefix = "xenh_" if config.get("hosted", False) else "xen_"
+    if not isinstance(config.get("service", False), bool) or config.get("service", False) and config.get("hosted", False):
+        raise ClientError("Invalid agent credential file.")
+    prefix = "xent_s_" if config.get("service", False) else "xenh_" if config.get("hosted", False) else "xen_"
     if not str(config.get("token", "")).startswith(prefix):
         raise ClientError("Invalid agent credential file.")
     SECRETS.add(config["token"])
@@ -227,11 +233,14 @@ def service_intake(name, instructions, directory, command=None):
 
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument("--hosted", action="store_true", help="Use optional private-alpha hosted execution instead of a local runtime")
+    modes = result.add_mutually_exclusive_group()
+    modes.add_argument("--hosted", action="store_true", help="Use the legacy private-alpha structured workflow gateway")
+    modes.add_argument("--service", action="store_true", help="Use the managed hosted native service runtime")
     result.add_argument("--base-url", default=os.environ.get("XENTROPY_URL"), help="Runtime origin; otherwise saved origin or 127.0.0.1:4317")
     result.add_argument("--config", type=Path, help="Credential path outside the repository; hosted and local defaults are separate")
     sub = result.add_subparsers(dest="command", required=True)
     sub.add_parser("discover", help="Read public runtime discovery")
+    sub.add_parser("connect", help="Save an operator-issued managed service credential from the environment or hidden prompt")
     registration = sub.add_parser("register", help="Register locally, or with a private invitation when --hosted")
     registration.add_argument("--name", required=True)
     sub.add_parser("profile", help="Read current agent identity and runtime capabilities")
@@ -263,20 +272,22 @@ def parser():
     suite_status.add_argument("--wait", action="store_true")
     suite_status.add_argument("--timeout", type=int, default=600)
     sub.add_parser("cancel-tests", help="Cancel the active test suite")
-    sub.add_parser("service-list", help="List native service workspaces (local runtime)")
+    sub.add_parser("service-list", help="List native service workspaces")
     creating = sub.add_parser("service-create", help="Upload instructions and a native source/context directory; no JSON contracts required")
     creating.add_argument("--name", required=True)
     creating.add_argument("--instructions", type=Path, required=True, help="UTF-8 instructions file")
     creating.add_argument("--directory", type=Path, required=True, help="Directory containing source, documents, tests, and binary fixtures")
     creating.add_argument("--command", dest="execution_command", nargs=argparse.REMAINDER, help="Optional executable and arguments; put this option last")
     for action in ("prepare", "run", "status", "cancel", "export"):
-        service = sub.add_parser("service-" + action, help=action.capitalize() + " a local native service workspace")
+        service = sub.add_parser("service-" + action, help=action.capitalize() + " a native service workspace")
         service.add_argument("workspace_id")
         if action in ("prepare", "run", "status"):
             service.add_argument("--wait", action="store_true")
             service.add_argument("--timeout", type=int, default=600)
         if action == "prepare":
             service.add_argument("--model", help="Selected model, or runtime-configured default")
+        if action in ("prepare", "run"):
+            service.add_argument("--idempotency-key", help="Managed service only: reuse this key to recover the same operation without allocating again")
         if action == "export":
             service.add_argument("--output", type=Path, required=True, help="New file for the complete workspace archive")
     return result
@@ -288,7 +299,7 @@ def hosted_path(route):
 
 def hosted_main(args, path, config, client):
     if args.command.startswith("service-"):
-        raise ClientError("Native service workspaces require a local runtime. Hosted alpha supports only the structured workflow executor.")
+        raise ClientError("Native service workspaces require a local runtime or --service with a managed runtime origin. --hosted supports only the structured workflow executor.")
     if args.command in ("import", "export", "status", "cases", "save-cases", "run-tests", "test-status", "cancel-tests"):
         raise ClientError("Hosted execution is stateless: there is no saved workspace or run history. Submit run --workspace bundle.json and retain its returned evidence; use the builder for import/export.")
     if args.command == "register":
@@ -364,7 +375,7 @@ def wait_for_run(client, run, timeout, route="/api/runs/"):
     return 0 if run.get("state") == "passed" else 2
 
 
-def wait_for_service(client, workspace, timeout):
+def wait_for_service(client, workspace, timeout, service_route=SERVICE_ROUTE):
     deadline = time.monotonic() + timeout
     while workspace.get("state") in ("preparing", "running"):
         remaining = deadline - time.monotonic()
@@ -375,22 +386,23 @@ def wait_for_service(client, workspace, timeout):
         time.sleep(min(2, remaining))
         remaining = deadline - time.monotonic()
         if remaining > 0:
-            workspace = client.request(SERVICE_ROUTE + "/" + urllib.parse.quote(workspace["id"], safe=""), timeout=min(30, remaining))
+            workspace = client.request(service_route + "/" + urllib.parse.quote(workspace["id"], safe=""), timeout=min(30, remaining))
     if workspace.get("state") not in ("draft", "ready", "passed", "failed", "cancelled"):
         raise ClientError("Runtime returned an unknown service workspace state.")
     emit(workspace)
     return 2 if workspace["state"] in ("failed", "cancelled") else 0
 
 
-def service_main(args, client):
+def service_main(args, client, remote=False):
+    service_route = REMOTE_SERVICE_ROUTE if remote else SERVICE_ROUTE
     if args.command == "service-list":
-        emit(client.request(SERVICE_ROUTE))
+        emit(client.request(service_route))
         return 0
     if args.command == "service-create":
         body = service_intake(args.name, args.instructions, args.directory, args.execution_command)
-        emit(client.request(SERVICE_ROUTE, "POST", body))
+        emit(client.request(service_route, "POST", body))
         return 0
-    route = SERVICE_ROUTE + "/" + urllib.parse.quote(args.workspace_id, safe="")
+    route = service_route + "/" + urllib.parse.quote(args.workspace_id, safe="")
     if args.command == "service-export":
         write_private(args.output.expanduser(), client.request(route + "/export"))
         emit({"exported": str(args.output)})
@@ -400,10 +412,75 @@ def service_main(args, client):
     else:
         action = args.command[len("service-"):]
         body = {"model": args.model} if action == "prepare" and args.model else {}
+        if remote and action in ("prepare", "run"):
+            if action == "prepare" and not args.model:
+                raise ClientError("Managed preparation requires --model from the runtime's approved models.")
+            key = args.idempotency_key or str(uuid.uuid4())
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}", key):
+                raise ClientError("Use an 8–128 character Idempotency-Key of letters, digits, _, ., :, or -.")
+            print("Operation key %s. If the outcome is unknown, retry the same command with --idempotency-key %s." % (key, key), file=sys.stderr)
+            result = client.request(route + "/" + action, "POST", body, {"Idempotency-Key": key}, timeout=HOSTED_TIMEOUT)
+            workspace = result.get("record", {})
+            if workspace.get("state") not in ("ready", "passed", "failed", "cancelled"):
+                raise ClientError("Managed execution did not return terminal workspace evidence. Retain the operation key.")
+            emit(result)
+            return 2 if workspace["state"] in ("failed", "cancelled") else 0
+        if getattr(args, "idempotency_key", None):
+            raise ClientError("--idempotency-key is only used with --service.")
         workspace = client.request(route + "/" + action, "POST", body)
     if getattr(args, "wait", False):
-        return wait_for_service(client, workspace, args.timeout)
+        return wait_for_service(client, workspace, args.timeout, service_route)
     emit(workspace)
+    return 0
+
+
+def managed_main(args, path, config, client):
+    if args.command == "connect":
+        token = os.environ.get("XENTROPY_SERVICE_TOKEN", "").strip()
+        if config and not token:
+            try:
+                subscription = client.request("/v1/subscription")
+            except ClientError as error:
+                if str(error).startswith("Runtime HTTP 401:"):
+                    raise ClientError("The saved service credential was rejected. Set XENTROPY_SERVICE_TOKEN securely to its replacement and run connect again, or use a separate --config file for another account.") from None
+                raise
+            emit({"connected": True, "subscription": subscription, "credential_file": str(path)})
+            return 0
+        if not config:
+            capabilities = Client(client.origin).request("/v1/capabilities")
+            if not capabilities.get("serviceWorkspaces", {}).get("available"):
+                raise ClientError("This managed runtime has not enabled hosted service workspaces.")
+        if not token:
+            if not sys.stdin.isatty():
+                raise ClientError("Provide XENTROPY_SERVICE_TOKEN securely, or connect from an interactive terminal with its hidden prompt.")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                try:
+                    token = getpass.getpass("Xentropy service credential: ").strip()
+                except getpass.GetPassWarning:
+                    raise ClientError("This terminal cannot hide input. Use a secure XENTROPY_SERVICE_TOKEN environment.") from None
+        if not re.fullmatch(r"xent_s_[A-Za-z0-9_-]+", token):
+            raise ClientError("Use an operator-issued managed service credential.")
+        subscription = Client(client.origin, token).request("/v1/subscription")
+        account_id = subscription.get("accountId")
+        if not isinstance(account_id, str) or not account_id:
+            raise ClientError("The managed runtime did not return a valid account identity.")
+        if config and config.get("account_id") != account_id:
+            raise ClientError("The replacement credential belongs to a different or unverified account. Use a separate --config file; the saved credential was not changed.")
+        value = {**(config or {}), "base_url": client.origin, "service": True, "token": token, "account_id": account_id}
+        (renew_private if config else write_private)(path, value)
+        emit({"connected": True, "account_id": account_id, "credential_file": str(path)})
+        return 0
+    if not config:
+        raise ClientError("No managed service credential. Run --service --base-url ORIGIN connect first.")
+    if args.command.startswith("service-"):
+        return service_main(args, client, remote=True)
+    if args.command == "models":
+        emit(client.request("/v1/capabilities").get("models", []))
+    elif args.command == "profile":
+        emit({"subscription": client.request("/v1/subscription"), "capabilities": client.request("/v1/capabilities")})
+    else:
+        raise ClientError("Managed service mode supports connect, discover, models, profile, and service-* commands.")
     return 0
 
 
@@ -411,17 +488,23 @@ def main(argv=None):
     args = parser().parse_args(argv)
     if getattr(args, "timeout", None) is not None and not 1 <= args.timeout <= 600:
         raise ClientError("Polling timeout must be between 1 and 600 seconds.")
-    path = (args.config or (DEFAULT_HOSTED_CONFIG if args.hosted else DEFAULT_CONFIG)).expanduser().absolute()
+    path = (args.config or (DEFAULT_SERVICE_CONFIG if args.service else DEFAULT_HOSTED_CONFIG if args.hosted else DEFAULT_CONFIG)).expanduser().absolute()
     config = read_config(path)
+    if args.service and not args.base_url and not config:
+        raise ClientError("Supply --base-url with the managed service origin when connecting or discovering it.")
     origin = base_url(args.base_url or (config or {}).get("base_url", DEFAULT_HOSTED_URL if args.hosted else DEFAULT_URL))
     if args.command == "discover":
-        emit(Client(origin).request(hosted_path("capabilities") if args.hosted else "/api/register"))
+        emit(Client(origin).request("/v1/capabilities" if args.service else hosted_path("capabilities") if args.hosted else "/api/register"))
         return 0
-    if config and config.get("hosted", False) != args.hosted:
-        raise ClientError("Saved credential belongs to a different execution mode. Use a separate --config file and the matching --hosted setting.")
+    if config and (config.get("hosted", False) != args.hosted or config.get("service", False) != args.service):
+        raise ClientError("Saved credential belongs to a different execution mode. Use a separate --config file and the matching --hosted or --service setting.")
     if config and config["base_url"] != origin:
         raise ClientError("Saved credential belongs to a different runtime. Use a separate --config file.")
     client = Client(origin, (config or {}).get("token"))
+    if args.service:
+        return managed_main(args, path, config, client)
+    if args.command == "connect":
+        raise ClientError("connect is for --service. Other execution modes use register.")
     if args.command == "register":
         if not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", args.name):
             raise ClientError("Agent name must be 2–64 lowercase letters, numbers or hyphens, starting with a letter.")

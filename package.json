@@ -18,16 +18,18 @@
     "test:core": "node --import tsx --test test/core-package.test.ts",
     "test:live": "node --import tsx src/e2e.ts",
     "test:service-live": "node --import tsx scripts/test-service-live.ts",
-    "build": "node scripts/build-core.mjs && npm run build:service-core && node --import tsx scripts/build-showcase.mjs",
+    "test:service-hosted-live": "npm run build:service-workspaces && node --import tsx scripts/test-service-hosted-live.ts",
+    "build": "node scripts/build-core.mjs && npm run build:service-core && npm run build:service-workspaces && node --import tsx scripts/build-showcase.mjs",
     "evidence": "node --import tsx scripts/export-evidence.ts",
     "build:core": "node scripts/build-core.mjs",
-    "test:hosting": "npm run build:core && node --import tsx --test test/hosting.test.ts test/hosting-access.test.ts",
+    "test:hosting": "npm run build:core && npm run build:service-workspaces && node --import tsx --test test/hosting.test.ts test/hosting-access.test.ts test/hosted-workspaces.test.ts",
     "test:infrastructure": "node --import tsx scripts/test-infrastructure.ts",
     "evidence:infrastructure": "node --import tsx scripts/export-infrastructure.ts",
     "start:service": "node --import tsx src/service/cli.ts serve",
     "service:account": "node --import tsx src/service/cli.ts",
-    "test:service": "npm run build:service-core && node --import tsx --test test/service.test.ts test/hosted-component.test.ts",
-    "build:service-core": "node scripts/build-core.mjs @xentropy/service-core"
+    "test:service": "npm run build:service-core && node --import tsx --test test/service.test.ts test/hosted-component.test.ts test/service-workspaces-hosted.test.ts",
+    "build:service-core": "node scripts/build-core.mjs @xentropy/service-core",
+    "build:service-workspaces": "node scripts/build-service-workspace.mjs"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",

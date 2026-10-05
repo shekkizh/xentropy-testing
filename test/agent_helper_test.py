@@ -359,6 +359,114 @@ class AgentHelperTests(unittest.TestCase):
                 client.request("/api/service-workspaces", "POST", {"files": "x" * (16 * 1024 * 1024)})
         request.assert_not_called()
 
+    def test_managed_connect_verifies_account_and_stores_origin_bound_private_key(self):
+        token = "xent_s_managed-secret"
+        def request(client, path, *args, **kwargs):
+            self.calls.append((path, client.token))
+            if path == "/v1/capabilities":
+                return {"serviceWorkspaces": {"available": True}}
+            self.assertEqual(path, "/v1/subscription")
+            self.assertEqual(client.token, token)
+            return {"accountId": "account-1"}
+        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": token}):
+            self.assertEqual(self.invoke("--service", "--base-url", "https://runtime.example.com", "connect", hosted=False), 0)
+        config = agent.read_config(self.config)
+        self.assertEqual(config["token"], token)
+        self.assertEqual(config["base_url"], "https://runtime.example.com")
+        self.assertIs(config["service"], True)
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertNotIn(token, self.stdout.getvalue())
+        self.assertEqual(agent.redact(token), "[redacted]")
+        with patch.object(agent.Client, "request") as request:
+            with self.assertRaisesRegex(agent.ClientError, "different execution mode"):
+                self.invoke("service-list", hosted=False)
+            with self.assertRaisesRegex(agent.ClientError, "different runtime"):
+                self.invoke("--service", "--base-url", "https://another.example.com", "service-list", hosted=False)
+        request.assert_not_called()
+
+    def test_managed_run_waits_for_terminal_evidence_and_sends_one_recoverable_key(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
+        def request(client, path, method="GET", body=None, headers=None, timeout=None):
+            self.calls.append(path)
+            self.assertEqual(path, "/v1/workspaces/native-1/run")
+            self.assertEqual(method, "POST")
+            self.assertEqual(body, {})
+            self.assertEqual(headers, {"Idempotency-Key": "repeat-this-operation"})
+            self.assertEqual(timeout, agent.HOSTED_TIMEOUT)
+            return {"callId": "call-1", "replayed": True, "record": {"id": "native-1", "state": "failed", "output": "Assertion failed"}}
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("--service", "service-run", "native-1", "--idempotency-key", "repeat-this-operation", hosted=False), 2)
+        self.assertEqual(self.calls, ["/v1/workspaces/native-1/run"])
+        self.assertTrue(json.loads(self.stdout.getvalue())["replayed"])
+
+    def test_managed_connect_replaces_a_rotated_key_only_after_same_account_authentication(self):
+        old_token, new_token = "xent_s_revoked-key", "xent_s_replacement-key"
+        agent.write_private(self.config, {"service": True, "token": old_token, "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        def request(client, path, *args, **kwargs):
+            self.calls.append((path, client.token))
+            self.assertEqual(path, "/v1/subscription")
+            self.assertEqual(client.token, new_token)
+            return {"accountId": "account-1"}
+        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": new_token}):
+            self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+        self.assertEqual(self.calls, [("/v1/subscription", new_token)])
+        saved = agent.read_config(self.config)
+        self.assertEqual(saved["token"], new_token)
+        self.assertEqual(saved["account_id"], "account-1")
+        self.assertEqual(saved["base_url"], "https://runtime.example.com")
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertNotIn(old_token, self.stdout.getvalue())
+        self.assertNotIn(new_token, self.stdout.getvalue())
+
+    def test_managed_reconnect_rejects_another_account_or_origin_without_overwriting(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        original = self.config.read_bytes()
+        with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": "xent_s_other-key"}):
+            with patch.object(agent.Client, "request", return_value={"accountId": "account-2"}) as request:
+                with self.assertRaisesRegex(agent.ClientError, "different or unverified account"):
+                    self.invoke("--service", "connect", hosted=False)
+            request.assert_called_once_with("/v1/subscription")
+            self.assertEqual(self.config.read_bytes(), original)
+            with patch.object(agent.Client, "request") as request:
+                with self.assertRaisesRegex(agent.ClientError, "different runtime"):
+                    self.invoke("--service", "--base-url", "https://another.example.com", "connect", hosted=False)
+            request.assert_not_called()
+            self.assertEqual(self.config.read_bytes(), original)
+
+    def test_managed_reconnect_without_new_key_reuses_valid_key_or_explains_revocation_recovery(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        original = self.config.read_bytes()
+        with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": ""}), patch.object(agent.getpass, "getpass") as prompt:
+            with patch.object(agent.Client, "request", return_value={"accountId": "account-1"}) as request:
+                self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+            request.assert_called_once_with("/v1/subscription")
+            with patch.object(agent.Client, "request", side_effect=agent.ClientError("Runtime HTTP 401: Credential rejected.")):
+                with self.assertRaisesRegex(agent.ClientError, "XENTROPY_SERVICE_TOKEN securely.*connect again"):
+                    self.invoke("--service", "connect", hosted=False)
+            prompt.assert_not_called()
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_managed_unknown_outcome_never_automatically_retries(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
+        with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:
+            with self.assertRaisesRegex(agent.ClientError, "Outcome unknown"):
+                self.invoke("--service", "service-prepare", "native-1", "--model", "operator-model", "--idempotency-key", "known-prepare-key", hosted=False)
+        request.assert_called_once_with("/v1/workspaces/native-1/prepare", "POST", {"model": "operator-model"}, {"Idempotency-Key": "known-prepare-key"}, timeout=agent.HOSTED_TIMEOUT)
+
+    def test_managed_upload_preserves_native_bytes_and_allows_larger_control_envelope(self):
+        client = agent.Client("https://runtime.example.com", "xent_s_managed-secret")
+        native = b"\xa2\x00\xff\x80" * (300 * 1024)
+        body = {"files": [{"path": "fixture.cbor", "encoding": "base64", "content": base64.b64encode(native).decode("ascii")}]}
+        with patch.object(client.opener, "open", return_value=io.BytesIO(b'{"state":"draft"}')) as request:
+            client.request("/v1/workspaces", "POST", body)
+        sent = request.call_args.args[0]
+        self.assertEqual(base64.b64decode(json.loads(sent.data)["files"][0]["content"]), native)
+        self.assertEqual(sent.headers["Authorization"], "Bearer xent_s_managed-secret")
+        with patch.object(client.opener, "open") as request:
+            with self.assertRaisesRegex(agent.ClientError, "Unsupported runtime path"):
+                client.request("/v1/accounts")
+        request.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

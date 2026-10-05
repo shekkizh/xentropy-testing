@@ -259,3 +259,17 @@ test('CLI login refresh persists authentication only and preserves concurrent lo
     assert.equal(await readFile(join(home, 'auth.json'), 'utf8'), 'new-user-login');
   } finally { await rm(home, { recursive: true, force: true }); }
 });
+
+
+test('runtime-controlled TLS transport settings reach native commands without inheriting provider credentials', async () => {
+  const context = await manager({ runtimeEnvironment: { SSL_CERT_FILE: '/runtime/public-ca.pem', HTTPS_PROXY: 'http://127.0.0.1:9000' } });
+  try {
+    const record = await context.instance.create(spec({ command: [process.execPath, '-e', "console.log('ca='+process.env.SSL_CERT_FILE); console.log('proxy='+process.env.HTTPS_PROXY); console.log('provider='+String(process.env.OPENAI_API_KEY));"] }));
+    await context.instance.start(record.id);
+    const result = await until(context.instance, record.id, finished);
+    assert.equal(result.state, 'passed');
+    assert.match(result.output, /ca=\/runtime\/public-ca.pem/);
+    assert.match(result.output, /proxy=http:\/\/127.0.0.1:9000/);
+    assert.match(result.output, /provider=undefined/);
+  } finally { await context.close(); }
+});

@@ -125,9 +125,12 @@ test('component runner pins its snapshot and exposes only provider egress during
   assert.deepEqual(update.networkPolicy.allow, ['api.openai.com']);
   assert.ok(update.networkPolicy.subnets.deny.includes('169.254.0.0/16'));
   const commands = stub.calls.filter(call => call.method === 'command').map(call => call.params);
+  assert.deepEqual(commands.map(command => command.cmd), ['mkdir', 'npm', 'node']);
+  assert.deepEqual(commands[0].args, ['-p', '/vercel/sandbox/core']);
   assert.equal(commands[0].env, undefined);
-  assert.ok(commands[0].args.includes('--ignore-scripts'));
-  assert.equal(commands[1].env.CODEX_API_KEY, secret);
+  assert.equal(commands[1].env, undefined);
+  assert.ok(commands[1].args.includes('--ignore-scripts'));
+  assert.equal(commands[2].env.CODEX_API_KEY, secret);
   assert.ok(commands.every(command => command.timeoutMs > 0 && command.timeoutMs <= 240000));
   assert.ok(stub.calls.findIndex(call => call.method === 'update') < stub.calls.findIndex(call => call.method === 'command' && call.params.cmd === 'node'));
   const uploads = stub.calls.filter(call => call.method === 'write').flatMap(call => call.params);

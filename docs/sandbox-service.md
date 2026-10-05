@@ -70,8 +70,9 @@ An operator must configure execution before a simulation can run:
 - `XENTROPY_SERVICE_MODELS` supplies a comma-separated allowlist of approved
   models, or `CODEX_MODEL` supplies one approved model. A model outside the list
   cannot run. With no approved models, invocation is disabled and returns 503.
-- Vercel Sandbox project authentication supplies the sandbox capacity; configure
-  credentials supported by the Vercel SDK in the operator environment.
+- Vercel Sandbox project authentication supplies the sandbox capacity. External
+  hosts must provide `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID`
+  together; Vercel-hosted environments may instead supply `VERCEL_OIDC_TOKEN`.
 - The service's separate staged artifact must be present;
   `npm run build:service-core` prepares `dist-service-core/` from the pinned
   prerelease dependency installed as `@xentropy/service-core`. This does not
@@ -90,6 +91,14 @@ For operator-hosted access, place the process behind an authenticated TLS-capabl
 deployment boundary and give it durable storage. The default loopback listener
 is suitable for local development. This foundation has no durable work queue or
 horizontal replica coordination.
+
+The same control plane also serves generic, file-based service workspaces at
+`/v1/workspaces`. Those executions share this ledger and every admission quota,
+but use their own bounded native process runtime without JSON payload schemas.
+See [hosted service workspace setup](service-workspaces.md#hosted-execution) for
+drag-and-drop UI intake, account-scoped API, browser origin configuration, and
+the separate opt-in for trusted hosted preparation. The component API below
+retains its original contract format and browser Origin rejection.
 
 Graceful shutdown removes `service.lock`. After a crash, the store refuses to
 start while that lock exists. An operator must confirm that no process is using

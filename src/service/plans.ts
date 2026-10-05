@@ -9,5 +9,5 @@ export function servicePlan(id: string) {
 }
 export const planCatalog = () => ({ status: 'coming-soon', currency: 'USD', billingActive: false,
   subscriptions: { status: 'coming-soon', contact: 'mailto:info.detextit@gmail.com?subject=Xentropy%20sandbox%20service' },
-  assignment: 'operator', meter: 'admitted-component-calls', period: 'UTC-calendar-month',
+  assignment: 'operator', meter: 'admitted-execution-calls', period: 'UTC-calendar-month',
   executionFunding: 'operator-funded-invite-only-pilot', plans: SERVICE_PLANS });

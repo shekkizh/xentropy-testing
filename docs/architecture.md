@@ -33,9 +33,15 @@ The setup agent's workspace and runtime policies are separate from the older
 read-only response simulator. See [service workspaces](service-workspaces.md) for
 the supported flow, API, and limits.
 
-The browser page can draft and export while disconnected. The local platform
-executes service workspaces. Hosted execution remains scoped to the existing JSON
-contract path described below; it does not run these workspaces.
+The browser page can draft and export while disconnected, accept files or folders
+by drag-and-drop, and connect an operator-configured hosted runtime. Generic
+hosted operations run service and client code together in a fresh microVM for up
+to four minutes. The managed control plane retains account-scoped artifacts and
+shares durable admission quotas/idempotency with component calls. It exposes no
+persistent public process or native port. Hosted preparation separately requires
+an operator opt-in for trusted code; running supplied code requires no model key.
+The [service guide](service-workspaces.md#hosted-execution) documents these limits
+and the distinction between operation quotas and model spending authority.
 
 ## Existing contract workflow compatibility
 
@@ -164,8 +170,9 @@ and runs the same compiled Codex core there, with separate operator credentials.
 
 ## Managed component service foundation
 
-This managed service executes the JSON contract component format. It is separate
-from the generic local service workspaces described above.
+The component routes execute the JSON contract format. The same persistent
+control plane also manages generic hosted workspaces through separate
+`/v1/workspaces` routes, sharing account authentication, quotas, and the call ledger.
 
 The separate `src/service/` control plane exposes immutable component revisions
 through `/v1/components/:id/revisions/:revision/invoke` and a native-shaped JSON

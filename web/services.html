@@ -13,8 +13,8 @@
 <body>
   <header class="topbar"><a class="brand" href="/">x<span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services" aria-current="page">Service workspaces</a><a href="/builder">JSON flow builder</a><a href="/agents">For agents</a></nav></header>
   <main>
-    <section class="intro"><div><span class="eyebrow">START WITH YOUR SOFTWARE</span><h1>Describe it. Attach it. Test it.</h1><p>Give a coding agent your service instructions, source files, and existing tests. It prepares runnable code that uses your service’s native interface.</p></div><span class="runtime-badge" id="runtime-state">Checking local runtime…</span></section>
-    <div class="notice" id="runtime-help" hidden><strong>Draft here, run on your machine.</strong><p>This page saves a draft in your browser. Start your local Xentropy platform, open <code>http://127.0.0.1:4317/services</code>, and import your exported draft to prepare and run it. Service workspaces are local only; the hosted sandbox supports the existing JSON flows.</p><a href="/resources/service-workspaces.md">Local setup guide →</a></div>
+    <section class="intro"><div><span class="eyebrow">START WITH YOUR SOFTWARE</span><h1>Describe it. Attach it. Test it.</h1><p>Give a coding agent your service instructions, source files, and existing tests. It prepares runnable code that uses your service’s native interface.</p></div><span class="runtime-badge" id="runtime-state">Checking execution options…</span></section>
+    <div class="notice" id="runtime-help" hidden><strong>Choose where to run.</strong><p>Your draft stays in this browser. Connect an operator-provided hosted runtime below, or start the local Xentropy platform and import your draft at <code>http://127.0.0.1:4317/services</code>.</p><a href="/resources/service-workspaces.md">Execution setup guide →</a></div>
     <p class="status-message" id="message" role="status" hidden></p>
     <div class="workspace-grid">
       <section class="panel" aria-labelledby="setup-title">
@@ -23,7 +23,9 @@
           <label>Name<input id="workspace-name" name="name" maxlength="120" required placeholder="Orders service integration"></label>
           <label>What should this workspace do?<textarea id="workspace-instructions" name="instructions" rows="8" required placeholder="Simulate the unavailable orders service using the attached source and spec. Preserve its REST routes and CBOR RPC messages. Use our existing client to test the checkout flow end to end. Put the command to start the service or run the tests in run.sh."></textarea></label>
           <p class="hint">Describe behavior, dependencies, and how you want to test. Attach instructions, docs, code, fixtures, and binary examples in their original formats.</p>
-          <div class="file-actions"><button type="button" class="button" id="add-files">+ Add files</button><button type="button" class="button" id="add-folder">+ Add folder</button><span class="muted" id="file-count">No files selected</span></div>
+          <button type="button" class="context-dropzone" id="context-dropzone" aria-describedby="context-upload-help"><span class="dropzone-icon" aria-hidden="true">↥</span><strong>Drop files or a folder here</strong><span>Docs, source code, tests, and binary fixtures</span><span class="dropzone-browse">or choose files</span></button>
+          <p class="hint upload-help" id="context-upload-help">Drop a folder to keep its nested paths, or use the buttons below. Up to 500 files and 8 MiB in total.</p>
+          <div class="file-actions"><button type="button" class="button" id="add-files">+ Add files</button><button type="button" class="button" id="add-folder">+ Add folder</button><span class="muted" id="file-count" aria-live="polite">No files selected</span></div>
           <input type="file" id="context-files" multiple hidden><input type="file" id="context-folder" webkitdirectory multiple hidden>
           <ul class="file-list" id="context-list" aria-label="Selected files"></ul>
           <p class="hint">Folder contents become the workspace root; nested paths and file bytes are preserved. Folder intake skips dependency caches and common credential files. Review the selection before sharing it with Codex.</p>
@@ -33,7 +35,8 @@
         </form>
       </section>
       <section class="panel execution-panel" aria-labelledby="execution-title">
-        <div class="panel-heading"><div><span class="eyebrow">02 / PREPARE & RUN</span><h2 id="execution-title">Local execution</h2></div><button class="text-button" id="refresh-workspaces" disabled>Refresh</button></div>
+        <div class="panel-heading"><div><span class="eyebrow">02 / PREPARE & RUN</span><h2 id="execution-title">Execution</h2></div><button class="text-button" id="refresh-workspaces" disabled>Refresh</button></div>
+        <details class="hosted-connection" id="hosted-connection"><summary id="connection-summary">Connect hosted runtime</summary><form id="hosted-connect-form"><label>Runtime origin<input type="url" id="hosted-origin" required autocomplete="url" placeholder="https://runtime.example.com"></label><label>Service credential<input type="password" id="hosted-credential" required autocomplete="off" spellcheck="false" placeholder="xent_s_…"></label><p class="hint">Use the origin and bearer credential provided by your operator. The credential stays in this tab’s memory and is cleared when you disconnect or reload.</p><button class="button" type="submit" id="connect-hosted">Connect</button></form><div id="hosted-connected" hidden><p id="hosted-origin-label"></p><p class="hint" id="hosted-limits"></p><button class="button" type="button" id="disconnect-hosted">Disconnect hosted runtime</button></div></details>
         <label>Saved workspace<select id="saved-workspaces" disabled><option value="">Create a workspace to begin</option></select></label>
         <div id="workspace-empty" class="empty-state"><span aria-hidden="true">◇</span><h3>Your context becomes runnable software.</h3><p>Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.</p></div>
         <div id="workspace-detail" hidden>
@@ -42,9 +45,10 @@
           <label>Codex model<input id="model" list="available-models" autocomplete="off" placeholder="Choose an available model"><datalist id="available-models"></datalist></label>
           <p class="hint" id="account-help">Preparation uses your local Codex account. <a href="/">Account settings →</a></p>
           <div class="run-actions"><button class="button" id="prepare-workspace">Prepare with Codex</button><button class="button primary" id="run-workspace" disabled>Run workspace</button><button class="button" id="cancel-workspace" disabled>Cancel</button></div>
-          <p class="hint">Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.</p>
+          <p class="hint" id="execution-scope">Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.</p>
           <div class="command-line"><span>Command</span><code id="record-command">sh run.sh</code></div>
           <p class="hint" id="run-explanation">A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.</p>
+          <button class="button" id="recover-request" hidden>Recover last request</button><p class="hint" id="record-hosting" hidden></p>
           <p class="error-message" id="record-error" role="alert" hidden></p>
           <div class="output-heading"><h3>Output</h3><button class="text-button" id="inspect-files">Inspect / export files</button></div><pre class="output" id="record-output" tabindex="0" aria-label="Workspace output">No output yet.</pre>
           <section id="generated-files" hidden aria-labelledby="files-title"><div class="output-heading"><h3 id="files-title">Workspace files</h3><button class="text-button" id="export-workspace">Export workspace ↓</button></div><label>File<select id="generated-file-select"></select></label><pre class="file-preview" id="file-preview" tabindex="0"></pre><button class="button" id="download-file">Download original file ↓</button></section>

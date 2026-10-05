@@ -66,11 +66,15 @@ test('hosted real-service egress needs an exact approved HTTPS URL and denies pr
 
 test('adapter provisions the built core, narrows networking before execution and always stops', async () => {
   const stub = transport();
-  const result = await runHostedWorkflow({ bundle: await fixture(), model: 'test-model' }, { enabled: true, apiKey: secret, coreDirectory }, stub.create);
+  const sandboxCredentials = { token: 'test-vercel-token', teamId: 'test-team', projectId: 'test-project' };
+  const result = await runHostedWorkflow({ bundle: await fixture(), model: 'test-model' }, { enabled: true, apiKey: secret, coreDirectory, sandboxCredentials }, stub.create);
   assert.equal(result.state, 'passed');
   assert.equal(result.hosting?.cleanup, 'stopped');
   const creation = stub.calls.find(call => call.method === 'create')!.params;
   assert.equal(creation.persistent, false);
+  assert.equal(creation.token, sandboxCredentials.token);
+  assert.equal(creation.teamId, sandboxCredentials.teamId);
+  assert.equal(creation.projectId, sandboxCredentials.projectId);
   assert.ok(creation.timeout <= 240000);
   assert.equal(creation.env, undefined, 'Provisioning must never receive the OpenAI key');
   assert.deepEqual(creation.networkPolicy.allow, ['registry.npmjs.org']);
@@ -78,16 +82,19 @@ test('adapter provisions the built core, narrows networking before execution and
   assert.ok(uploads.some(file => file.path === '/vercel/sandbox/core/index.js'));
   assert.ok(uploads.some(file => file.path === '/vercel/sandbox/core/codex-exec.mjs' && file.mode === 0o755));
   assert.ok(!uploads.some(file => file.content.toString().includes(secret)));
+  assert.ok(!uploads.some(file => file.content.toString().includes(sandboxCredentials.token)));
   const manifest = JSON.parse(uploads.find(file => file.path === '/vercel/sandbox/core/package.json').content.toString());
   assert.ok(Object.values(manifest.dependencies).every(version => /^\d+\.\d+\.\d+$/.test(String(version))));
   const commands = stub.calls.filter(call => call.method === 'command').map(call => call.params);
-  assert.equal(commands[0].cmd, 'npm');
-  assert.ok(commands[0].args.includes('--ignore-scripts'));
+  assert.deepEqual({ cmd: commands[0].cmd, args: commands[0].args, cwd: commands[0].cwd }, { cmd: 'mkdir', args: ['-p', '/vercel/sandbox/core'], cwd: '/vercel' });
   assert.equal(commands[0].env, undefined);
-  assert.equal(commands[1].cmd, 'node');
-  assert.deepEqual(commands[1].args, ['/vercel/sandbox/worker.mjs']);
-  assert.equal(commands[1].env.CODEX_API_KEY, secret);
-  assert.ok(commands[1].timeoutMs <= 240000);
+  assert.equal(commands[1].cmd, 'npm');
+  assert.ok(commands[1].args.includes('--ignore-scripts'));
+  assert.equal(commands[1].env, undefined);
+  assert.equal(commands[2].cmd, 'node');
+  assert.deepEqual(commands[2].args, ['/vercel/sandbox/worker.mjs']);
+  assert.equal(commands[2].env.CODEX_API_KEY, secret);
+  assert.ok(commands[2].timeoutMs <= 240000);
   const network = stub.calls.findIndex(call => call.method === 'update');
   const worker = stub.calls.findIndex(call => call.method === 'command' && call.params.cmd === 'node');
   assert.ok(network < worker);
@@ -97,7 +104,7 @@ test('adapter provisions the built core, narrows networking before execution and
 });
 
 test('provisioning and SDK failures never produce passing evidence or expose provider credentials', async () => {
-  const failedInstall = transport({}, { runCommand: async () => ({ exitCode: 1 }) });
+  const failedInstall = transport({}, { runCommand: async params => ({ exitCode: params.cmd === 'npm' ? 1 : 0 }) });
   await assert.rejects(runHostedWorkflow({ bundle: await fixture(), model: 'test-model' }, { enabled: true, apiKey: secret, coreDirectory }, failedInstall.create), { code: 'provisioning_failed' });
   assert.equal(failedInstall.calls.at(-1)?.method, 'stop');
   const failedProvider = transport({}, { update: async () => { throw new Error(`Provider detail contains ${secret}`); } });
@@ -160,4 +167,12 @@ test('worker runs the compiled public core against a real service and records fa
     await new Promise<void>(resolve => server.close(() => resolve()));
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test('provider network policies use supported IPv4 CIDRs and retain metadata denial', () => {
+  const policy = executionNetworkPolicy({ workflow: { name: 'Empty preflight', steps: [] }, components: [], format: 'xentropy-workspace', version: 1 }, []);
+  assert.ok(typeof policy === 'object');
+  assert.ok(policy.subnets?.deny?.includes('169.254.0.0/16'));
+  assert.ok(policy.subnets?.deny?.every(cidr => !cidr.includes(':')));
 });

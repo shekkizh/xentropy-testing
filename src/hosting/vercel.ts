@@ -11,7 +11,9 @@ import { loadComponentPackage, validateLocalObservations, type LoadedComponent, 
 const ROOT = '/vercel/sandbox';
 const RUN_TIMEOUT_MS = 240_000;
 const CLEANUP_TIMEOUT_MS = 30_000;
-const PRIVATE_NETWORKS = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4', '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8'];
+// The provider currently rejects IPv6 CIDRs. Keep its supported IPv4 private
+// ranges denied; exact-domain allowlists still deny other egress by default.
+const PRIVATE_NETWORKS = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4'];
 const CORE_MODULES = ['index.js', 'component.js', 'codex.js', 'runtime.js', 'sandbox.js', 'workflow.js', 'workspace.js', 'codex-exec.mjs', 'LICENSE', 'NOTICE'];
 
 export interface HostedRunRecord {
@@ -52,6 +54,7 @@ export interface HostedOptions {
   componentCoreDirectory?: string;
   approvedRealUrls?: readonly string[];
   componentTimeoutMs?: number;
+  sandboxCredentials?: { token: string; teamId: string; projectId: string };
 }
 
 export function hostedSandboxConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -123,10 +126,12 @@ async function executeHostedRequest<T>(request: {
   try {
     sandbox = await createSandbox({ persistent: false, timeout: Math.max(1, deadline - Date.now()),
       image: 'vercel/sandbox/node:24', resources: { vcpus: 2 }, signal,
-      networkPolicy: { allow: ['registry.npmjs.org'], subnets: { deny: [...PRIVATE_NETWORKS] } } });
+      networkPolicy: { allow: ['registry.npmjs.org'], subnets: { deny: [...PRIVATE_NETWORKS] } }, ...options.sandboxCredentials });
     signal.throwIfAborted();
     phase = 'provisioning';
-    await sandbox.mkDir(`${ROOT}/core`, { signal });
+    // The Node image starts at /vercel; create all parents idempotently.
+    const directory = await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', `${ROOT}/core`], cwd: '/vercel', signal, timeoutMs: Math.max(1, deadline - Date.now()) });
+    if (directory.exitCode !== 0) throw new HostedExecutionError('provisioning_failed', 'The sandbox could not create its worker directory.');
     await sandbox.writeFiles(request.files, { signal });
     const install = await sandbox.runCommand({ cmd: 'npm', args: ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'], cwd: `${ROOT}/core`, signal, timeoutMs: Math.max(1, deadline - Date.now()) });
     if (install.exitCode !== 0) throw new HostedExecutionError('provisioning_failed', 'The sandbox could not install the pinned Codex runtime.');

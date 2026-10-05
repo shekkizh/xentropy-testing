@@ -5,20 +5,25 @@ import { readJson, saveJson } from '../platform/storage.js';
 import type { ComponentPackage } from '@xentropy/service-core';
 import { servicePlan, type PlanId } from './plans.js';
 import type { HostedComponentRecord } from '../hosting/vercel.js';
+import type { ServiceRecord, ServiceWorkspaceSpec } from '../platform/service-workspaces.js';
+import type { HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
 
 export const credentialHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface PublishedComponent { latest: string; revisions: Record<string, ComponentPackage> }
+export interface StoredServiceWorkspace { record: ServiceRecord; spec: ServiceWorkspaceSpec }
 export interface ServiceAccount {
   id: string; name: string; credentialHash: string; plan: PlanId; createdAt: string;
   components: Record<string, PublishedComponent>;
+  workspaces: Record<string, StoredServiceWorkspace>;
 }
 export interface ServiceCall {
   id: string; accountId: string; key: string; fingerprint: string;
-  componentId: string; revision: string; model: string;
+  componentId?: string; revision?: string; model?: string;
+  kind?: 'component' | 'workspace'; workspaceId?: string; operation?: 'prepare' | 'run';
   startedAt: string; finishedAt?: string; state: 'running' | 'completed' | 'failed' | 'indeterminate';
-  durationMs?: number; record?: HostedComponentRecord; error?: { code: string; message: string; status: number };
+  durationMs?: number; record?: HostedComponentRecord; workspaceResult?: HostedServiceWorkspaceResult; error?: { code: string; message: string; status: number };
 }
-interface ServiceData { version: 1; accounts: ServiceAccount[]; calls: ServiceCall[] }
+export interface ServiceData { version: 1; accounts: ServiceAccount[]; calls: ServiceCall[] }
 
 /** One long-lived control plane owns this persistent directory. Never use this
  * file store on an ephemeral serverless filesystem or across multiple replicas. */
@@ -47,6 +52,14 @@ export class ServiceStore {
       // A worker may have executed before the control plane died. Preserve its
       // admission and prohibit a replay from allocating another billable worker.
       await store.update(data => {
+        for (const account of data.accounts) {
+          account.workspaces ??= {};
+          for (const workspace of Object.values(account.workspaces)) if (['preparing', 'running'].includes(workspace.record.state)) {
+            workspace.record.state = 'failed';
+            workspace.record.error = 'The service stopped before this workspace operation completed. Inspect provider evidence before submitting a new request.';
+            workspace.record.finishedAt = new Date().toISOString();
+          }
+        }
         for (const call of data.calls) if (call.state === 'running') {
           call.state = 'indeterminate'; call.finishedAt = new Date().toISOString();
           call.error = { status: 409, code: 'execution_indeterminate', message: 'Execution was interrupted. Inspect provider evidence before submitting a new request.' };
@@ -73,7 +86,7 @@ export class ServiceStore {
     const token = `xent_s_${randomBytes(32).toString('base64url')}`;
     const account = await this.update(data => {
       if (data.accounts.some(account => account.name === name)) throw new Error('Account name already exists.');
-      const account: ServiceAccount = { id: randomUUID(), name, plan, credentialHash: credentialHash(token), createdAt: new Date().toISOString(), components: {} };
+      const account: ServiceAccount = { id: randomUUID(), name, plan, credentialHash: credentialHash(token), createdAt: new Date().toISOString(), components: {}, workspaces: {} };
       data.accounts.push(account);
       return { id: account.id, name, plan };
     });

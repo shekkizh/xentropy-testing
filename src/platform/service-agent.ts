@@ -7,7 +7,7 @@ import { serviceProcessEnvironment, type WorkspaceAgent } from './service-worksp
 
 type AgentClient = { startThread(options: ThreadOptions): { run(prompt: string, options: TurnOptions): Promise<{ finalResponse: string }> } };
 type AgentFactory = (options: CodexOptions) => AgentClient;
-export interface CodexWorkspaceAgentOptions { model?: string; env?: Record<string, string>; config?: CodexOptions['config']; apiKey?: string; useCliAuth?: boolean }
+export interface CodexWorkspaceAgentOptions { model?: string; env?: Record<string, string>; config?: CodexOptions['config']; apiKey?: string; useCliAuth?: boolean; sandboxMode?: ThreadOptions['sandboxMode'] }
 
 export function workspacePreparationPrompt(instructions: string) {
   return `Prepare the software services and end-to-end workflow described below in this working directory. Read the supplied documentation, instructions, source code, schemas, fixtures, and binary files as needed using your coding tools. Implement or adapt the service components with ordinary executable code.
@@ -16,7 +16,7 @@ Preserve the specified native interfaces and payloads: HTTP methods, routes, que
 
 Create run.sh as a reproducible entry point, or preserve the supplied launch command. If tests are requested, run.sh should start the required services, run the actual clients/tests, propagate their exit status, and stop child processes. If a long-running service is requested, run.sh should keep it in the foreground, bind to loopback by default, and print its address. Keep service processes in the launch process group; do not daemonize. Use ephemeral ports where practical. Files and state in this directory persist between runs.
 
-You may edit files, execute commands, and install necessary dependencies. Install dependencies inside this workspace (for example node_modules or .venv), and record their installation in the reproducible entry point or setup instructions. Do not rely on pip --user, global installs, or preparation HOME: preparation has a temporary home that will be removed before Run. This is a trusted local developer workspace, not a hosted isolation boundary. Do not access unrelated host files, credentials, or services. Do not leave servers running after preparation. Verify what you can during preparation, then explain the generated entry point, assumptions, and verification results in ordinary text. Never claim a test passed unless you ran it successfully.
+You may edit files, execute commands, and install necessary dependencies. Install dependencies inside this workspace (for example node_modules or .venv), and record their installation in the reproducible entry point or setup instructions. Do not rely on pip --user, global installs, or preparation HOME: preparation has a temporary home that will be removed before Run. The execution host controls isolation and available tooling. Work only within the supplied workspace. Do not access unrelated host files, credentials, or services. Do not leave servers running after preparation. Verify what you can during preparation, then explain the generated entry point, assumptions, and verification results in ordinary text. Never claim a test passed unless you ran it successfully.
 
 USER INSTRUCTIONS:\n${instructions}`;
 }
@@ -49,7 +49,7 @@ export class CodexWorkspaceAgent implements WorkspaceAgent {
         config: { ...(this.options.config ?? {}), project_doc_max_bytes: 0, web_search: 'disabled',
           features: { shell_tool: true, apply_patch_freeform: true, apps: false, plugins: false, hooks: false, memories: false, skill_search: false, skip_host_skill_discovery: true } } });
       const thread = client.startThread({ model: this.options.model, workingDirectory: directory, skipGitRepoCheck: true,
-        sandboxMode: 'workspace-write', networkAccessEnabled: true, approvalPolicy: 'never', webSearchMode: 'disabled' });
+        sandboxMode: this.options.sandboxMode ?? 'workspace-write', networkAccessEnabled: true, approvalPolicy: 'never', webSearchMode: 'disabled' });
       const turn = await thread.run(workspacePreparationPrompt(instructions), { signal });
       return turn.finalResponse;
     } finally {

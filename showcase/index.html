@@ -16,7 +16,7 @@
 <body>
 <header class="topbar">
   <a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
-  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a href="/resources/">Resources</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
 </header>
 <main>
   <section class="hero" aria-labelledby="hero-title">
@@ -86,6 +86,8 @@
 # Import a workflow, choose a model,
 # run the cases, and inspect the trace.</span></code></pre><div class="terminal-foot"><a href="/agents">Agent setup and execution options →</a></div></div>
   </section>
+
+  <section class="resource-links" aria-labelledby="resources-title"><div class="eyebrow">GUIDES & COMPARISONS</div><h2 id="resources-title">Is service simulation right for your workflow?</h2><p>Compare the approaches, understand the limits, and choose what to test.</p><div><a href="/resources/xentropy-vs-postman/">Xentropy vs Postman →</a><a href="/resources/xentropy-vs-wiremock/">Xentropy vs WireMock →</a><a href="/resources/workflow-testing-with-simulated-services/">Workflow testing guide →</a></div></section>
 
   <section class="scope" aria-labelledby="scope-title">
     <div><div class="eyebrow">WHAT YOU CAN TEST TODAY</div><h2 id="scope-title">Service behavior at an API boundary.</h2><p>Xentropy currently models stateless JSON operations in sequential workflows. It checks response schemas and your assertions. Simulation quality depends on the service rules and context you supply; a passing case does not establish equivalence to the real service.</p></div>

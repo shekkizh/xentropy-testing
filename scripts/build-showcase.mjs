@@ -21,6 +21,8 @@ for (const page of ['terms', 'privacy']) {
   await cp(`resources/${page}.html`, `dist/${page}/index.html`);
 }
 await mkdir('dist/resources');
+await cp('resources/guides', 'dist/resources', { recursive: true });
+await cp('web/resources.css', 'dist/resources.css');
 await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-workflows/SKILL.md', 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)'));
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');
 await cp('skills/xentropy-workflows/scripts/xentropy_agent.py', 'dist/resources/xentropy_agent.py');

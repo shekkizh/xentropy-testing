@@ -168,7 +168,7 @@ export async function createPlatform(options: { directory: string; port: number;
   for (const path of ['/agents', '/agents/', '/agents/index.html']) app.get(path, async (_request, reply) => reply.type('text/html').send(
     (await readFile(new URL('../../resources/agents.html', import.meta.url), 'utf8'))
       .replace('href="/style.css"', 'href="/showcase.css"')
-      .replace('href="/api/hosted?route=capabilities"', 'href="https://xentropy-tech.vercel.app/api/hosted?route=capabilities"'),
+      .replace('href="/api/hosted?route=capabilities"', 'href="https://www.xentropy.tech/api/hosted?route=capabilities"'),
   ));
   app.get('/resources/xentropy-plugin.zip', async (_request, reply) => {
     try {
@@ -176,7 +176,7 @@ export async function createPlatform(options: { directory: string; port: number;
       return reply.header('content-disposition', 'attachment; filename="xentropy-plugin.zip"').type('application/zip').send(archive);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      return reply.code(404).send({ error: 'The local plugin archive has not been built. Run npm run build, or download it from https://xentropy-tech.vercel.app/resources/xentropy-plugin.zip.' });
+      return reply.code(404).send({ error: 'The local plugin archive has not been built. Run npm run build, or download it from https://xentropy.tech/resources/xentropy-plugin.zip.' });
     }
   });
   app.get('/resources/xentropy_agent.py', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/scripts/xentropy_agent.py', import.meta.url), 'utf8')));

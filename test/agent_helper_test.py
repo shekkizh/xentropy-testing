@@ -65,6 +65,7 @@ class AgentHelperTests(unittest.TestCase):
             self.assertEqual(self.invoke("register", "--name", "test-agent"), 0)
         config = json.loads(self.config.read_text())
         self.assertEqual(config["token"], self.token)
+        self.assertEqual(config["base_url"], "https://www.xentropy.tech")
         self.assertTrue(config["hosted"])
         self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
         self.assertNotIn(self.invite, self.config.read_text())
@@ -111,6 +112,22 @@ class AgentHelperTests(unittest.TestCase):
                 with self.assertRaisesRegex(agent.ClientError, "stateless"):
                     self.invoke(*command)
         request.assert_not_called()
+
+    def test_domain_change_preserves_saved_origin_and_rejects_token_migration(self):
+        saved = self.saved_hosted()
+        def request(client, path, *args, **kwargs):
+            self.assertEqual(client.origin, saved["base_url"])
+            self.assertEqual(client.token, self.token)
+            self.calls.append(path)
+            return {"models": []}
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("models"), 0)
+        self.assertEqual(self.calls, ["/api/hosted?route=models"])
+        with patch.object(agent.Client, "request") as request:
+            with self.assertRaisesRegex(agent.ClientError, "different runtime"):
+                self.invoke("--base-url", agent.DEFAULT_HOSTED_URL, "models")
+        request.assert_not_called()
+        self.assertEqual(json.loads(self.config.read_text()), saved)
 
     def test_hosted_profile_is_explicit_saved_metadata_and_failed_run_exits_two(self):
         self.saved_hosted()

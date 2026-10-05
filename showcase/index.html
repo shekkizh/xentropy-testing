@@ -1,19 +1,92 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Test an entire workflow before every dependency exists. Contract-driven software components powered by Codex."><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Xentropy · Test workflows with simulated services</title><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script><link rel="stylesheet" href="/legal.css"><script src="/site-footer.js" defer></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Test workflows when dependencies are unfinished or unavailable. Xentropy uses agents to simulate service behavior from your specs, selected code, and reference data.">
+  <link rel="canonical" href="https://xentropy.tech/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Xentropy · Simulate services. Test the workflow.</title>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+  <link rel="stylesheet" href="/legal.css">
+  <script src="/site-footer.js" defer></script>
+</head>
 <body>
-<header class="topbar"><a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="#experiment">Recorded runs</a><a href="/builder">Flow builder</a><a href="/agents">For agents</a><a href="/sandbox">Sandbox service</a></nav></header>
+<header class="topbar">
+  <a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a>
+  <nav aria-label="Primary navigation"><a href="#how-it-works">How it works</a><a href="#experiment">See an example</a><a href="/sandbox">Sandbox service</a><a class="platform-link" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></nav>
+</header>
 <main>
-<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="pulse"></span> WORKFLOW TESTING</div><h1>Test workflows.<br><span>Before services<br>are ready.</span></h1><p>Build a flow of real APIs and Codex simulations. Define each service with a JSON contract and context, then inspect its inputs, responses, and assertions.</p><div class="actions"><a class="button primary" href="/builder">Build your workflow <span>↗</span></a><a class="text-link" href="#experiment">Explore verified runs →</a></div><div class="hero-note">Draft in your browser. Run with your Codex account.</div></div><div class="blueprint" aria-label="A component receives context and input, and produces a validated response"><div class="blueprint-top"><span>COMPONENT CONTRACT</span><span>01 / COMPONENT</span></div><div class="context-files"><span>↳ &nbsp; spec.md</span><span>↳ &nbsp; contract.json</span><span>↳ &nbsp; selected code</span></div><div class="down-line"></div><div class="core"><span class="core-symbol">✧</span><div><small>CODEX COMPONENT</small><strong>Context → behavior</strong></div><span class="core-status"></span></div><div class="io"><div><small>BOUND REQUEST</small><code>{ "subtotalCents": 5000,<br>&nbsp; "shippingCents": 700, … }</code></div><div><small>VALIDATED RESPONSE</small><code>{ "totalCents": 5700, … }</code></div></div><div class="blueprint-footer"><span>POST /checkout/quote</span><span>Schema checked ✓</span></div></div></section>
-<section class="principles"><div><span>01</span><p><strong>Describe the boundary.</strong>Give each component a contract and the documents that define its behavior.</p></div><div><span>02</span><p><strong>Swap the implementation.</strong>Use real software, Codex, or explicit fallback when a dependency goes down.</p></div><div><span>03</span><p><strong>Inspect the evidence.</strong>Follow inputs, outputs, assertions, and execution sources through the entire run.</p></div></section>
-<section id="experiment" class="experiment"><div class="section-heading"><div><div class="eyebrow">RECORDED EXAMPLES</div><h2>See what a run produces.</h2><p>Explore checkout and infrastructure pipelines. Select a recorded run to trace its dependencies.</p></div><span class="recorded">◉ &nbsp; RECORDED EXECUTIONS</span></div><div class="evidence-note" id="evidence-note">Loading execution evidence…</div><div id="cases" class="cases" role="group" aria-label="Choose an experiment"></div><div class="lab"><div class="graph-panel"><div class="panel-label"><span id="run-name">Checkout workflow</span><span id="run-result"></span></div><div id="graph" class="graph"></div><div class="graph-caption">Select a component to inspect its actual response.</div></div><section class="inspector" aria-live="polite"><div class="inspector-header"><span class="eyebrow" id="step-label">STEP 01</span><span class="source" id="step-source"></span></div><h3 id="step-title">inventory</h3><p id="step-description"></p><div id="step-meta" class="step-meta"></div><div class="code-label">RESOLVED INPUT</div><pre id="step-input"></pre><div class="code-label">ACTUAL RESPONSE <span id="step-status"></span></div><pre id="step-output"></pre><div id="fallback-note" class="fallback-note" hidden></div><details><summary>Contract & context files</summary><div id="context-details"></div></details></section></div><div class="experiment-foot"><span id="run-description"></span><a href="/evidence.json" download>Download execution evidence ↓</a></div></section>
-<section id="start" class="start"><div><div class="eyebrow">FOR PEOPLE AND CODING AGENTS</div><h2>Build visually.<br>Run with your agent.</h2><p>Drag components into a flow. Add the context that defines their behavior. Switch individual steps between Codex simulation and real services, then inspect the results.</p><a class="text-link" href="/builder">Open the flow builder →</a></div><div class="terminal"><div class="terminal-bar"><span>● ● ●</span><span>AGENT QUICKSTART</span></div><pre><code>curl -fsSL \
-  https://xentropy-tech.vercel.app/resources/skill.md
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> WORKFLOW TESTING FOR DEVELOPERS</div>
+      <h1 id="hero-title">Simulate services.<br><span>Test the workflow.</span></h1>
+      <p>When a dependency is unfinished, offline, or hard to test, Xentropy uses agents to simulate its API behavior from the specs, selected code, and data you provide.</p>
+      <p>Connect real and simulated services. Pass results between them. Check whether the workflow produces the outcome you expect.</p>
+      <div class="actions"><a class="button primary" href="/builder">Build a test workflow <span aria-hidden="true">↗</span></a><a class="text-link" href="#experiment">See the checkout example →</a></div>
+      <div class="hero-note">Draft in your browser. Run with your Codex account.</div>
+    </div>
+    <div class="workflow-preview" aria-label="Checkout example: real inventory and simulated pricing, shipping, and checkout produce a 57 dollar quote">
+      <div class="preview-heading"><span class="eyebrow">EXAMPLE · CHECKOUT</span><h2>Will the quote add up?</h2><p>A customer wants two items. Only inventory is ready.</p></div>
+      <ol class="preview-steps">
+        <li><span class="preview-number">01</span><div><strong>Inventory</strong><span>12 in stock · 2 requested</span></div><span class="preview-mode">Real service</span></li>
+        <li><span class="preview-number">02</span><div><strong>Pricing</strong><span>Catalog rules → $50 subtotal</span></div><span class="preview-mode simulated">Simulated</span></li>
+        <li><span class="preview-number">03</span><div><strong>Shipping</strong><span>Shipping rules → $7 delivery</span></div><span class="preview-mode simulated">Simulated</span></li>
+        <li class="preview-result"><span class="preview-number" aria-hidden="true">✓</span><div><strong>Simulated checkout</strong><span>Combines availability, price, and shipping</span></div><strong class="preview-total">$57.00</strong></li>
+      </ol>
+      <a class="preview-foot" href="#experiment">Explore the recorded test cases <span aria-hidden="true">↓</span></a>
+    </div>
+  </section>
 
-<span># Give the skill to your Codex agent.
-# It discovers the runtime, registers,
-# imports your flow, and runs your tests.
-# You choose the model.</span></code></pre><div class="terminal-foot"><a href="/agents">Agent setup and execution options →</a></div></div></section>
+  <section class="problem" aria-labelledby="problem-title">
+    <div class="problem-intro"><div class="eyebrow">THE PROBLEM</div><h2 id="problem-title">Services can pass alone.<br>The workflow can still fail.</h2><p>The price is correct. The shipping response is valid. But does checkout combine them correctly? Integration questions need a connected flow and useful dependency behavior.</p></div>
+    <div class="question-cards">
+      <div><span class="eyebrow">ONE API CALL</span><p>“Does shipping return<br>the expected response?”</p></div>
+      <div class="workflow-question"><span class="eyebrow">THE WORKFLOW</span><p>“Does checkout produce the right quote from stock, price, and shipping?”</p><span>That is the level you test with Xentropy.</span></div>
+    </div>
+  </section>
+
+  <section id="how-it-works" class="how-it-works" aria-labelledby="how-title">
+    <div class="section-heading"><div><div class="eyebrow">HOW IT WORKS</div><h2 id="how-title">Describe a service. Connect the flow. Test the outcome.</h2><p>Use it when an integration is blocked by a missing service or a difficult test environment.</p></div></div>
+    <div class="principles">
+      <div><span>01</span><p><strong>Bring the service’s rules.</strong>Define its API inputs and responses. Attach the specs, selected source files, or reference data that explain how it should behave.</p></div>
+      <div><span>02</span><p><strong>Simulate the missing steps.</strong>Agents use those rules and each request to produce service responses. Connect them with real APIs and pass outputs to the next step.</p></div>
+      <div><span>03</span><p><strong>Try the cases that matter.</strong>Change inputs or declared service conditions. Check intermediate results and the final outcome, then inspect the trace when something differs.</p></div>
+    </div>
+    <p class="how-note">A service definition is reusable across test cases. You choose the behavior to model and the outcomes to check.</p>
+  </section>
+
+  <section id="experiment" class="experiment" aria-labelledby="example-title">
+    <div class="section-heading"><div><div class="eyebrow">A WORKFLOW IN PRACTICE</div><h2 id="example-title">Follow a workflow. See what changes.</h2><p>Explore checkout under different conditions, or inspect the document pipeline. Select a case to see its outcome.</p></div><span class="recorded">RECORDED RUNS</span></div>
+    <div class="evidence-note" id="evidence-note">Loading recorded examples…</div>
+    <div id="cases" class="cases" role="group" aria-label="Choose a recorded test case"></div>
+    <div class="run-outcome" aria-live="polite" hidden><div><span class="eyebrow">TEST QUESTION</span><h3 id="outcome-question"></h3></div><div><span class="eyebrow">RECORDED OUTCOME</span><p id="outcome-answer"></p></div></div>
+    <div class="lab">
+      <div class="graph-panel"><div class="panel-label"><span id="run-name">Checkout workflow</span><span id="run-result"></span></div><div id="graph" class="graph"></div><div class="graph-caption">Select a service to see what it received and returned.</div></div>
+      <section class="inspector" aria-live="polite" aria-label="Recorded service response">
+        <div class="inspector-header"><span class="eyebrow" id="step-label">STEP 01</span><span class="source" id="step-source"></span></div>
+        <h3 id="step-title">inventory</h3><p id="step-description"></p><div id="step-meta" class="step-meta"></div>
+        <div class="code-label">INPUT FROM THE WORKFLOW</div><pre id="step-input"></pre>
+        <div class="code-label">SERVICE RESPONSE <span id="step-status"></span></div><pre id="step-output"></pre>
+        <div id="fallback-note" class="fallback-note" hidden></div>
+        <details><summary>API definition & service context</summary><div id="context-details"></div></details>
+      </section>
+    </div>
+    <div class="experiment-foot"><a href="/evidence.json" download>Download the recorded traces ↓</a></div>
+  </section>
+
+  <section id="start" class="start" aria-labelledby="start-title">
+    <div><div class="eyebrow">START WITH ONE BLOCKED WORKFLOW</div><h2 id="start-title">What are you waiting<br>on a service to test?</h2><p>Start with the checkout example or build your own flow. Add the service rules you have, connect the steps, and define the result you want to verify.</p><a class="button primary" href="/builder">Open the platform <span aria-hidden="true">↗</span></a></div>
+    <div class="terminal"><div class="terminal-bar"><span>FOR CODING AGENTS</span><a href="/agents">Setup guide ↗</a></div><pre><code>curl -fsSL \
+  https://xentropy.tech/resources/skill.md
+
+<span># Give this skill to your Codex agent.
+# Import a workflow, choose a model,
+# run the cases, and inspect the trace.</span></code></pre><div class="terminal-foot"><a href="/agents">Agent setup and execution options →</a></div></div>
+  </section>
+
   <section class="start" aria-labelledby="service-title">
     <div><div class="eyebrow">COMPONENT SANDBOX SERVICE · FREE PILOT</div><h2 id="service-title">Give each component<br>its own endpoint.</h2><p>Publish a contract and selected context as an immutable revision. Invoke it from your application or evaluation harness with small pilot quotas, idempotency, and a fresh simulation sandbox per call.</p><a class="text-link" href="/sandbox">Service docs and subscriptions coming soon →</a></div>
     <div class="terminal"><div class="terminal-bar"><span>VERSIONED COMPONENT API</span><span>SIMULATE</span></div><pre><code>POST /v1/components/:id/revisions/:revision/invoke
@@ -23,6 +96,12 @@
   "model": "APPROVED_MODEL"
 }</code></pre><div class="terminal-foot">Invite-only free pilot. Subscriptions coming soon; reach out to share your needs.</div></div>
   </section>
-<section class="boundary"><strong>Where execution happens.</strong><p>Browser drafts stay on your device. Export a flow to run with the open-source core and your Codex account. Simulated infrastructure steps return JSON; they do not create cloud resources.</p></section>
-</main><footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p></div><nav class="footer-nav" aria-label="Footer"><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>
-</body></html>
+
+  <section class="scope" aria-labelledby="scope-title">
+    <div><div class="eyebrow">WHAT YOU CAN TEST TODAY</div><h2 id="scope-title">Service behavior at an API boundary.</h2><p>Xentropy currently models stateless JSON operations in sequential workflows. It checks response schemas and your assertions. Simulation quality depends on the service rules and context you supply; a passing case does not establish equivalence to the real service.</p></div>
+    <details><summary>Execution and current limits</summary><p>Browser drafts stay on your device. Export a flow to execute with the open-source core and your Codex account, or connect a configured runtime.</p><p>Persistent state, concurrent calls, and retry behavior need additional test infrastructure. Infrastructure examples model JSON responses; they do not create cloud resources or emulate a complete cloud service.</p></details>
+  </section>
+</main>
+<footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p></div><nav class="footer-nav" aria-label="Footer"><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>
+</body>
+</html>

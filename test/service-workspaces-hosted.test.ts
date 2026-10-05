@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { loadComponentPackage, type ComponentPackage } from '@xentropy/service-core';
 import { createService, type ServiceOptions } from '../src/service/server.js';
 import { ServiceStore, type ServiceData } from '../src/service/store.js';
+import { serviceSandboxAuthentication } from '../src/service/config.js';
 import type { ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
 import type { HostedServiceWorkspaceResult } from '../src/hosting/service-workspace.js';
 import { HostedExecutionError } from '../src/hosting/vercel.js';
@@ -281,4 +282,20 @@ test('shutdown also tracks queued workspace admission and prevents allocation af
     try { assert.equal(recovered.snapshot().calls.length, 0); assert.equal(recovered.snapshot().accounts[0].workspaces[created.id].record.state, 'draft'); }
     finally { await recovered.close(); }
   } finally { ServiceStore.prototype.update = update; release(); await f.close(); }
+});
+
+test('service Sandbox configuration supports OIDC project metadata and prefers complete explicit credentials', () => {
+  const provider = { XENTROPY_HOSTED_SANDBOX: 'vercel' };
+  const explicit = { VERCEL_TOKEN: 'explicit-token', VERCEL_TEAM_ID: 'team-1', VERCEL_PROJECT_ID: 'project-1' };
+  for (const metadata of [{}, { VERCEL_TEAM_ID: 'team-1' }, { VERCEL_PROJECT_ID: 'project-1' }, { VERCEL_TEAM_ID: 'team-1', VERCEL_PROJECT_ID: 'project-1' }]) {
+    assert.deepEqual(serviceSandboxAuthentication({ ...provider, VERCEL_OIDC_TOKEN: 'oidc-token', ...metadata }), { sandboxCredentials: undefined, sandboxAvailable: true });
+  }
+  assert.deepEqual(serviceSandboxAuthentication({ ...provider, ...explicit, VERCEL_OIDC_TOKEN: 'oidc-token' }), {
+    sandboxCredentials: { token: 'explicit-token', teamId: 'team-1', projectId: 'project-1' }, sandboxAvailable: true });
+  for (const fields of [{ VERCEL_TOKEN: 'explicit-token' }, { VERCEL_TOKEN: 'explicit-token', VERCEL_TEAM_ID: 'team-1' }]) {
+    assert.throws(() => serviceSandboxAuthentication({ ...provider, ...fields, VERCEL_OIDC_TOKEN: 'oidc-token' }), /requires VERCEL_TOKEN/);
+  }
+  for (const fields of [{ VERCEL_TEAM_ID: 'team-1' }, { VERCEL_PROJECT_ID: 'project-1' }]) assert.throws(() => serviceSandboxAuthentication({ ...provider, ...fields }), /VERCEL_OIDC_TOKEN/);
+  assert.equal(serviceSandboxAuthentication(provider).sandboxAvailable, false);
+  assert.equal(serviceSandboxAuthentication(explicit).sandboxAvailable, false);
 });

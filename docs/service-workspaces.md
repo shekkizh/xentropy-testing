@@ -201,3 +201,12 @@ login to prepare a small service from a Markdown spec, verifies that the supplie
 client stays unchanged, and runs native REST and CBOR calls. It saves the actual
 result in `artifacts/service-live.json`; it is a live model call, separate from
 the standard validation suite.
+
+`npm run test:service-hosted-live` checks a supplied native workflow in real
+Vercel Sandbox capacity using operator credentials. Set
+`XENTROPY_HOSTED_LIVE_PREPARE=1`, `XENTROPY_SERVICE_TRUSTED_PREPARATION=1`, and
+`CODEX_MODEL` to include one live preparation and one run of its exported files.
+The script allocates at most three VMs, checks that the existing client remains
+unchanged, requires confirmed cleanup, and writes sanitized results to
+`artifacts/service-hosted-live.json`. This validation consumes provider capacity;
+it is separate from `npm test` and does not deploy a public endpoint.

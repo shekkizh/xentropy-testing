@@ -132,6 +132,18 @@ test('plain file drops use the same byte-preserving intake and the zone activate
   assert.equal(state.files[0].path, 'native.cbor'); assert.equal(state.files[0].content, 'AID/');
 });
 
+test('a dropped File remains readable when the optional filesystem handle is unavailable', async () => {
+  for (const handle of [() => Promise.resolve(null), () => Promise.reject(new Error('Unavailable'))]) {
+    const { wireDropZone, element, state } = intake(); let inDropTick = true;
+    wireDropZone();
+    const pending = element('#context-dropzone').ondrop(dropEvent([{kind: 'file', webkitGetAsEntry: () => null, getAsFileSystemHandle: handle, getAsFile() {
+      assert.equal(inDropTick, true); return {...file('native.cbor', [0, 128, 255]), webkitRelativePath: ''};
+    }}]));
+    inDropTick = false; await pending;
+    assert.equal(state.files[0].path, 'native.cbor'); assert.equal(state.files[0].content, 'AID/');
+  }
+});
+
 
 const remoteRecord = (state = 'draft') => ({id: 'remote-1', name: 'Native service', instructions: 'Test CBOR.', command: ['sh', 'run.sh'], state, output: ''});
 const remoteCapabilities = {models: ['approved-model'], serviceWorkspaces: {available: true, prepareAvailable: true, execution: 'bounded-native-workflow', seconds: 240}};

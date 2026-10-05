@@ -436,13 +436,20 @@ def service_main(args, client, remote=False):
 
 def managed_main(args, path, config, client):
     if args.command == "connect":
-        if config:
-            emit({"connected": True, "subscription": client.request("/v1/subscription"), "credential_file": str(path)})
-            return 0
-        capabilities = Client(client.origin).request("/v1/capabilities")
-        if not capabilities.get("serviceWorkspaces", {}).get("available"):
-            raise ClientError("This managed runtime has not enabled hosted service workspaces.")
         token = os.environ.get("XENTROPY_SERVICE_TOKEN", "").strip()
+        if config and not token:
+            try:
+                subscription = client.request("/v1/subscription")
+            except ClientError as error:
+                if str(error).startswith("Runtime HTTP 401:"):
+                    raise ClientError("The saved service credential was rejected. Set XENTROPY_SERVICE_TOKEN securely to its replacement and run connect again, or use a separate --config file for another account.") from None
+                raise
+            emit({"connected": True, "subscription": subscription, "credential_file": str(path)})
+            return 0
+        if not config:
+            capabilities = Client(client.origin).request("/v1/capabilities")
+            if not capabilities.get("serviceWorkspaces", {}).get("available"):
+                raise ClientError("This managed runtime has not enabled hosted service workspaces.")
         if not token:
             if not sys.stdin.isatty():
                 raise ClientError("Provide XENTROPY_SERVICE_TOKEN securely, or connect from an interactive terminal with its hidden prompt.")
@@ -455,8 +462,14 @@ def managed_main(args, path, config, client):
         if not re.fullmatch(r"xent_s_[A-Za-z0-9_-]+", token):
             raise ClientError("Use an operator-issued managed service credential.")
         subscription = Client(client.origin, token).request("/v1/subscription")
-        write_private(path, {"base_url": client.origin, "service": True, "token": token, "account_id": subscription.get("accountId")})
-        emit({"connected": True, "account_id": subscription.get("accountId"), "credential_file": str(path)})
+        account_id = subscription.get("accountId")
+        if not isinstance(account_id, str) or not account_id:
+            raise ClientError("The managed runtime did not return a valid account identity.")
+        if config and config.get("account_id") != account_id:
+            raise ClientError("The replacement credential belongs to a different or unverified account. Use a separate --config file; the saved credential was not changed.")
+        value = {**(config or {}), "base_url": client.origin, "service": True, "token": token, "account_id": account_id}
+        (renew_private if config else write_private)(path, value)
+        emit({"connected": True, "account_id": account_id, "credential_file": str(path)})
         return 0
     if not config:
         raise ClientError("No managed service credential. Run --service --base-url ORIGIN connect first.")

@@ -399,6 +399,53 @@ class AgentHelperTests(unittest.TestCase):
         self.assertEqual(self.calls, ["/v1/workspaces/native-1/run"])
         self.assertTrue(json.loads(self.stdout.getvalue())["replayed"])
 
+    def test_managed_connect_replaces_a_rotated_key_only_after_same_account_authentication(self):
+        old_token, new_token = "xent_s_revoked-key", "xent_s_replacement-key"
+        agent.write_private(self.config, {"service": True, "token": old_token, "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        def request(client, path, *args, **kwargs):
+            self.calls.append((path, client.token))
+            self.assertEqual(path, "/v1/subscription")
+            self.assertEqual(client.token, new_token)
+            return {"accountId": "account-1"}
+        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": new_token}):
+            self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+        self.assertEqual(self.calls, [("/v1/subscription", new_token)])
+        saved = agent.read_config(self.config)
+        self.assertEqual(saved["token"], new_token)
+        self.assertEqual(saved["account_id"], "account-1")
+        self.assertEqual(saved["base_url"], "https://runtime.example.com")
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertNotIn(old_token, self.stdout.getvalue())
+        self.assertNotIn(new_token, self.stdout.getvalue())
+
+    def test_managed_reconnect_rejects_another_account_or_origin_without_overwriting(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        original = self.config.read_bytes()
+        with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": "xent_s_other-key"}):
+            with patch.object(agent.Client, "request", return_value={"accountId": "account-2"}) as request:
+                with self.assertRaisesRegex(agent.ClientError, "different or unverified account"):
+                    self.invoke("--service", "connect", hosted=False)
+            request.assert_called_once_with("/v1/subscription")
+            self.assertEqual(self.config.read_bytes(), original)
+            with patch.object(agent.Client, "request") as request:
+                with self.assertRaisesRegex(agent.ClientError, "different runtime"):
+                    self.invoke("--service", "--base-url", "https://another.example.com", "connect", hosted=False)
+            request.assert_not_called()
+            self.assertEqual(self.config.read_bytes(), original)
+
+    def test_managed_reconnect_without_new_key_reuses_valid_key_or_explains_revocation_recovery(self):
+        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        original = self.config.read_bytes()
+        with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": ""}), patch.object(agent.getpass, "getpass") as prompt:
+            with patch.object(agent.Client, "request", return_value={"accountId": "account-1"}) as request:
+                self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+            request.assert_called_once_with("/v1/subscription")
+            with patch.object(agent.Client, "request", side_effect=agent.ClientError("Runtime HTTP 401: Credential rejected.")):
+                with self.assertRaisesRegex(agent.ClientError, "XENTROPY_SERVICE_TOKEN securely.*connect again"):
+                    self.invoke("--service", "connect", hosted=False)
+            prompt.assert_not_called()
+        self.assertEqual(self.config.read_bytes(), original)
+
     def test_managed_unknown_outcome_never_automatically_retries(self):
         agent.write_private(self.config, {"service": True, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
         with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:

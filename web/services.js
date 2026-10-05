@@ -99,8 +99,8 @@ function captureDroppedItems(transfer) {
   return items.map(item => {
     const entry = (item.getAsEntry ?? item.webkitGetAsEntry)?.call(item);
     if (entry) return {entry};
-    if (typeof item.getAsFileSystemHandle === 'function') return {handle: Promise.resolve(item.getAsFileSystemHandle()).then(value => ({value}), error => ({error}))};
     const file = item.getAsFile?.();
+    if (typeof item.getAsFileSystemHandle === 'function') return {file, handle: Promise.resolve(item.getAsFileSystemHandle()).then(value => ({value}), error => ({error}))};
     if (!file) throw new Error('This browser cannot read the dropped folder. Use Add folder instead.');
     return {file};
   });
@@ -143,7 +143,10 @@ async function readDroppedFiles(items) {
       else throw new Error('The dropped item is not a file or folder.');
     } else if (item.handle) {
       const {value: handle, error} = await item.handle;
-      if (error || !handle) throw new Error('The dropped item could not be read. Use Add files or Add folder instead.');
+      if (error || !handle) {
+        if (item.file) {add(item.file); continue;}
+        throw new Error('The dropped item could not be read. Use Add files or Add folder instead.');
+      }
       if (handle.kind === 'directory') await handleFiles(handle, handle.name);
       else if (handle.kind === 'file') add(await handle.getFile());
       else throw new Error('The dropped item is not a file or folder.');
@@ -222,10 +225,10 @@ function renderConnection() {
   $('#hosted-origin-label').textContent = state.remote?.origin ?? '';
   $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and use its launch command. Hosted preparation is disabled here; you can prepare locally and import the resulting files.' : 'Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.';
   const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
-  $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Every Prepare or Run uses a plan admission. Replaying a request uses its existing idempotency key.`;
+  $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Each preparation or run counts toward your usage limit. Recover a disconnected request without starting another run.`;
   $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and import the files.' : 'Preparation uses your connected local Codex account.';
   if (!hosted) {const link = document.createElement('a'); link.href = '/'; link.textContent = ' Account settings →'; $('#account-help').append(link);}
-  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and consumes a plan admission.' : 'Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.';
+  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and counts toward your usage limit.' : 'Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.';
   $('#run-explanation').textContent = hosted ? `Keep the service and test client in the same run, with the server stopped when tests finish. Runs have a ${seconds}-second limit and do not expose a persistent public service.` : 'A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.';
 }
 async function connectHosted(origin, token) {
@@ -280,7 +283,7 @@ async function executeWorkspace(kind, recover = false) {
       message(error.message, true);
     } else {
       attempt.ambiguous = true;
-      message(`${error.message} The operation may still be running. Refresh status or use Recover last request to reuse the same admission.`, true);
+      message(`${error.message} The operation may still be running. Refresh status or use Recover last request to retrieve its result without starting it again.`, true);
     }
   } finally {if (attempt.epoch === state.epoch) {state.operation = null; renderRecords(); schedulePoll();}}
 }

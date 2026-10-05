@@ -250,7 +250,7 @@ export async function createService(options: ServiceOptions) {
     const record = await trackedInvoke(request, request.params, { input: request.body, model: request.headers['x-xentropy-model'], scenario: request.headers['x-xentropy-scenario'] }, request.params['*']);
     return reply.header('x-xentropy-call-id', record.callId).header('x-xentropy-replayed', String(record.replayed))
       .header('x-xentropy-source', record.result.trace.source).header('x-xentropy-revision', record.revision)
-      .code(record.result.status).send(record.result.body);
+      .type('application/json').code(record.result.status).send(JSON.stringify(record.result.body));
   });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ServiceError) { if (error.retryAfter) reply.header('retry-after', error.retryAfter); return reply.code(error.status).send({ code: error.code, error: error.message }); }

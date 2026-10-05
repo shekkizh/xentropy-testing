@@ -237,3 +237,22 @@ test('shutdown aborts a worker and holds the ledger lock until terminal persiste
     finally { await recovered.close(); }
   } finally { release(); await f.close(); }
 });
+
+
+test('native endpoints preserve JSON string, null and array response bodies', async () => {
+  let date = new Date('2026-10-05T00:00:00Z');
+  let body: unknown = 'hello';
+  const f = await fixture(async request => ({ ...result(request), result: { ...result(request).result, body } }), { now: () => date });
+  try {
+    const scalar = structuredClone(component); scalar.definition.operation.responses = { '200': {} };
+    const descriptor = (await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.headers, payload: scalar })).json();
+    for (const [index, value] of ['hello', null, [1, 2]].entries()) {
+      body = value;
+      const response = await f.app.inject({ method: 'POST', url: descriptor.native, headers: { ...f.headers, 'x-xentropy-model': 'model', 'idempotency-key': `scalar-case-${index}` }, payload: { value: 'hello' } });
+      assert.equal(response.statusCode, 200, response.body);
+      assert.match(String(response.headers['content-type']), /application\/json/);
+      assert.deepEqual(response.json(), value);
+      date = new Date(date.getTime() + 86_400_000);
+    }
+  } finally { await f.close(); }
+});

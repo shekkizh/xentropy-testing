@@ -221,7 +221,7 @@ function componentRecord(value: unknown, component: LoadedComponent, model: stri
       || typeof parsed.startedAt !== 'string' || typeof parsed.finishedAt !== 'string'
       || !Number.isFinite(Date.parse(parsed.startedAt)) || !Number.isFinite(Date.parse(parsed.finishedAt))
       || Date.parse(parsed.finishedAt) < Date.parse(parsed.startedAt)
-      || !result || !Number.isInteger(result.status) || !component.responses.get(result.status)?.(result.body)
+      || !result || !isJsonValue(result.body) || !Number.isInteger(result.status) || !component.responses.get(result.status)?.(result.body)
       || result.trace?.source !== 'codex' || result.trace.component !== component.definition.id
       || result.trace.revision !== component.revision || result.trace.version !== component.definition.version) {
     throw new HostedExecutionError('invalid_worker_result', 'The Codex worker returned invalid component evidence.');

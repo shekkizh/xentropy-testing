@@ -261,3 +261,5 @@ footer>span{display:none}
 @media(max-width:1000px){.problem,.scope{gap:30px}}
 @media(max-width:720px){.workflow-preview{max-width:500px; width:100%; padding:22px}.problem{grid-template-columns:minmax(0,1fr); gap:25px; padding:35px 0}.run-outcome{grid-template-columns:minmax(0,1fr); gap:22px; padding:20px}.scope{grid-template-columns:minmax(0,1fr); gap:22px; padding:30px 0}.how-it-works{padding-top:25px}}
 @media(max-width:400px){h1{font-size:43px; letter-spacing:-2.2px}.eyebrow{font-size:10px; letter-spacing:1.4px}.workflow-preview{padding:18px}.preview-steps li{padding:14px 10px; gap:8px}.preview-number{flex-basis:16px}.preview-mode{font-size:9px; padding:4px}.preview-total{font-size:19px}.question-cards>div{padding:20px}.preview-steps li+li:before{left:18px}}
+
+.resource-links{padding:45px 0;border-top:1px solid var(--border)}.resource-links h2{font-size:28px;letter-spacing:-1px;font-weight:500}.resource-links>div:last-child{display:flex;flex-wrap:wrap;gap:18px 32px;margin-top:24px}.resource-links a{font-size:14px;text-decoration:underline;text-underline-offset:4px}

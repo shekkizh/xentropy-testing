@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://xentropy.tech/</loc></url>
+<url><loc>https://xentropy.tech/services</loc></url>
+<url><loc>https://xentropy.tech/sandbox</loc></url>
+<url><loc>https://xentropy.tech/agents</loc></url>
+<url><loc>https://xentropy.tech/resources/</loc></url>
+<url><loc>https://xentropy.tech/resources/xentropy-vs-postman/</loc></url>
+<url><loc>https://xentropy.tech/resources/xentropy-vs-wiremock/</loc></url>
+<url><loc>https://xentropy.tech/resources/workflow-testing-with-simulated-services/</loc></url>
+</urlset>

@@ -55,13 +55,58 @@ The [service guide](docs/service-workspaces.md) documents this local path. The
 JSON control envelope preserves file bytes; it does not require JSON service
 requests, JSON responses, or authored schemas.
 
-For existing contract flows, fetch `/resources/skill.md`, or install the downloadable skill-only Codex plugin
+Fetch the shared `/resources/skill.md`, or install the downloadable skill-only Codex plugin
 from `/agents`. The Python standard-library helper registers an agent against the
 local runtime and stores its token outside the repository with owner-only access.
 Use its `service-create`, `service-prepare`, and `service-run` commands for native
 service workspaces. It also supports imports and runs for existing contract flows. Authentication tokens are hashed at rest on the runtime and revocable.
 No plugin-store publication or source-code access is required to download the
 integration instructions. See [the API reference](skills/xentropy-workflows/references/api.md).
+
+## Managed component sandbox service
+
+The private-alpha component service publishes each contract/context package as an
+immutable revision with its own generic and native-shaped HTTP endpoints. Every
+admitted call runs simulation in a fresh Vercel Sandbox microVM. Operator-issued
+bearer credentials isolate invite-only free accounts; small monthly/daily/minute
+admission quotas, approved models, concurrency limits, and required idempotency
+keys bound execution. A persistent single-process ledger retains terminal results
+and usage metadata.
+
+```sh
+npm run build:service-core
+npm run service:account -- create --name my-team --plan free
+npm run start:service
+```
+
+The service binds to **http://127.0.0.1:4318** and uses a separate data directory
+at `~/.config/xentropy-service/` (override `XENTROPY_SERVICE_DATA_DIR`). Configure
+operator-owned `CODEX_API_KEY`, `XENTROPY_HOSTED_SANDBOX=vercel`, and Vercel Sandbox
+authentication before invoking a component. Approve models with a comma-separated
+`XENTROPY_SERVICE_MODELS` allowlist or a single `CODEX_MODEL`; no approved model
+means invocation is disabled. Provisioning and credential rotation use the
+account CLI while the service is stopped. Keep the printed bearer credential in
+a secret manager.
+
+The free pilot allows 10 admitted calls per UTC month, 2 per day, 1 per minute,
+and 1 concurrent call per account, within a shared default 10-call daily budget
+and one concurrent call. Packages are limited to 16 KiB, input to 8 KiB, and
+provisioning/execution to 90 seconds, with up to 30 seconds for separate cleanup.
+Provider capacity is operator-funded and limited.
+
+The component service installs a pinned prerelease under the separate
+`@xentropy/service-core` alias and stages it in `dist-service-core/`. The local
+workflow platform keeps its existing core dependency and build path. See the
+[managed service information boundary](docs/service-boundary.md).
+
+The public `/sandbox` page documents the foundation and marks subscriptions
+**Coming soon**, with an inquiry link. There are no public paid prices, paid
+entitlements, checkout, or charging. External evaluation harnesses can use the
+stateless endpoints; an outer
+managed evaluation agent, training loop, and stateful RL episodes are not
+implemented. See [service setup and API](docs/sandbox-service.md),
+[hosting](docs/hosting.md), and the internal
+[provider pricing research](docs/sandbox-pricing-research.md).
 
 ## Start the platform
 
@@ -88,7 +133,8 @@ CODEX_MODEL=<model-id> npm run start:local
 Alternatively, **`npm start` remains the default ChatGPT authorization flow**.
 Open `/` for account settings, choose **Continue with ChatGPT**, authorize **Use your
 ChatGPT plan**, select an available model, and run a workflow. This mode uses
-app-specific authorization and Codex app-server, separately from CLI login.
+app-specific authorization for service preparation and contract simulation,
+separately from CLI login.
 Successful sign-in alone does not establish inference access; the account must
 authorize plan usage. Usage shares that account's limits.
 

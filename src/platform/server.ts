@@ -181,6 +181,12 @@ export async function createPlatform(options: { directory: string; port: number;
       .replace('href="/style.css"', 'href="/showcase.css"')
       .replace('href="/api/hosted?route=capabilities"', 'href="https://www.xentropy.tech/api/hosted?route=capabilities"'),
   ));
+  app.get('/resources.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../web/resources.css', import.meta.url), 'utf8')));
+  for (const slug of ['', 'xentropy-vs-postman', 'xentropy-vs-wiremock', 'workflow-testing-with-simulated-services']) {
+    const route = slug ? `/resources/${slug}` : '/resources';
+    const file = slug ? `${slug}/index.html` : 'index.html';
+    for (const path of [route, `${route}/`, `${route}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/guides/${file}`, import.meta.url), 'utf8')));
+  }
   app.get('/resources/xentropy-plugin.zip', async (_request, reply) => {
     try {
       const archive = await readFile(new URL('../../dist/resources/xentropy-plugin.zip', import.meta.url));
@@ -208,6 +214,9 @@ export async function createPlatform(options: { directory: string; port: number;
       } },
     } });
   });
+  for (const path of ['/sandbox', '/sandbox/', '/sandbox/index.html']) app.get(path, async (_request, reply) => reply.type('text/html').send((await readFile(new URL('../../resources/sandbox.html', import.meta.url), 'utf8')).replace('href="/style.css"', 'href="/showcase.css"')));
+  app.get('/sandbox.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../resources/sandbox.css', import.meta.url), 'utf8')));
+  for (const name of ['sandbox-service', 'service-boundary']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
   app.get('/api/usage', async () => ({ scope: 'this-local-workspace', registeredAgents: agents.list().filter(a => !a.revokedAt).length, retainedRuns: runs.length, retention: 100, passedRuns: runs.filter(r => r.state === 'passed').length, mixedRuns: runs.filter(r => r.workflow.steps.some(s => s.mode === 'real') && r.workflow.steps.some(s => s.mode !== 'real')).length, fallbackSteps: runs.flatMap(r => Object.values(r.steps)).filter(s => s.result?.trace.fallbackReason).length, billing: false }));
   app.get('/api/register', async () => ({ name: 'Xentropy', version: 1, execution: 'local-codex', registration: { method: 'POST', path: '/api/register', fields: { name: '2–64 lowercase letters, numbers, hyphens' }, session: 'GET /builder, then GET /api/bootstrap with its cookie. Send x-xentropy-csrf for registration.' }, skill: '/resources/skill.md', api: '/resources/api-reference.md', workspaceFormat: 'xentropy-workspace', billing: false }));
   app.post<{ Body: { name: string } }>('/api/register', async ({ body }, reply) => {

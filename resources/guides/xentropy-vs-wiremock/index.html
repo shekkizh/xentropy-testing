@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs WireMock: two ways to simulate dependencies | Xentropy</title>
+<meta name="description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<link rel="canonical" href="https://xentropy.tech/resources/xentropy-vs-wiremock/">
+<meta property="og:title" content="Xentropy vs WireMock: two ways to simulate dependencies">
+<meta property="og:description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<meta property="og:url" content="https://xentropy.tech/resources/xentropy-vs-wiremock/">
+<meta property="og:type" content="article">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/legal.css">
+<link rel="stylesheet" href="/resources.css">
+<script src="/site-footer.js" defer></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: two ways to simulate dependencies", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: two ways to simulate dependencies", "description": "Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script></head>
+
+<body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/services">Open the platform ↗</a></nav>
+</header>
+<main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
+<header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
+<h1>Xentropy vs WireMock: two ways to simulate dependencies</h1>
+<p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
+</header>
+<p class="source-note"><strong>Scope:</strong> This comparison describes Xentropy’s existing JSON contract workflows. For the default setup, use <a href="/services">local service workspaces</a>: a coding agent prepares runnable software from instructions and files, and your clients use its native interfaces. That path requires no input/output schemas; protocol and state behavior depend on the supplied or generated code.</p>
+<p class="answer"><strong>Xentropy and WireMock solve the same broad dependency-testing problem with different response mechanisms.</strong> Xentropy’s contract workflow path generates service responses with an agent at invocation time. WireMock serves configured stub behavior; its open-source scenarios support state transitions. WireMock Cloud also offers AI-assisted simulation authoring.</p>
+<section><h2>Is AI-based service simulation unique to Xentropy?</h2>
+<p>No. WireMock Cloud describes agents building simulations from code, OpenAPI, and recorded traffic, then validating them with schemas and tests. Grounding a simulation in service evidence is shared territory. The distinction we are exploring is generating behavior during execution rather than preparing configured behavior ahead of the test. <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud’s AI testing approach</a>.</p>
+</section>
+<div class="table-scroll" role="region" aria-label="Capability comparison" tabindex="0"><table><caption>Published capabilities reviewed October 5, 2026</caption>
+<thead><tr><th scope="col">Question</th><th scope="col">Xentropy contract flows</th><th scope="col">WireMock / WireMock Cloud</th></tr>
+</thead>
+<tbody><tr><th scope="row">What produces the response?</th><td>An agent generates a JSON response from the request and supplied service rules.</td><td>Configured request matching and response behavior.</td></tr>
+<tr><th scope="row">Where does AI help?</th><td>During each simulated invocation.</td><td>WireMock Cloud describes AI-assisted creation and maintenance of simulations.</td></tr>
+<tr><th scope="row">What about state?</th><td>Stateless operations today. Sequential bindings pass data onward.</td><td>Open-source WireMock scenarios model state transitions.</td></tr>
+<tr><th scope="row">What about repeatability?</th><td>Generated responses can vary; assertions constrain accepted outcomes.</td><td>Configured behavior supports controlled, reproducible cases.</td></tr>
+<tr><th scope="row">What should you measure?</th><td>Rule fidelity, variation, authoring time, latency, and model usage.</td><td>Scenario correctness, coverage, and maintenance effort.</td></tr>
+</tbody>
+</table>
+</div><p class="source-note">Sources: <a href="https://wiremock.org/docs/stubbing/">WireMock stubbing</a>, <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud AI testing</a> and <a href="https://wiremock.org/docs/stateful-behaviour/">open-source WireMock stateful scenarios</a>. Cloud AI features and open-source capabilities are distinguished here; availability depends on the product and configuration.</p>
+<section><h2>When would you choose each?</h2>
+<p><strong>Choose WireMock</strong> for explicitly controlled dependency responses, state transitions, and reproducible regression tests. <strong>Evaluate Xentropy</strong> for exploring stateless service rules across changing inputs when writing and maintaining mock behavior is the bottleneck.</p>
+<p>WireMock’s AI-assisted authoring narrows that advantage. Xentropy needs to demonstrate that inference during execution saves enough work to justify variation and inference cost. We have not established a general accuracy or cost advantage.</p>
+</section>
+<section><h2>What the contract workflow path supports</h2>
+<p>Define a stateless JSON operation with input and response schemas and selected service context. The core calls a Codex agent to produce a response for each simulated invocation. A sequential workflow can mix real APIs and simulated steps, bind earlier outputs to later inputs, and check status, schemas, response fields, and execution source.</p>
+<p>Persistent service state, concurrent execution, and transport-level retry testing need additional infrastructure. Schema validity does not prove business correctness. See the <a href="https://github.com/shekkizh/xentropy-core/tree/v0.1.0">published open-source core</a> and <a href="/#experiment">recorded workflow examples</a>.</p>
+</section>
+<section><h2>Does the contract path simulate the whole software system?</h2>
+<p>No. It models selected service behavior at a JSON API boundary. It does not execute the original implementation or reproduce its database, concurrency, or network stack. A connected workflow gives you a useful place to test outcomes, but every simulated dependency remains an assumption to validate.</p>
+</section>
+<aside class="next-step"><h2>Start with one blocked workflow.</h2>
+<p>Describe the missing service, connect the steps, and check the outcome.</p>
+<a href="/services">Start a service workspace →</a> · <a href="/builder">JSON flow builder</a> · <a href="/resources/">All resources</a></aside>
+</article>
+</main>
+<footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>
+</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+</footer>
+</body>
+</html>

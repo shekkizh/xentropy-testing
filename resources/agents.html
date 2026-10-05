@@ -1,15 +1,20 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Build Xentropy workflows with a coding agent, then run an exported workspace locally with your Codex account."><title>For agents · Xentropy</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/legal.css"><script src="/site-footer.js" defer></script></head><body class="agents-page">
-<header class="topbar"><a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/builder">Flow builder</a><a href="/agents" aria-current="page">For agents</a><a href="/">Overview</a></nav></header>
+<header class="topbar"><a class="brand site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services">Service workspaces</a><a href="/builder">JSON flow builder</a><a href="/agents" aria-current="page">For agents</a><a href="/">Overview</a></nav></header>
 <main>
   <section class="hero">
-    <div class="hero-copy"><div class="eyebrow">FOR CODING AGENTS</div><h1>Build and test<br><span>the same flow.</span></h1><p>Give your agent the Xentropy skill. It can define components from your specs, connect their inputs and outputs, and produce a workspace you can edit in the flow builder.</p><div class="actions"><a class="button primary" href="/resources/skill.md">Read the agent skill</a><a class="text-link" href="/resources/xentropy-plugin.zip" download>Download Codex plugin ↓</a></div></div>
+    <div class="hero-copy"><div class="eyebrow">FOR CODING AGENTS</div><h1>Build and test<br><span>the same flow.</span></h1><p>Give your agent instructions, source files, and existing tests. Prepare a runnable service workspace, then test through its native interface. Keep REST routes, RPC messages, and binary payloads in their original formats.</p><div class="actions"><a class="button primary" href="/services">Start a service workspace</a><a class="text-link" href="/resources/skill.md">Read the agent skill →</a><a class="text-link" href="/resources/xentropy-plugin.zip" download>Download Codex plugin ↓</a></div></div>
     <div class="terminal"><div class="terminal-bar">GIVE THIS TO YOUR AGENT</div><pre><code>Read https://xentropy.tech/resources/skill.md
-and build a workflow from my selected specs.
-Export the workspace for the flow builder.
-Ask me which model to use before running.</code></pre><div class="terminal-foot">The editor and agents share contracts, context, bindings, and assertions.</div></div>
+and prepare a local service workspace from my
+instructions, source, and existing client tests.
+Preserve the native protocol and file formats.
+Let me inspect the generated files before running.</code></pre><div class="terminal-foot">Describe the behavior once. Keep your existing clients and tests.</div></div>
+  </section>
+  <section class="agent-guide" aria-labelledby="services-title">
+    <div><span class="eyebrow">START HERE / SERVICE WORKSPACES</span><h2 id="services-title">Your files, your service interface</h2></div>
+    <div class="agent-guide-content"><p>Open <a href="/services">Service workspaces</a>, describe what should be simulated, and attach your selected files or folder. No input/output schemas are required. Source, instructions, documents, fixtures, and binary examples are preserved as files.</p><p>On the local platform, create the workspace, choose a model, and select <strong>Prepare with Codex</strong>. Inspect or export the generated code, then select <strong>Run workspace</strong> to execute its command. Your clients connect directly to the running service. Logs, exit status, and cancellation stay available in the same page.</p><p>Run executes trusted code on your machine with local network access. A running server remains available until stopped; a completed process is not by itself proof of service fidelity. Check your test results.</p><p class="agent-note">Service workspaces run locally. The hosted sandbox and standalone public core below still use JSON contract workflows.</p><a class="text-link" href="/resources/service-workspaces.md">Local setup and service workspace API →</a></div>
   </section>
   <section class="agent-guide" aria-labelledby="local-title">
-    <div><span class="eyebrow">01 / LOCAL EXECUTION</span><h2 id="local-title">Run an exported flow</h2></div>
+    <div><span class="eyebrow">EXISTING JSON FLOWS / LOCAL EXECUTION</span><h2 id="local-title">Run an exported flow</h2></div>
     <div class="agent-guide-content"><p>In the <a href="/builder">flow builder</a>, choose <strong>Export workspace</strong>. Install the public core in a Node.js 22+ project, sign in to Codex, and replace <code>YOUR_MODEL</code> with a model available to your account.</p><pre><code>npm install https://github.com/shekkizh/xentropy-core/releases/download/v0.1.0/xentropy-core-0.1.0.tgz --allow-remote=root
 npx codex login
 npx xentropy validate xentropy-workspace.json
@@ -17,7 +22,7 @@ npx xentropy run xentropy-workspace.json \
   --model YOUR_MODEL --trace workflow-trace.json</code></pre><p>Open <code>workflow-trace.json</code> to inspect resolved inputs, actual responses, assertions, and each step’s execution source.</p><p class="agent-note">The standalone CLI runs the base flow. Test bench cases require the local platform described below.</p><a class="text-link" href="https://github.com/shekkizh/xentropy-core">Core package and setup guide ↗</a></div>
   </section>
   <section class="agent-guide" aria-labelledby="platform-title">
-    <div><span class="eyebrow">02 / LOCAL PLATFORM</span><h2 id="platform-title">Share a workspace and tests</h2></div>
+    <div><span class="eyebrow">EXISTING JSON FLOWS / LOCAL PLATFORM</span><h2 id="platform-title">Share a workspace and tests</h2></div>
     <div class="agent-guide-content"><p>If you have access to the private alpha platform, start its local runtime and open <code>http://127.0.0.1:4317/builder</code>. Import your workspace, then save it to the runtime so your agent and the editor use the same flow and test cases.</p><p>Download the Python helper to connect your agent. It uses Python’s standard library and stores its runtime credential outside your repository.</p><a class="text-link" href="/resources/xentropy_agent.py" download>Download agent helper ↓</a><pre><code>python3 xentropy_agent.py discover
 python3 xentropy_agent.py register --name my-testing-agent
 python3 xentropy_agent.py models
@@ -27,7 +32,7 @@ python3 xentropy_agent.py run --model YOUR_MODEL --wait</code></pre><p>Import re
 python3 xentropy_agent.py run-tests --model YOUR_MODEL --wait</code></pre><p>Use <code>--case CASE_ID</code> to run a selected case. The returned results include each case’s state and execution trace.</p></details></div>
   </section>
   <section class="agent-guide" aria-labelledby="execution-title">
-    <div><span class="eyebrow">03 / EXECUTION OPTIONS</span><h2 id="execution-title">Choose per step</h2></div>
+    <div><span class="eyebrow">EXISTING JSON FLOWS / EXECUTION OPTIONS</span><h2 id="execution-title">Choose per step</h2></div>
     <div class="agent-guide-content"><dl class="agent-modes"><div><dt>Codex simulation</dt><dd>Generate a response from the component’s contract, selected context, and input.</dd></div><div><dt>Real service</dt><dd>Call your configured endpoint and validate its response against the same contract.</dd></div><div><dt>Auto</dt><dd>Try the real service first. Use Codex for eligible failures only when fallback is marked safe.</dd></div></dl><p>Simulation sends selected component context to OpenAI. Keep credentials in your adapters, outside contracts and documents. Recorded examples show earlier runs; executing a flow makes new requests.</p><details class="agent-details"><summary>Optional hosted sandbox · private alpha</summary><p><a href="/api/hosted?route=capabilities">Check hosted availability</a> before registering. When enabled, an invitation is required and the operator provides model access and sandbox capacity.</p><pre><code>python3 xentropy_agent.py --hosted discover
 python3 xentropy_agent.py --hosted register --name my-testing-agent
 python3 xentropy_agent.py --hosted models

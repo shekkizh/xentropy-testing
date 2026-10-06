@@ -45,39 +45,32 @@ class AgentHelperTests(unittest.TestCase):
 
 
 
-    def test_native_intake_preserves_nested_documents_code_and_binary_bytes(self):
+    def test_local_create_saves_paths_without_reading_original_files(self):
         self.saved_local()
         context = self.root / "context"
-        (context / "docs").mkdir(parents=True)
-        (context / "fixtures").mkdir()
-        instructions = self.root / "instructions.md"
-        instructions.write_text("Simulate the RPC service; preserve CBOR on the wire.\n", encoding="utf-8")
-        originals = {"docs/spec.md": "# Service\nAccept café and return native bytes.\n".encode(),
-                     "client.py": b"# Existing protocol client\nprint('CBOR')\n",
-                     "fixtures/request.cbor": b"\xa1\x65value\x42\x00\xff",
-                     "fixtures/bom.txt": b"\xef\xbb\xbfsource with BOM\r\n"}
-        for name, content in originals.items():
-            (context / name).write_bytes(content)
-        for directory in (".git", "node_modules", ".aws"):
-            (context / directory).mkdir()
-            (context / directory / "private").write_text("do not upload")
-        for filename in (".env", ".env.production", "credentials.json", "server.key"):
-            (context / filename).write_text("do not upload")
-
+        context.mkdir()
+        instructions = self.root / "instructions.pdf"
+        instructions.write_bytes(b"%PDF native binary instructions")
+        (context / "huge.binary").write_bytes(b"x" * (agent.MAX_SERVICE_FILES + 1))
         def request(client, path, method="GET", body=None, **kwargs):
-            self.calls.append(path)
             self.assertEqual((path, method), ("/api/service-workspaces", "POST"))
-            self.assertEqual(body["name"], "Native RPC")
-            self.assertEqual(body["instructions"], instructions.read_text())
-            self.assertEqual(body["command"], ["python3", "client.py", "--verbose"])
-            self.assertEqual({item["path"]: base64.b64decode(item["content"], validate=True) for item in body["files"]}, originals)
-            self.assertTrue(all(item["encoding"] == "base64" for item in body["files"]))
-            return {"id": "service-1", "state": "draft"}
+            self.assertNotIn("files", body)
+            self.assertEqual(body["directory"], str(context.resolve()))
+            self.assertEqual(body["paths"], [str(instructions.resolve())])
+            self.assertNotIn("%PDF", body["instructions"])
+            return {"id": "local-1", "state": "draft"}
+        with patch.object(agent.Client, "request", request), patch.object(agent, "read_regular_file", side_effect=AssertionError("Must not read local contents")), patch.object(agent.os, "walk", side_effect=AssertionError("Must not scan local directories")):
+            self.assertEqual(self.invoke("create", "--name", "Original source", "--instructions", str(instructions), "--directory", str(context), hosted=False), 0)
 
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("create", "--name", "Native RPC", "--instructions", str(instructions),
-                                         "--directory", str(context), "--command", "python3", "client.py", "--verbose", hosted=False), 0)
-        self.assertEqual(self.calls, ["/api/service-workspaces"])
+    def test_remote_intake_preserves_arbitrary_extensions_and_binary_bytes(self):
+        context = self.root / "context"
+        context.mkdir()
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Read the attached native files.")
+        originals = {"slides.key": b"\x00\xffnative", "certificate.pem": b"test public certificate", "spec.pdf": b"%PDF", "photo.png": b"\x89PNG", "archive.zip": b"PK", "fixture.unrecognized": b"\xff\x80"}
+        for name, data in originals.items(): (context / name).write_bytes(data)
+        body = agent.service_intake("Remote", instructions, context)
+        self.assertEqual({entry["path"]: base64.b64decode(entry["content"]) for entry in body["files"]}, originals)
 
     def test_native_intake_rejects_symlinks_and_portable_path_collisions(self):
         context = self.root / "context"
@@ -142,7 +135,7 @@ class AgentHelperTests(unittest.TestCase):
     def test_native_service_routes_preparation_polling_failure_and_archive(self):
         self.saved_local()
         archive = {"name": "Native service", "instructions": "Run client", "command": ["sh", "run.sh"],
-                   "files": [{"path": "request.cbor", "content": "oWUAAA==", "encoding": "base64"}]}
+                   "directory": str(self.root), "paths": [str(self.root / "request.cbor")]}
         output = self.root / "service-export.json"
 
         def request(client, path, method="GET", body=None, **kwargs):

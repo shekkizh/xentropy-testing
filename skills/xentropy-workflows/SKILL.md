@@ -41,8 +41,12 @@ origin-bound files: `~/.config/xentropy/agent.json` locally and
 
 ## Prepare and run
 
-Write concise instructions and collect only relevant native files. The helper
-preserves relative paths, binary bytes, and executable flags automatically:
+Write concise instructions and select relevant context. Locally, `--directory`
+references the original working directory and `--instructions` references an
+existing instructions file, without reading or copying its contents during creation.
+Add `--context PATH` repeatedly for additional files/folders. Preparation changes
+the original working directory and Run sees its current files. Local export
+contains references only.
 
 ```sh
 python3 xentropy_agent.py create --name orders --instructions instructions.md --directory ./selected-files
@@ -53,7 +57,10 @@ python3 xentropy_agent.py status WORKSPACE_ID
 python3 xentropy_agent.py cancel WORKSPACE_ID
 ```
 
-Add `--remote` before the command for the same operations on a managed runtime.
+Add `--remote` before the command for a managed runtime. Remote create packages
+files from `--directory`, preserving relative paths, original bytes, and executable
+flags; its `--instructions` is UTF-8 task text. Any native file format can be included
+in the selected directory. Never automatically dereference local exports for upload.
 Preparation is optional if the supplied software already runs. `create --command`
 accepts executable/arguments at the end; otherwise the entrypoint is `sh run.sh`.
 There is one workspace command family and no schema-flow or compatibility mode.
@@ -73,4 +80,7 @@ code; supplied-code Run does not require a model key.
 Remote prepare/run print an operation key before submission. On an unknown outcome,
 retain that key and use `--idempotency-key` to retrieve the same operation; never
 silently submit a new billable operation. Check cancellation and cleanup evidence.
-File intake limits are 500 files, 8 MiB decoded total, and 256 KiB instructions.
+Remote file intake limits are 500 files, 8 MiB decoded total, and 256 KiB instructions.
+Local referenced contents have no upload size cap; paths must exist on the local
+runtime machine. Codex interpretation depends on available tools, not an extension
+allowlist in this platform.

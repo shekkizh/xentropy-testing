@@ -45,7 +45,7 @@ export async function createPlatform(options: { directory: string; port: number;
   });
   for (const path of ['/', '/services', '/services/']) app.get(path, async (_request, reply) => {
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
-    return reply.type('text/html').send(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8'));
+    return reply.type('text/html').send(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8').then(html => html.replace('<body>', '<body data-runtime="local">')));
   });
   for (const [name, contentType] of [['services.js', 'text/javascript'], ['services.css', 'text/css'], ['theme.css', 'text/css'], ['legal.css', 'text/css'], ['site-footer.js', 'text/javascript'], ['favicon.svg', 'image/svg+xml']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
   for (const page of ['terms', 'privacy']) {
@@ -79,7 +79,7 @@ export async function createPlatform(options: { directory: string; port: number;
   for (const name of ['sandbox-service', 'service-boundary', 'hosting']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
   app.get('/api/bootstrap', async () => ({ csrf, runtime }));
   app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, billing: false,
-    serviceWorkspaces: { path: '/api/service-workspaces', setup: 'instructions-and-files', execution: 'trusted-local-process', traffic: 'direct-native-interfaces', schemasRequired: false, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024, maxInstructionsBytes: 256 * 1024, timeoutMs: 1800000, prepareTimeoutMs: 600000 } }));
+    serviceWorkspaces: { path: '/api/service-workspaces', setup: 'local-path-references', execution: 'trusted-local-process', traffic: 'direct-native-interfaces', schemasRequired: false, fileTypes: 'any-regular-file', copiesFiles: false, maxInstructionsBytes: 256 * 1024, timeoutMs: 1800000, prepareTimeoutMs: 600000 } }));
   serviceRoutes(app, services, async model => new CodexWorkspaceAgent({ model: model === 'codex-default' ? options.codexModel : model ?? options.codexModel }));
   app.get('/api/register', async () => ({ name: 'Xentropy', execution: 'local-codex', registration: { method: 'POST', path: '/api/register', session: 'GET /services, then GET /api/bootstrap with its cookie. Send x-xentropy-csrf for registration.' }, skill: '/resources/skill.md', api: '/resources/api-reference.md', billing: false }));
   app.post<{ Body: { name: string } }>('/api/register', async ({ body }, reply) => reply.code(201).send(await agents.register(body?.name)));

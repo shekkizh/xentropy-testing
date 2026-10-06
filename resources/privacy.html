@@ -20,11 +20,11 @@
       <p>This policy describes the current Xentropy website and platform operated by Detextit. Where information goes depends on whether you edit a browser draft, use a runtime on your machine, or choose optional hosted execution.</p>
 
       <h2>Browser drafts and website visits</h2>
-      <p>Service workspaces save instructions, selected files, and the launch command in browser local storage. Editing a browser draft does not upload it. Creating a workspace sends those files to the connected runtime. Exports contain the instructions and files; anyone you share them with can read them.</p>
+      <p>Remote drafts save instructions, selected file bytes, and the launch command in browser local storage. Local drafts store instructions, the working directory, and path references only. Editing a browser draft does not upload it. Remote creation uploads selected files. Local creation sends only path references and task metadata, without reading or copying original files. Remote exports contain instructions and file bytes; local exports contain instructions and path references. Anyone you share an export with can read its contents.</p>
       <p>Website hosting processes technical request information such as IP addresses, request URLs, and browser information. The current application includes no advertising tracker or third-party analytics SDK. This does not replace the hosting provider’s own privacy practices.</p>
 
       <h2>Local runtime records and sign-in</h2>
-      <p>The local runtime stores workspace instructions, uploaded and generated files, commands, output, timestamps, and agent registration records in its configured data directory.</p>
+      <p>The local runtime stores instructions, directory/context paths, commands, output, timestamps, and agent registration records in its configured data directory. It does not copy local input files; generated code and changes are written directly in the original working directory.</p>
       <p>Local preparation uses credentials managed by your Codex installation in a temporary private Codex home and preserves refreshed authentication locally. The platform has no separate browser account-login flow. Your local login is not copied to the hosted execution service.</p>
 
       <h2>What execution sends</h2>

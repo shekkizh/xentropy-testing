@@ -6,7 +6,9 @@ software using their own protocol. State and concurrency semantics come from the
 implementation and tests, not a platform response generator.
 
 Local preparation uses Codex's workspace-write isolation and a temporary Codex
-home containing only the required CLI authentication. Local Run executes trusted
+home containing only the required CLI authentication. Local workspaces retain canonical directory and context paths only. Preparation
+works in the existing directory and can change its files; selected external paths
+are context references. Local Run executes trusted
 code with local network access, under a process-group deadline and cancellation.
 It can host a foreground service until cancelled or its 30-minute limit expires.
 
@@ -14,7 +16,7 @@ Remote preparation and execution use a fresh Vercel Sandbox each time, with a
 240-second provisioning/execution budget and up to 30 seconds for independent
 cleanup. The VM is the isolation boundary for hosted Codex. The service and client
 run together; persistent processes and arbitrary public ports are not offered.
-Workspace files and evidence persist in the account's control-plane storage.
+Remote workspace files and evidence persist in the account's control-plane storage.
 
 Remote model authorization is injected by the provider's egress broker, never
 copied into guest files or environment. Preparation is disabled by default.

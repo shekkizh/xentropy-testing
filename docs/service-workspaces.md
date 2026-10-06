@@ -20,16 +20,18 @@ Open `http://127.0.0.1:4317/services`.
 1. Give the workspace a name and describe the behavior and testing task. Include
    service routes or protocols, local ports, dependency expectations, and the
    existing client or test command when known.
-2. Drag files or folders into the marked area, or use **Add files** / **Add folder**.
-   The drop area also opens the file picker with Enter or Space. Docs, code, configuration, and binary fixtures
-   retain their bytes and nested relative paths. Folder contents become the
-   workspace root. Folder intake skips dependency caches and common credential
-   files; review the selection before sharing it with Codex. File readers and dependencies must be available to the local tools;
-   preserving a format does not guarantee every format can be interpreted.
+2. Enter an existing absolute **Working directory** and optional additional file
+   or folder paths. Local setup saves references only; it does not scan, read,
+   upload, or copy their contents. Files remain in their original locations, and
+   later changes are visible to preparation and execution. Local referenced files
+   have no upload byte limit. Preparation may edit files in the working directory.
+   Paste absolute paths or drop path text / `file://` URLs. Ordinary browser file
+   drops hide absolute paths, so the UI asks for the original path instead of
+   reading bytes or guessing from a filename.
 3. Create the workspace, select an available model, and choose **Prepare with
    Codex**. The agent prepares runnable files and a `run.sh` entrypoint.
-4. Inspect the generated files and preparation output. Download individual files
-   or export the whole workspace for review and reuse.
+4. Inspect generated files in the original working directory and review the
+   preparation output. Local export saves the directory and path references only.
 5. Choose **Run workspace**. This executes the workspace command on your machine
    with local network access. Run trusted code. Watch output and cancel when done.
 
@@ -49,21 +51,27 @@ an integration test. Ask Codex to implement the missing component and preserve
 the same routes, message framing, and content types. The client talks directly to
 the resulting process. Xentropy does not rewrite the payload to JSON.
 
-## Browser drafts and portability
+## Remote file uploads and browser drafts
 
-The public `/services` page can retain a draft in browser storage and export it.
-Import that draft on the local `/services` page, or connect a configured hosted
-runtime, to prepare and execute it. If the
-browser's storage quota is exhausted, the page tells you to export the draft.
-Creating a workspace sends the selected files to the connected runtime. Preparation
-makes them available to Codex through the configured account.
+The public `/services` page drafts remote uploads. Once connected to an operator's
+hosted runtime, drag in files or folders, or use **Add files** / **Add folder**.
+There is no MIME/extension allowlist: source, Markdown, PDF, office documents,
+images, archives, audio/video, and arbitrary binary fixtures keep their original
+bytes. Whether Codex can interpret a format depends on its available tools; the
+platform does not convert or guarantee interpretation of every format.
 
-The control API uses a JSON envelope with base64 file content. This is automatic
-packaging, not a requirement that users convert service data or documents to JSON.
-Limits are 500 files, 8 MiB of decoded file content, 256 KiB of instructions, and
-16 MiB per API request. Folder selection places its contents at the workspace root and preserves nested
-relative paths.
+Remote upload limits are 500 files, 8 MiB decoded total, 256 KiB typed instructions,
+and 16 MiB per management request. Folder contents become the workspace root;
+nested paths are preserved. Folder intake skips common credential names/locations
+and dependency caches and reports skipped entries. `.git`/`.codex` paths, traversal,
+symlinks, and special filesystem entries are not portable uploads. These are path
+and resource safeguards, not document-format restrictions.
 
+Remote drafts and exports contain file bytes. Local drafts and exports contain
+paths only and must be used on the machine where those paths exist. Import requires
+the matching execution mode. Switching to a remote connection never dereferences
+or automatically uploads saved local paths: explicitly select the files to share.
+Browser drafts can be removed by clearing this site's storage.
 
 ## Local API
 
@@ -75,21 +83,19 @@ execution, cancellation, and exports.
 | Request | Result |
 | --- | --- |
 | `GET /api/service-workspaces` | Saved workspace records |
-| `POST /api/service-workspaces` | Create from `{name, instructions, files, command?}` |
+| `POST /api/service-workspaces` | Create from `{name, instructions, directory, paths?, command?}` |
 | `GET /api/service-workspaces/:id` | Current state, command, output, and error |
 | `POST /api/service-workspaces/:id/prepare` | Start preparation with `{model?}`; returns 202 |
 | `POST /api/service-workspaces/:id/run` | Run the command with `{}`; returns 202 |
 | `POST /api/service-workspaces/:id/cancel` | Cancel preparation or the running process |
-| `GET /api/service-workspaces/:id/export` | Export instructions, command, and workspace files |
+| `GET /api/service-workspaces/:id/export` | Export instructions, command, working directory, and paths only |
 
-Each file is `{path, content, encoding: "base64"}`; text can also use
-`encoding: "utf8"` (or omit the encoding). An optional boolean `executable`
-preserves whether the file should be executable on the local filesystem. The
-browser preserves this flag in imports and exports; fresh browser file selections
-do not expose it. `path` is relative to the
-workspace; `content` preserves its original bytes. A command is an argument
-array, such as `["sh", "run.sh"]`. The default is `sh run.sh`. It can start
-services, call native clients, and run ordinary test tools.
+`directory` is an existing absolute working-directory path; `paths` contains
+optional absolute regular-file or folder references, resolved on this machine.
+A command is an argument array such as `["sh", "run.sh"]`. Local creation rejects
+`files` payloads; it does not materialize an uploaded workspace. Local records
+include `local: {directory, paths}`. Two workspaces cannot operate concurrently in
+the same local directory. Missing or retargeted paths fail explicitly.
 
 A record includes `id`, `name`, `instructions`, `command`, `state`, and `output`,
 with optional error and timestamps. States are `draft`, `preparing`, `ready`,
@@ -104,9 +110,13 @@ runtime origin and service credential, then connect. The credential stays in
 page memory; it is not saved with drafts, exports, URLs, or browser storage.
 The runtime must allow the page's exact origin. Model choices and preparation
 availability come from its capabilities. Preparation may be disabled even when
-running existing code is available; use an existing launch command in that case.
+running existing code is available; use an existing launch command in that case. To move prepared local code remotely,
+select its source files or directory for upload explicitly.
 
-Create a workspace with the same files and instructions used locally. Each hosted
+Select the files to upload explicitly; saved local path references cannot be sent
+to the hosted runtime. The remote create body is `{name, instructions, files, command?}`.
+Each file contains `{path, content, encoding: "base64", executable?}`; UTF-8 text
+may omit encoding or use `utf8`. This is automatic transport packaging. Each hosted
 **Prepare** or **Run** starts a fresh Vercel Sandbox microVM with a 240-second
 deadline, including provisioning, plus up to 30 seconds for independent cleanup.
 The command should start its services, exercise native clients, and exit with the
@@ -203,7 +213,7 @@ the standard validation suite.
 `npm run test:service-hosted-live` checks a supplied native workflow in real
 Vercel Sandbox capacity using operator credentials. Set
 `XENTROPY_HOSTED_LIVE_PREPARE=1`, `XENTROPY_SERVICE_TRUSTED_PREPARATION=1`, and
-`CODEX_MODEL` to include one live preparation and one run of its exported files.
+`CODEX_MODEL` to include one live preparation and one run in the original working directory.
 The script allocates at most three VMs, checks that the existing client remains
 unchanged, requires confirmed cleanup, and writes sanitized results to
 `artifacts/service-hosted-live.json`. This validation consumes provider capacity;

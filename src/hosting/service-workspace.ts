@@ -18,7 +18,7 @@ const ARTIFACT_FILES = ['service-workspaces.js', 'service-agent.js', 'service-wo
 export interface HostedServiceWorkspaceOptions {
   enabled: boolean; apiKey?: string; artifactDirectory: string;
   // Invite-only operator opt-in: guest code can spend through the broker during
-  // preparation. Model selection and admission counts are not inference caps.
+  // preparation. Model selection and fixed operation credits are not inference caps.
   trustedPreparation?: boolean; timeoutMs?: number; approvedDomains?: readonly string[];
   sandboxCredentials?: { token: string; teamId: string; projectId: string };
 }
@@ -102,7 +102,7 @@ async function parseResult(value: unknown, original: ServiceWorkspaceSpec, opera
     output: scrub(record.output), ...(record.error ? { error: scrub(record.error) } : {}), startedAt: record.startedAt, finishedAt: record.finishedAt }, spec };
 }
 
-/** Auth, durable admission/quotas, idempotency, and storage belong to the service caller. */
+/** Auth, durable credit reservations, idempotency, and storage belong to the service caller. */
 export async function runHostedServiceWorkspace(
   request: { spec: ServiceWorkspaceSpec; operation: 'prepare' | 'run'; model?: string; signal?: AbortSignal },
   options: HostedServiceWorkspaceOptions,
@@ -164,10 +164,12 @@ export async function runHostedServiceWorkspace(
     }
   }
   if (failure) {
-    if (failure instanceof HostedExecutionError) throw new HostedExecutionError(failure.code, failure.message, sandbox?.name ?? failure.sandboxName, failure.status);
+    const hosting = sandbox ? { provider: 'vercel-sandbox' as const, sandboxName: sandbox.name,
+      isolation: 'per-workspace-microvm' as const, persistent: false as const, cleanup } : undefined;
+    if (failure instanceof HostedExecutionError) throw new HostedExecutionError(failure.code, failure.message, sandbox?.name ?? failure.sandboxName, failure.status, hosting ?? failure.hosting);
     throw new HostedExecutionError(signal.aborted ? 'hosted_workspace_aborted' : `${phase}_failed`, signal.aborted
       ? 'Hosted workspace execution was cancelled or reached its four-minute deadline.'
-      : `Hosted ${phase.replaceAll('_', ' ')} failed. No completed result is claimed.`, sandbox?.name, signal.aborted ? 504 : 502);
+      : `Hosted ${phase.replaceAll('_', ' ')} failed. No completed result is claimed.`, sandbox?.name, signal.aborted ? 504 : 502, hosting);
   }
   return { ...result!, hosting: { provider: 'vercel-sandbox', sandboxName: sandbox!.name, isolation: 'per-workspace-microvm', persistent: false, cleanup } };
 }

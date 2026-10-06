@@ -109,7 +109,8 @@ On `/services`, expand **Connect hosted runtime**, enter the operator's HTTPS
 runtime origin and service credential, then connect. The credential stays in
 page memory; it is not saved with drafts, exports, URLs, or browser storage.
 The runtime must allow the page's exact origin. Model choices and preparation
-availability come from its capabilities. Preparation may be disabled even when
+availability come from its capabilities. The connection also displays remaining
+monthly credits and their reset time. Preparation may be disabled even when
 running existing code is available; use an existing launch command in that case. To move prepared local code remotely,
 select its source files or directory for upload explicitly.
 
@@ -126,22 +127,35 @@ dependency directories, and caches are not. Put dependency installation in the
 launch command so the next VM can reproduce the environment. Stop uncertainty is
 reported as `cleanup: "unconfirmed"`, not successful cleanup.
 
-Every preparation or run consumes one shared admission, including failed or
-indeterminate operations. Generic workspaces use the same
-account/global limits: the free account has 10 admissions/month, 2/day, 1/minute,
-and 1 concurrent operation, within the service's daily/concurrency limits.
-Creating, reading, exporting, and cancelling a workspace do not start billable
-workers. After an ambiguous connection failure, use **Recover last request**;
-the same operation key retrieves evidence without creating another worker.
+Invited accounts have an active free subscription: $0/month, including $5 in
+simulation credits each UTC calendar month. Credits do not roll over, no card is
+required, and there is no automatic overage. Prepare reserves a fixed Xentropy
+credit price for the requested model; Run reserves a fixed price and uses no model.
+`GET /v1/plans` publishes configured prices. Execution pauses when the remaining
+balance cannot cover an operation. Shared worker availability remains operational;
+there are no account call-count or daily/minute admission quotas.
+
+Each admitted attempt consumes its reserved credits, including failed and
+indeterminate operations. Creating, reading, exporting, and cancelling a workspace
+do not start a charged operation. Invalid requests and matching retained replays
+consume no additional credits. After an ambiguous connection failure, use
+**Recover last request**; the same operation key retrieves evidence without
+creating another worker or charge. See [credit semantics](sandbox-service.md).
 
 The managed API mirrors the local routes under `/v1/workspaces`. Creation returns
 201 and a record. `prepare` and `run` wait synchronously and return
-`{callId, replayed, record, spec, hosting}`; both require an 8–128 character
-`Idempotency-Key`. `prepare` requires an approved `model`; `run` accepts `{}`.
+`{callId, replayed, record, spec, hosting, charge}`; both require an 8–128 character
+`Idempotency-Key`. `prepare` requires an approved `model` and accepts optional
+`creditRateVersion`; `run` accepts `{}` or `{creditRateVersion}`. To require a
+quoted price, use the operation's 64-character lowercase hexadecimal `rateVersion`
+from capabilities or plans. A stale quote returns 409 `credit_price_changed`
+before admission. The browser refreshes prices before each fresh operation and
+shows its returned charge. Recovery retains the original request and price version.
 Read the workspace during execution for its active state, or POST `cancel`.
 All routes use an account's operator-issued bearer credential. Another account
 cannot list or access its workspaces. `/v1/subscription` and `/v1/usage` expose
-shared admission counts. A completed idempotent replay returns the original
+the remaining monthly credits and per-operation credit charges. A completed
+idempotent replay returns the original
 operation's result, even if a later operation changed the workspace.
 
 The Python helper uses the same workspace commands locally and remotely:
@@ -179,6 +193,8 @@ through the deployment's secret/configuration store:
 | `XENTROPY_SERVICE_DOMAINS` | Optional exact public outbound hostnames; npm/PyPI registries are already allowed |
 | `CODEX_API_KEY` | Operator-owned model access for preparation |
 | `XENTROPY_SERVICE_MODELS` or `CODEX_MODEL` | Approved requested preparation models |
+| `XENTROPY_SERVICE_MODEL_CREDIT_RATES` | JSON mapping approved Prepare models to positive integer micro-USD operation prices |
+| `XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD` | Positive integer micro-USD Run operation price; Run uses no model |
 | `XENTROPY_SERVICE_TRUSTED_PREPARATION=1` | Explicitly enable model access for trusted preparation code; defaults off |
 
 Include `dist-service-workspace/` in the deployment (`npm run build:service-workspaces`
@@ -191,7 +207,8 @@ The model key is never written to guest files or environment; Run receives no
 model authorization. Private networks and metadata addresses are denied.
 During trusted preparation, guest code can itself invoke the allowed Responses
 routes using operator funding. The requested-model allowlist does **not** constrain
-all guest requests, and admission quotas are **not** token or currency budgets.
+all guest requests, and fixed Xentropy credits are **not** supplier token or
+currency spending ceilings.
 Keep preparation off for untrusted public tenants; enabling that requires an
 authenticated model relay that enforces model/request/token budgets. Existing-code
 execution works without preparation access or a model key.

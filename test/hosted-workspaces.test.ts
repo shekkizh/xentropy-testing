@@ -106,13 +106,19 @@ test('all provider failure paths stop the VM, scrub errors, and report uncertain
       ...(failure === 'result' ? { readFileToBuffer: async () => Buffer.from('malformed JSON') } : {})
     });
     await assert.rejects(runHostedServiceWorkspace({ spec: spec(), operation: 'prepare', model: 'test' }, options, stub.create), error => {
-      assert.ok(error instanceof HostedExecutionError); assert.ok(!error.message.includes(secret)); assert.equal(error.sandboxName, 'generic-workspace-vm'); return true;
+      assert.ok(error instanceof HostedExecutionError); assert.ok(!error.message.includes(secret)); assert.equal(error.sandboxName, 'generic-workspace-vm');
+      assert.equal(error.hosting?.cleanup, 'stopped'); assert.equal(error.hosting?.sandboxName, 'generic-workspace-vm'); return true;
     });
     assert.equal(stub.calls.at(-1)?.method, 'stop');
     assert.ok(!stub.calls.at(-1)?.params.signal.aborted);
   }
   const stub = transport({ stop: async () => { throw new Error(secret); } });
   assert.equal((await runHostedServiceWorkspace({ spec: spec(), operation: 'run' }, options, stub.create)).hosting.cleanup, 'unconfirmed');
+  const failed = transport({ update: async () => { throw new Error(secret); }, stop: async () => { throw new Error(secret); } });
+  await assert.rejects(runHostedServiceWorkspace({ spec: spec(), operation: 'run' }, options, failed.create), error => {
+    assert.ok(error instanceof HostedExecutionError); assert.equal(error.hosting?.cleanup, 'unconfirmed');
+    assert.equal(error.hosting?.sandboxName, 'generic-workspace-vm'); assert.ok(!JSON.stringify(error).includes(secret)); return true;
+  });
 });
 
 test('cancellation and deadline use an independent cleanup signal', async () => {

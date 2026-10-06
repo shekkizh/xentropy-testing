@@ -24,8 +24,15 @@ using the variable table in [the workspace guide](service-workspaces.md#operator
 request. Include `dist-service-workspace/` in the deployment. No core artifacts
 are required.
 
-The free pilot uses account and global admission limits, not payment subscriptions.
-Each preparation or run allocates one fresh sandbox and consumes one admission.
+Invited accounts have an active free subscription: $0/month, including $5 in
+simulation credits each UTC calendar month, with no rollover or automatic overage.
+Configure `XENTROPY_SERVICE_MODEL_CREDIT_RATES` as a JSON mapping from approved
+preparation models to positive integer micro-USD prices, and
+`XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD` as the positive integer Run price.
+One dollar is 1,000,000 micro-USD. Each admitted Prepare or Run reserves its fixed
+Xentropy operation price before allocating one fresh sandbox. An unpriced
+operation is disabled; published prices appear at `GET /v1/plans`. Shared worker
+capacity remains operational, with no account call-count or time-window quota.
 Keep `XENTROPY_SERVICE_TRUSTED_PREPARATION` unset for supplied-code execution only.
 Preparation is an explicit operator opt-in for trusted code; its model broker does
 not impose a hard token/currency limit on arbitrary guest requests.
@@ -35,7 +42,10 @@ bytes, and provider cleanup after deployment. Capabilities report configuration,
 not a provider health check. Do not describe a public runtime as deployed until
 that deployed runtime has been verified.
 
-The version 2 ledger rejects old formats without changing files. Start this
-pre-release platform with a new persistent directory and recreate pilot accounts.
+The version 3 credit ledger migrates version 2 native workspace records. Calendar
+months with legacy admitted operations use the full $5 balance because their
+historic credit prices are unknown; existing retained replays add no charge.
+The next UTC month resets normally. Older component-ledger formats are rejected
+without changing files; use a new directory and accounts for those.
 After a crash, confirm no process owns a data directory before removing its lock.
 Restart marks interrupted operations indeterminate and never silently reruns them.

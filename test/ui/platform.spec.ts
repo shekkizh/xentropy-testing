@@ -85,6 +85,7 @@ test('remote connection accepts native file drops and uploads bytes without loca
     const path = new URL(route.request().url()).pathname;
     let result: unknown = [];
     if (path === '/v1/capabilities') result = {serviceWorkspaces:{available:true,prepareAvailable:false,seconds:240},models:[]};
+    if (path === '/v1/subscription') result = {plan:{id:'free',monthlyPriceUsd:0},credits:{unit:'micro-USD',includedMicroUsd:5000000,usedMicroUsd:0,remainingMicroUsd:5000000,resetsAt:'2026-11-01T00:00:00Z',rollover:false}};
     if (route.request().method() === 'POST') {
       body = route.request().postDataJSON();
       result = {id:'remote-1',name:body.name,instructions:body.instructions,command:['sh','run.sh'],state:'draft',output:''};

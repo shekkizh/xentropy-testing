@@ -4,12 +4,20 @@ Research date: **2026-10-05**. Currency: USD. Sources below are the providers' o
 pricing pages and documentation, accessed on that date. Rates are a snapshot;
 regional rates, taxes, discounts, and account agreements can change them.
 
-**Xentropy subscriptions are coming soon.** Pricing and commercial terms are
-not launched; interested teams should reach out about their requirements. The
-operator-admitted free pilot does not collect payments, start subscriptions, or
-invoice model or sandbox usage. Its hard admission limits control pilot access
-and exposure; they are not prepaid compute or a billing ledger. Provider prices
-below inform future commercial design and do not set Xentropy prices.
+**Xentropy's invite-only free subscription is $0/month, including $5 in simulation
+credits each UTC calendar month.** Credits do not roll over, require no card,
+and permit no automatic overage. Paid subscriptions are coming soon. The operator
+configures fixed Xentropy credit prices for Prepare per approved model and for
+Run, which uses no model. The configured service publishes those prices at
+`GET /v1/plans`. Credits pay for Xentropy operations; they are not a pass-through
+supplier invoice. Provider prices below inform operating-cost research and do
+not set Xentropy's credit prices.
+
+[v0's current pricing page](https://v0.app/pricing) lists free access at $0/month,
+a seven-message daily limit, and $5 in **one-time** credits for new users. It is
+precedent for explaining free access separately from credits, not evidence for
+Xentropy's monthly amount. Xentropy's recurring $5 allowance is its own product
+decision and does not copy v0's daily message cap.
 
 ## What the market meters
 
@@ -38,75 +46,45 @@ custom model endpoint, Prime meters sandbox compute while the external provider
 bills tokens. Cost depends on model, token usage, examples multiplied by rollouts,
 and additional tools. Runs provide aggregate metrics and sample-level results.
 
-That is useful precedent for Xentropy: sell a reusable environment and its
-managed execution, allow customers to choose an evaluated agent, and keep the
-agent's model cost distinguishable from the simulator's model cost. A component
-API call, an evaluation case, a rollout, and a training step are different units.
-An evaluation can call many components, and one component can require more
-expensive model work than another.
+For Xentropy, Prepare and Run are distinct operations. A preparation can create
+an executable dependency once, then multiple native test runs can use those files
+without another model invocation. An agent evaluation, a test case, and a
+workspace run are different units; one run may contain many service calls.
 
-Prime's [hosted training pricing page](https://docs.primeintellect.ai/hosted-training/models-and-pricing)
-states that its legacy shared LoRA service stops accepting new runs on
-**2026-10-05** and is moving toward dedicated runs. Its legacy per-token training
-table is therefore unsuitable as a new long-term benchmark. No public
-per-environment licensing rate was established from the reviewed sources. The
-public evidence here primarily supports charging for execution, inference,
-concurrency, and managed platform features.
+The current product prepares ordinary software from instructions and files, then
+runs existing native clients and tests in the same workspace. State comes from
+that software. There is no separate response generator, managed outer evaluator,
+reward function, or training loop. Passing tests do not establish equivalence to
+a real dependency. The [focused roadmap](managed-wedge-roadmap.md) requires a
+comparative missing-dependency pilot before broadening the product.
 
-Xentropy currently offers stateless contract-driven JSON simulation. Its test
-bench supplies cases, assertions, and traces. These are useful building blocks
-for evaluating tool-using agents, but they do not establish a stateful RL
-environment, training integration, validated reward function, or generalized
-behavioral fidelity. Those capabilities need their own implementation and
-validation.
+## Free subscription and credit semantics
 
-## Free pilot limits and future subscriptions
-
-The current offering is a small free pilot. Account access is assigned by the
-operator; subscriptions, paid tiers, overages, and checkout are coming soon.
-Teams needing larger evaluations or managed service should reach out. No
-Xentropy subscription amounts or runtime tariffs are proposed in this document.
-
-| Scope | Hard pilot limit |
+| Property | Current behavior |
 | --- | --- |
-| Each account | 10 admitted component calls per UTC calendar month; 2 per UTC day; 1 per minute; 1 concurrent call |
-| Entire service, across all accounts | 10 admitted component calls per UTC day; 1 concurrent call |
-| Component package | 16 KiB |
-| Invocation input | 8 KiB |
-| Execution | 90-second deadline; only operator-allowlisted models |
+| Free subscription | $0/month; $5 in simulation credits each UTC calendar month |
+| Renewals | Calendar UTC reset; no rollover, card, or automatic overage |
+| Prepare | Fixed configured Xentropy credit price per approved model |
+| Run | Fixed configured Xentropy credit price; no model required |
+| Exhausted balance | Execution pauses with `credits_exhausted` until renewal |
+| Invalid/rejected work | No credit charge or worker allocation |
+| Admitted failed/indeterminate work | Original credit charge retained |
+| Matching retained replay | Original evidence returned; no additional charge |
+| Worker availability | Shared operational capacity; no user daily/minute or count quota |
+| Operation duration | Four-minute provisioning/execution deadline plus bounded cleanup |
 
-**The global limit is essential.** A per-account allowance alone leaves total
-operator spend growing with the number of accounts. The shared daily admission
-cap bounds new executions to 10 per day regardless of registrations. The shared
-concurrency cap restricts simultaneous execution, while monthly and short-window
-account limits distribute pilot access. None of these is a financial spending
-limit on inference.
+The ledger reserves integer micro-USD credits before dispatch and retains the
+price, tariff version, and admission month. One dollar is 1,000,000 micro-USD.
+Prepare rates are configured through `XENTROPY_SERVICE_MODEL_CREDIT_RATES`; the
+Run rate uses `XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD`. Missing prices disable the
+respective operation. See [service documentation](sandbox-service.md).
 
-Quota semantics should be explicit:
-
-- Count one call when a component invocation is admitted. A failure after
-  admission consumes the call because provisioning or inference may already
-  have incurred cost.
-- Reject invalid or unauthenticated requests and requests beyond available
-  quota/concurrency before admission; they consume no admitted-call allowance.
-- A workflow with four invoked components consumes four component calls. An
-  evaluation case or rollout has no additional implied allowance.
-- Check account and global limits together, atomically, before dispatch. A replay
-  of an admitted idempotency key must not allocate another worker or consume a
-  fresh allowance.
-- An admission quota reset is separate from billing and provider usage
-  reconciliation. Operator assignments, counters, and displayed limits must
-  agree.
-- Reach-out and coming-soon links do not create payments, renewable
-  subscriptions, or invoices.
-
-Future commercial design could charge for endpoint management, contract
-revisions, access management, evaluation evidence, and capacity. Possible paid
-differentiation includes trace retention, team permissions, reusable scenario
-libraries, regression comparisons, and support. These remain roadmap
-candidates. Actual pricing requires measured operating cost and customer demand;
-competitor subscription amounts alone do not establish willingness to pay for
-Xentropy.
+A fixed credit tariff gives users a predictable entitlement but does not measure
+supplier cost. Account count still multiplies operator exposure. Control account
+invitations and shared worker capacity, and measure actual provider spend before
+choosing tariffs or enabling larger public access. Trusted preparation's model
+broker does not enforce a hard per-guest token/currency budget; the $5 credit
+allowance is not such a budget. Supplied-code Run has no model authorization.
 
 ## Runtime and inference economics
 
@@ -125,59 +103,38 @@ performance or total-cost equivalence claims.
 | [Modal sandbox](https://modal.com/pricing) | $0.23796 | $0.00397 | `(1 × 0.00003942 + 4 × 0.00000667) × 3600` |
 | [Vercel, 100% active CPU](https://vercel.com/docs/sandbox/pricing) | $0.34080 | $0.00568 | `2 × 0.128 + 4 × 0.0212` |
 
-For the capped pilot, assume Vercel `iad1`, 2 fully active vCPU for 90 seconds,
-and 4 GB memory conservatively rounded up to two minutes. Compute arithmetic is
-`2 × 0.128 × 90/3600 + 4 × 0.0212 × 120/3600`, or about **$0.00923/call**.
-Ten calls/day gives about **$0.0923/day**; 310 calls in a 31-day month gives about
-**$2.86/month**, excluding inference and other charges.
-([Vercel pricing](https://vercel.com/docs/sandbox/pricing)) This is a supplier
-compute estimate, not a total budget guarantee or Xentropy tariff.
+For an illustrative native workspace operation, assume Vercel `iad1`, 2 fully
+active vCPU and 4 GB memory for the full four-minute deadline. Compute arithmetic
+is `2 × 0.128 × 240/3600 + 4 × 0.0212 × 240/3600`, or about **$0.02272/operation**,
+excluding inference, transfers, control-plane hosting, startup/cleanup outside
+the example, and other charges. CPU waiting on model or network calls is not
+active CPU. This is supplier compute arithmetic, not a measured ceiling or an
+Xentropy tariff. [Vercel pricing](https://vercel.com/docs/sandbox/pricing)
 
-Actual resource use, startup and cleanup, regional rates, transfers, storage,
-control-plane hosting, and provider minimums affect the total. An unconfirmed
-cleanup remains uncertain. The supplier timeout and prompt teardown need live
-verification before a deadline can be treated as a measured cost ceiling.
+Actual preparation costs also depend on model requests and token usage. Generated
+files can be reused in later Run operations, which need no model. Track preparation
+and run costs separately, including failures, repeated samples, startup, cleanup,
+and human correction time. Missing provider usage remains unknown, not zero.
 
-**Inference must be tracked separately.** A model allowlist restricts which
-models can consume the operator's access. The package and input byte caps limit
-incoming material, but they do not specify billed input, output, cached, or
-reasoning token counts. Harness overhead and model behavior also matter. The
-90-second deadline limits execution time; it does not convert an invocation
-into a fixed-priced token allotment. No token price or all-inclusive pilot
-budget is assumed here.
+## Evidence needed before paid subscriptions
 
-For a suite, estimate simulator cost from admitted calls, their actual model
-usage, and runtime; estimate the evaluated agent's model and tool costs
-separately. Repeated cases, rollouts, retries, large context files, or a more
-expensive simulator model can multiply cost without changing endpoint count.
+The free offering has accounts, atomic credit reservations, idempotent retained
+results, and per-operation tariff records in a single-process persistent ledger.
+Those mechanics do not establish production margins or validated demand. Before
+setting paid terms:
 
-## Before launching paid subscriptions
+1. The own-platform supplied-code workload has passed in a real Vercel Sandbox
+   with confirmed cleanup and replay accounting; see the roadmap's live evidence.
+   Verify exported files, actual preparation, deployed runtime access, and supplier
+   usage separately. This run did not establish an invoice or production margin.
+2. Compare one actual missing-dependency task with a coding agent plus ordinary
+   shell/CI. Measure setup time, correction work, repeated-run cost, and errors
+   caught by independent native tests.
+3. Observe independent users returning with a second change and a concrete paid
+   pilot commitment. Competitor fees do not establish willingness to pay here.
+4. Reconcile supplier usage with retained operation records and choose tariffs
+   that can cover measured costs and support. Keep user credit prices distinct
+   from supplier token/resource rates.
 
-Keep commercial behavior in the platform, alongside the generic workspace runtime
-package. The minimum commercial implementation needs:
-
-1. Persistent accounts, access keys, entitlement history, and atomic admission
-   reservations across server instances. Release concurrency on all completion
-   and failure paths without undoing consumed monthly calls.
-2. Durable, idempotent usage records linked to account, component revision,
-   evaluation/case/rollout, request, supplier run, and tariff version. Store
-   model input/output/cached usage when available and provider resource meters
-   when verifiable; keep missing usage `null`, rather than manufacturing zero.
-3. A reservation or hard spending ceiling before dispatch, with predictable
-   behavior when token usage, provider cleanup, or execution outcome is unknown.
-   Keep platform failures distinct from expected component HTTP responses.
-4. An invoice preview showing platform fee, runtime, simulator inference,
-   evaluated-agent inference when supplied through Xentropy, and optional tools
-   or storage. Explicitly disclose prepaid credits, overage consent, renewal,
-   downgrade, cancellation, and retention rules once those are implemented.
-5. Provider usage reconciliation and cost measurements from live hosted runs.
-   The existing adapter's remote sandbox launch has not yet been verified; local
-   simulations and deterministic lifecycle tests do not establish supplier
-   invoices or production operating margins.
-
-Do not bundle an unknown amount of inference into a future subscription or turn
-an admission counter into an invoice. During the free pilot, gather
-cost-per-call and cost-per-case distributions, startup/cleanup overhead, and
-quota demand. Use that evidence to decide whether customers prefer transparent
-resource/token meters or model-specific simulation credits with a published
-conversion table.
+Keep the roadmap on this evidence. Additional billing tiers, broader orchestration,
+and an evaluation/training platform are outside the current wedge.

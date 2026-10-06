@@ -16,6 +16,17 @@ test('service workspaces use local/agent authorization and execute files without
     assert.match(String(page.headers['content-security-policy']), /connect-src 'self' https: http:\/\/127.0.0.1:\* http:\/\/localhost:\*/);
     assert.equal((await app.inject({ url: '/builder', headers: host })).statusCode, 404);
     assert.match((await app.inject({ url: '/', headers: host })).body, /Describe it. Attach it. Test it./);
+    for (const path of ['/demo', '/demo/', '/demo/index.html', '/product', '/docs', '/docs/service-workspaces', '/docs/sandbox-service', '/docs/managed-wedge-roadmap', '/resources/']) {
+      const response = await app.inject({ url: path, headers: host });
+      assert.equal(response.statusCode, 200, path);
+      assert.match(response.body, /src="\/ui\/app.js"/, path);
+      assert.equal(response.headers['set-cookie'], undefined, `${path} is accessible without creating a runtime session.`);
+    }
+    assert.equal((await app.inject({ url: '/docs/not-a-document', headers: host })).statusCode, 404);
+    assert.equal((await app.inject({ url: '/ui/not-a-built-asset.js', headers: host })).statusCode, 404);
+    for (const path of ['/agents', '/sandbox', '/terms', '/privacy', '/resources/xentropy-vs-postman/']) {
+      assert.match((await app.inject({ url: path, headers: host })).body, /<body data-runtime="local"/, `${path} uses local navigation.`);
+    }
     const session = { ...host, cookie: String(page.headers['set-cookie']).split(';')[0] };
     const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
     const authorized = { ...session, 'x-xentropy-csrf': bootstrap.csrf };

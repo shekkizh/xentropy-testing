@@ -322,7 +322,7 @@ function renderConnection() {
   $('#execution-title').textContent = hosted ? 'Hosted execution' : state.runtime ? 'Local execution' : 'Execution';
   $('#runtime-state').textContent = hosted ? 'Connected to hosted runtime' : state.runtime ? 'Connected to local runtime' : 'Browser draft · choose a runtime';
   $('#hosted-origin-label').textContent = state.remote?.origin ?? '';
-  $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and use its launch command. Hosted preparation is disabled here; you can prepare locally and import the resulting files.' : 'Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.';
+  $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files. This runtime supports execution; prepare your files locally first.' : 'Create or select a workspace to prepare its files and run your tests.';
   const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
   $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Recover a disconnected request without starting another run.`;
   $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and explicitly select the resulting files for upload.' : 'Preparation uses this machine’s Codex login. Run npx codex login if needed.';
@@ -493,6 +493,7 @@ function renderPreview() {
   } catch {$('#file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect with an appropriate reader. Original bytes are preserved.`;}
 }
 function wire() {
+  $('#open-runtime-settings').onclick = () => {$('#hosted-connection').open = true;};
   $('#model').oninput = renderCredits;
   wireDropZone();
   for (const selector of ['#local-directory', '#local-paths']) {$(selector).oninput = saveDraft; $(selector).ondragover = event => event.preventDefault(); $(selector).ondrop = pathDrop;}

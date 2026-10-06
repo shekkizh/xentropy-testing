@@ -4,6 +4,25 @@ import { resolve } from 'node:path';
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
 await cp('showcase', 'dist', { recursive: true });
+execFileSync('npm', ['run', 'build:ui'], { stdio: 'inherit' });
+const appHtml = await readFile('showcase/index.html', 'utf8');
+const appPages = {
+  demo: ['Interactive demo', 'Try a checkout workflow in your browser. No account or workspace needed.'],
+  product: ['Product', 'Prepare missing services and test with your existing clients.'],
+  resources: ['Guides', 'Practical workflow testing guides and comparisons.'],
+  docs: ['Documentation', 'Setup, workspace, agent API, and hosted execution documentation.'],
+  'docs/service-workspaces': ['Service workspaces', 'Instructions, files, and native workflow tests.'],
+  'docs/sandbox-service': ['Hosted execution', 'Connect a hosted runtime and understand execution credits.'],
+  'docs/api-reference': ['Agent API', 'Automate service preparation and native tests.'],
+  'docs/service-boundary': ['Execution boundaries', 'Understand files, credentials, and operation limits.'],
+  'docs/hosting': ['Operator setup', 'Configure hosted execution and model access.'],
+  'docs/managed-wedge-roadmap': ['Roadmap', 'Verified capabilities and validation milestones.'],
+  'docs/architecture': ['Architecture', 'Workspaces, coding agents, and native services.'],
+};
+for (const [path, [title, description]] of Object.entries(appPages)) {
+  await mkdir(`dist/${path}`, { recursive: true });
+  await writeFile(`dist/${path}/index.html`, appHtml.replace(/<title>.*?<\/title>/, `<title>${title} · Xentropy</title>`).replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${description}">`).replace('href="https://xentropy.tech/"', `href="https://xentropy.tech/${path}"`));
+}
 await cp('web/theme.css', 'dist/theme.css');
 for (const file of ['legal.css', 'site-footer.js', 'favicon.svg']) await cp(`web/${file}`, `dist/${file}`);
 await mkdir('dist/services');
@@ -17,9 +36,11 @@ for (const page of ['terms', 'privacy']) {
 }
 await mkdir('dist/sandbox');
 await cp('resources/sandbox.html', 'dist/sandbox/index.html');
-await mkdir('dist/resources');
+await mkdir('dist/resources', { recursive: true });
 await cp('docs/service-workspaces.md', 'dist/resources/service-workspaces.md');
 await cp('resources/guides', 'dist/resources', { recursive: true });
+// The app renders the guide hub; individual articles stay static and crawlable.
+await writeFile('dist/resources/index.html', appHtml.replace(/<title>.*?<\/title>/, '<title>Guides · Xentropy</title>').replace('href="https://xentropy.tech/"', 'href="https://xentropy.tech/resources/"'));
 await cp('web/resources.css', 'dist/resources.css');
 for (const name of ['sandbox-service', 'service-boundary', 'hosting', 'managed-wedge-roadmap', 'sandbox-pricing-research']) await cp(`docs/${name}.md`, `dist/resources/${name}.md`);
 await cp('docs/evidence', 'dist/resources/evidence', { recursive: true });
@@ -34,4 +55,4 @@ try {
   execFileSync('zip', ['-qr', resolve('dist/resources/xentropy-plugin.zip'), '.'], { cwd: stage });
 } finally { await rm(stage, { recursive: true, force: true }); }
 
-console.log('Built generic workspace UI and agent resources.');
+console.log('Built product, interactive demo, shared UI, documentation, and agent resources.');

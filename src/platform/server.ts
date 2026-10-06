@@ -24,6 +24,7 @@ export async function createPlatform(options: { directory: string; port: number;
   const cookie = randomBytes(32).toString('hex');
   const csrf = randomBytes(32).toString('hex');
   const runtime = { provider: 'codex-cli', model: options.codexModel ?? null };
+  const localHtml = (html: string) => html.replace(/<body\b/, '<body data-runtime="local"');
   app.addHook('onRequest', async (request, reply) => {
     if (request.headers.host !== `127.0.0.1:${options.port}`) return reply.code(403).send({ error: 'Open the platform using its 127.0.0.1 address.' });
     reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer');
@@ -45,22 +46,45 @@ export async function createPlatform(options: { directory: string; port: number;
   });
   for (const path of ['/', '/services', '/services/']) app.get(path, async (_request, reply) => {
     reply.header('set-cookie', `xentropy=${cookie}; HttpOnly; SameSite=Lax; Path=/`);
-    return reply.type('text/html').send(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8').then(html => html.replace('<body>', '<body data-runtime="local">')));
+    return reply.type('text/html').send(localHtml(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8')));
+  });
+  const uiPages: Record<string, string> = {
+    '/demo': 'Interactive demo', '/product': 'Product', '/docs': 'Documentation',
+    '/docs/service-workspaces': 'Service workspaces', '/docs/sandbox-service': 'Hosted execution',
+    '/docs/api-reference': 'Agent API', '/docs/service-boundary': 'Execution boundaries', '/docs/hosting': 'Operator setup',
+    '/docs/managed-wedge-roadmap': 'Roadmap', '/docs/architecture': 'Architecture',
+  };
+  async function uiHtml(path: string, title: string) {
+    return (await readFile(new URL('../../showcase/index.html', import.meta.url), 'utf8'))
+      .replace(/<title>.*?<\/title>/, `<title>${title} · Xentropy</title>`)
+      .replace('href="https://xentropy.tech/"', `href="https://xentropy.tech${path}"`)
+      .replace(/<body\b/, '<body data-runtime="local"');
+  }
+  for (const [path, title] of Object.entries(uiPages)) {
+    for (const route of [path, `${path}/`, `${path}/index.html`]) app.get(route, async (_request, reply) => reply.type('text/html').send(await uiHtml(path, title)));
+  }
+  app.get<{ Params: { file: string } }>('/ui/:file', async ({ params }, reply) => {
+    if (!/^[a-zA-Z0-9_-]+\.(js|css)$/.test(params.file)) return reply.code(404).send({ error: 'Asset not found.' });
+    try { return reply.type(params.file.endsWith('.css') ? 'text/css' : 'text/javascript').send(await readFile(new URL(`../../dist/ui/${params.file}`, import.meta.url))); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return reply.code(404).type('application/json').send({ error: 'Build UI assets with npm run build:ui.' });
+    }
   });
   for (const [name, contentType] of [['services.js', 'text/javascript'], ['services.css', 'text/css'], ['theme.css', 'text/css'], ['legal.css', 'text/css'], ['site-footer.js', 'text/javascript'], ['favicon.svg', 'image/svg+xml']]) app.get(`/${name}`, async (_request, reply) => reply.type(contentType).send(await readFile(new URL(`../../web/${name}`, import.meta.url), 'utf8')));
   for (const page of ['terms', 'privacy']) {
-    for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/${page}.html`, import.meta.url), 'utf8')));
+    for (const path of [`/${page}`, `/${page}/`, `/${page}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(localHtml(await readFile(new URL(`../../resources/${page}.html`, import.meta.url), 'utf8'))));
   }
   app.get('/showcase.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../showcase/style.css', import.meta.url), 'utf8')));
   for (const path of ['/agents', '/agents/', '/agents/index.html']) app.get(path, async (_request, reply) => reply.type('text/html').send(
-    (await readFile(new URL('../../resources/agents.html', import.meta.url), 'utf8'))
+    localHtml(await readFile(new URL('../../resources/agents.html', import.meta.url), 'utf8'))
       .replace('href="/style.css"', 'href="/showcase.css"'),
   ));
   app.get('/resources.css', async (_request, reply) => reply.type('text/css').send(await readFile(new URL('../../web/resources.css', import.meta.url), 'utf8')));
   for (const slug of ['', 'xentropy-vs-postman', 'xentropy-vs-wiremock', 'workflow-testing-with-simulated-services']) {
     const route = slug ? `/resources/${slug}` : '/resources';
     const file = slug ? `${slug}/index.html` : 'index.html';
-    for (const path of [route, `${route}/`, `${route}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/guides/${file}`, import.meta.url), 'utf8')));
+    for (const path of [route, `${route}/`, `${route}/index.html`]) app.get(path, async (_request, reply) => reply.type('text/html').send(slug ? localHtml(await readFile(new URL(`../../resources/guides/${file}`, import.meta.url), 'utf8')) : await uiHtml('/resources', 'Guides')));
   }
   app.get('/resources/xentropy-plugin.zip', async (_request, reply) => {
     try {
@@ -75,7 +99,7 @@ export async function createPlatform(options: { directory: string; port: number;
   app.get('/resources/skill.md', async (_request, reply) => reply.type('text/plain').send((await readFile(new URL('../../skills/xentropy-workflows/SKILL.md', import.meta.url), 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)')));
   app.get('/resources/api-reference.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/references/api.md', import.meta.url), 'utf8')));
   app.get('/resources/service-workspaces.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../docs/service-workspaces.md', import.meta.url), 'utf8')));
-  for (const path of ['/sandbox', '/sandbox/']) app.get(path, async (_request, reply) => reply.type('text/html').send((await readFile(new URL('../../resources/sandbox.html', import.meta.url), 'utf8')).replace('href="/style.css"', 'href="/showcase.css"')));
+  for (const path of ['/sandbox', '/sandbox/']) app.get(path, async (_request, reply) => reply.type('text/html').send(localHtml(await readFile(new URL('../../resources/sandbox.html', import.meta.url), 'utf8')).replace('href="/style.css"', 'href="/showcase.css"')));
   for (const name of ['sandbox-service', 'service-boundary', 'hosting', 'managed-wedge-roadmap', 'sandbox-pricing-research']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
   app.get('/resources/evidence/platform-dogfood-2026-10-06.json', async (_request, reply) => reply.type('application/json').send(await readFile(new URL('../../docs/evidence/platform-dogfood-2026-10-06.json', import.meta.url), 'utf8')));
   app.get('/api/bootstrap', async () => ({ csrf, runtime }));

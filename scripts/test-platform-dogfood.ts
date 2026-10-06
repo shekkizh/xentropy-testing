@@ -62,12 +62,36 @@ export async function platformDogfoodSpec(): Promise<ServiceWorkspaceSpec> {
 }
 
 export async function runPlatformDogfood(environment: NodeJS.ProcessEnv = process.env) {
+  const started = Date.now();
   const report: Record<string, unknown> = { startedAt: new Date().toISOString(), passed: false, workload: 'own-platform-native-client', modelInference: false };
   const output = environment.XENTROPY_PLATFORM_DOGFOOD_OUTPUT ?? join(repository, 'artifacts/platform-dogfood.json');
   let app: Awaited<ReturnType<typeof createService>> | undefined;
   let directory: string | undefined;
+  let request: ((path: string, body?: unknown, key?: string, timeoutMs?: number) => Promise<Response>) | undefined;
+  const fail = (code: string) => { report.passed = false; report.errorCode ??= code; };
+  const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const chargeEvidence = (value: unknown) => {
+    const charge = object(value);
+    return Number.isSafeInteger(charge.amountMicroUsd) && (charge.amountMicroUsd as number) > 0
+      && typeof charge.rateVersion === 'string' && /^[a-f0-9]{64}$/.test(charge.rateVersion)
+      && typeof charge.period === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(charge.period)
+      ? { amountMicroUsd: charge.amountMicroUsd, rateVersion: charge.rateVersion, period: charge.period } : null;
+  };
+  const operationEvidence = (value: unknown) => {
+    const record = object(value);
+    // Never copy provider errors, response headers, output or uploaded source into CI artifacts.
+    const evidence: Record<string, unknown> = { charge: chargeEvidence(record.charge) };
+    if (['running', 'completed', 'failed', 'indeterminate'].includes(String(record.state))) evidence.state = record.state;
+    evidence.cleanup = ['stopped', 'unconfirmed'].includes(String(record.cleanup)) ? record.cleanup : null;
+    if (typeof record.sandboxName === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(record.sandboxName)) evidence.sandboxName = record.sandboxName;
+    if (typeof record.errorCode === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(record.errorCode)) evidence.errorCode = record.errorCode;
+    if (Number.isSafeInteger(record.durationMs) && (record.durationMs as number) >= 0) evidence.durationMs = record.durationMs;
+    return evidence;
+  };
   try {
-    const { sandboxCredentials, sandboxAvailable } = serviceSandboxAuthentication(environment);
+    let authentication: ReturnType<typeof serviceSandboxAuthentication>;
+    try { authentication = serviceSandboxAuthentication(environment); } catch { throw new Error('missing_sandbox_credentials'); }
+    const { sandboxCredentials, sandboxAvailable } = authentication;
     if (!sandboxAvailable) throw new Error('missing_sandbox_credentials');
     directory = await mkdtemp(join(tmpdir(), 'xentropy-dogfood-control-'));
     const store = await ServiceStore.open(directory);
@@ -76,17 +100,21 @@ export async function runPlatformDogfood(environment: NodeJS.ProcessEnv = proces
       workspaces: { enabled: true, trustedPreparation: false, artifactDirectory: join(repository, 'dist-service-workspace'), sandboxCredentials } });
     const origin = await app.listen({ host: '127.0.0.1', port: 0 });
     const headers = { authorization: 'Bearer ' + account.token, 'content-type': 'application/json' };
-    const request = (path: string, body?: unknown, key?: string) => fetch(origin + path, {
+    request = (path: string, body?: unknown, key?: string, timeoutMs = 285000) => fetch(origin + path, {
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-      headers: { ...headers, ...(key ? { 'idempotency-key': key } : {}) }, signal: AbortSignal.timeout(285000) });
+      headers: { ...headers, ...(key ? { 'idempotency-key': key } : {}) }, signal: AbortSignal.timeout(timeoutMs) });
     const created = await request('/v1/workspaces', await platformDogfoodSpec());
     assert.equal(created.status, 201); const workspace = await created.json() as { id: string };
     const path = '/v1/workspaces/' + workspace.id + '/run';
     const first = await request(path, {}, 'own-platform-run-001');
     assert.equal(first.status, 200); const result = await first.json() as any;
-    report.state = result.record.state; report.output = result.record.output;
-    report.cleanup = result.hosting.cleanup; report.charge = result.charge;
+    report.state = ['passed', 'failed', 'cancelled'].includes(result.record.state) ? result.record.state : null;
+    report.clientAssertionsVerified = typeof result.record.output === 'string' && result.record.output.includes('PASS: Xentropy native API authorization, existing file references, binary client, and detection of an injected command regression.');
+    report.cleanup = ['stopped', 'unconfirmed'].includes(result.hosting.cleanup) ? result.hosting.cleanup : null;
+    report.charge = chargeEvidence(result.charge);
     assert.equal(result.record.state, 'passed'); assert.equal(result.hosting.cleanup, 'stopped');
+    assert.equal(report.clientAssertionsVerified, true);
+    assert.ok(report.charge);
     const replay = await request(path, {}, 'own-platform-run-001'); assert.equal(replay.status, 200);
     const replayed = await replay.json() as any;
     assert.equal(replayed.replayed, true); assert.equal(replayed.callId, result.callId);
@@ -99,11 +127,32 @@ export async function runPlatformDogfood(environment: NodeJS.ProcessEnv = proces
     const known = ['missing_sandbox_credentials'];
     report.errorCode = error instanceof Error && known.includes(error.message) ? error.message : 'platform_dogfood_failed';
   } finally {
-    await app?.close();
-    if (directory) await rm(directory, { recursive: true, force: true });
+    // Read the durable admission/cleanup evidence while the temporary service is still alive,
+    // including when the operation returned a failure without a workspace envelope.
+    if (request) {
+      try {
+        const usage = await request('/v1/usage', undefined, undefined, 10000); assert.equal(usage.status, 200);
+        const records = object(await usage.json()).records;
+        assert.ok(Array.isArray(records));
+        if (records.length) report.operationEvidence = operationEvidence(records[0]);
+        if (report.passed) {
+          assert.equal(records.length, 1);
+          const evidence = object(report.operationEvidence);
+          assert.equal(evidence.state, 'completed'); assert.equal(evidence.cleanup, 'stopped');
+          assert.equal(object(evidence.charge).amountMicroUsd, 100000);
+        }
+      } catch { fail('usage_evidence_unavailable'); }
+    }
+    try { await app?.close(); } catch { fail('control_plane_cleanup_failed'); }
+    if (directory) {
+      try { await rm(directory, { recursive: true, force: true }); } catch { fail('temporary_directory_cleanup_failed'); }
+    }
     report.finishedAt = new Date().toISOString();
-    await mkdir(dirname(output), { recursive: true });
-    await writeFile(output, JSON.stringify(report, null, 2), { mode: 0o600 });
+    report.durationMs = Date.now() - started;
+    try {
+      await mkdir(dirname(output), { recursive: true });
+      await writeFile(output, JSON.stringify(report, null, 2), { mode: 0o600 });
+    } catch { fail('evidence_write_failed'); }
   }
   console.log(JSON.stringify(report));
   return report;

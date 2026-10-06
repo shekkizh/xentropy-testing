@@ -59,6 +59,11 @@ code and no model inference. See the [live evidence](docs/evidence/platform-dogf
 and [focused roadmap](docs/managed-wedge-roadmap.md). An actual missing-dependency
 comparative pilot and independent user reuse remain pending.
 
+GitHub Actions can repeat this check with the **Own platform through hosted
+Xentropy** workflow. Configure its three Vercel repository secrets, verify one
+manual run on `main`, then opt in to automatic runs for relevant changes with
+`XENTROPY_PLATFORM_DOGFOOD_ENABLED=true`. See [CI setup](docs/managed-wedge-roadmap.md#github-ci).
+
 ## Agent integration
 
 Use the bundled [agent skill](skills/xentropy-workflows/SKILL.md) and Python helper.

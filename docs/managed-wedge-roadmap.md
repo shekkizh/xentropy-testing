@@ -61,6 +61,30 @@ remote smoke test. This result verifies the supplied-code workload in a real VM;
 it does not establish hosted preparation fidelity, an external missing-dependency
 pilot, or a deployed public runtime.
 
+### GitHub CI
+
+The **Own platform through hosted Xentropy** workflow runs this same check from
+GitHub Actions on `main`. It starts a temporary Xentropy control plane, submits
+the platform through its workspace API, and executes in a real Vercel Sandbox.
+This validates our managed execution path; it is separate from testing a deployed
+public control plane. No model key is used. Each run uploads
+`artifacts/platform-dogfood.json`, including unsuccessful runs where evidence can
+be retained.
+
+Configure these repository Actions secrets with a CI-specific Vercel credential:
+`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID`. Then run the workflow
+manually on `main` and inspect its live report. A dispatched or enabled run with
+missing credentials fails; it never substitutes a mock or counts as live validation.
+See [GitHub's secret setup](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+
+After the manual run passes, set the repository Actions variable
+`XENTROPY_PLATFORM_DOGFOOD_ENABLED` to `true` to run automatically for relevant
+changes merged into `main`. Until activation, automatic live jobs are skipped;
+the existing pull-request validation continues to run. The workflow has no
+pull-request trigger and provides provider credentials only to its live step.
+Runs serialize without cancelling an active sandbox job; GitHub keeps the latest
+pending run. This is one live smoke check, with no new product features.
+
 For stage 3, select a real missing dependency before writing another showcase.
 Keep behavior requirements separate from the independent consumer assertions.
 Use representative normal, boundary, and error cases, including withheld cases,

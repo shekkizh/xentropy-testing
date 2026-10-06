@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { simulationPrompt } from '@xentropy/core';
 import { componentRequest, grade } from '../lib/benchmark.mjs';
 import { fixtureResponse } from '../lib/fixture.mjs';
@@ -35,3 +36,18 @@ for (const override of [{ NODE_ENV: 'test' }, { EVE_MOCK_AUTHORED_MODELS: '1' }]
     assert.match(result.stderr, /refuses/);
   });
 }
+
+test('relocated historical pricing fixture preserves every measured prompt and schema hash', async () => {
+  const cases = JSON.parse(await readFile('evals/data/pricing.json', 'utf8'));
+  const evidence = JSON.parse(await readFile('../results/2026-10-05.json', 'utf8'));
+  for (const testCase of cases) {
+    const request = await componentRequest(testCase.input);
+    for (const provider of ['codex', 'eve']) {
+      const measured = evidence.comparison[provider].find(record => record.case === testCase.id);
+      assert.ok(measured, `Missing ${provider} measurement for ${testCase.id}`);
+      assert.equal(request.component.revision, measured.revision);
+      assert.equal(request.promptHash, measured.promptHash);
+      assert.equal(request.schemaHash, measured.schemaHash);
+    }
+  }
+});

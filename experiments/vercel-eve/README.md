@@ -1,10 +1,16 @@
 # eve component simulation exploration
 
 This isolated project checks whether the public `eve` framework can run Xentropy's
-stateless component simulation contract. It is pinned to `eve` 0.71.2 and the
-public `@xentropy/core` 0.1.0 release used by the existing hosted workflow adapter. It does not change the
-platform, enable hosted execution, or replace the newer coding agent that
-prepares complete service workspaces.
+historical stateless component simulation contract from commit `33f14af`. It is
+pinned to `eve` 0.71.2 and the public `@xentropy/core` 0.1.0 release used by that
+commit's hosted workflow adapter. Its pricing fixture is preserved byte-for-byte
+under `experiments/fixtures/pricing`.
+
+The platform has since moved to generic service workspaces: coding agents prepare
+ordinary executable services with native interfaces. The current hosted path is
+`src/hosting/service-workspace.ts`. This experiment does not replace or benchmark
+that coding workflow, and a historical structured-adapter failure does not imply
+a failure of the current hosted service-workspace path.
 
 ## Offline verification
 
@@ -46,7 +52,7 @@ XENTROPY_CODEX_MODEL=gpt-6-luna npm run eval:codex
 A model must support the selected provider and Codex adapter; an inaccessible or
 unsupported model fails instead of falling back. `eval:live` uses eve's official
 `openai()` direct-provider helper, so it does not require AI Gateway credentials.
-It runs three cases serially. `eval:codex` uses the existing core Codex simulator
+It runs three cases serially. `eval:codex` uses the pinned historical core Codex simulator
 with a fresh temporary Codex home, the same three cases and a 60-second deadline
 per call. Live eve evaluation rejects `NODE_ENV=test` and `EVE_MOCK_AUTHORED_MODELS=1`
 to prevent framework mock substitution, and records model identities from the
@@ -68,8 +74,9 @@ provider cancellation is not a guarantee that remote billing stops instantly.
 
 ## Comparison protocol
 
-The evaluator loads `examples/pricing` and calls the exported core
-`simulationPrompt()` directly. Eve receives that exact prompt and output schema;
+The evaluator loads `../fixtures/pricing` relative to this experiment directory,
+a snapshot of `examples/pricing` from commit `33f14af`, and calls that core
+release's exported `simulationPrompt()` directly. Eve receives that exact prompt and output schema;
 its authored system instructions are empty. Framework scaffolding, transport,
 reasoning defaults and provider configuration can still differ from Codex, so
 this compares two complete harness configurations, not identical token streams.
@@ -79,7 +86,7 @@ not imported into the agent or sent with the request. Core status-specific
 validation and independent exact-answer grading distinguish malformed outputs
 from plausible but wrong arithmetic. Responses have exactly `status` and `body`;
 provider identity is recorded as `eve-openai`, `eve-fixture`, or `codex` separately,
-avoiding the core runtime's current unconditional `source: codex` label.
+avoiding the historical core runtime's unconditional `source: codex` label.
 
 Eve writes reports, event streams, usage and per-case logs under `.eve/evals/`.
 The Codex baseline prints JSON lines with matching case IDs, component revision,
@@ -103,8 +110,10 @@ before tuning the agent against measured results.
 - [eve structured output](https://eve.dev/docs/guides/client/output-schema)
 - [eve built-in tools](https://eve.dev/docs/concepts/built-in-tools)
 
-On 2026-10-06, `npm run check`, five Node tests, the eve compile check and all
-three fixture HTTP evals (27 gates) passed locally. The code uses the installed
+On 2026-10-06, `npm run check`, six Node tests, the eve compile check and all
+three fixture HTTP evals (27 gates) passed locally. The relocation test checks
+that all three fixture revisions, prompt hashes and schema hashes still match
+both providers in the retained live evidence. The code uses the installed
 0.71.2 package/docs; the available local eve reference checkout was older
 (0.67.2). Offline checks alone establish no model quality. The separate live
 sample establishes only those three local inference results; no Eve deployment

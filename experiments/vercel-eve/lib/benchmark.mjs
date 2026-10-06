@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { loadComponent, simulationPrompt } from '@xentropy/core';
 
 export async function componentRequest(input) {
-  const component = await loadComponent(resolve('../../examples/pricing/component.json'));
+  const component = await loadComponent(resolve('../fixtures/pricing/component.json'));
   if (!component.input(input)) throw new Error('Input does not match the component contract.');
   const { prompt, outputSchema } = simulationPrompt(component, input);
   return { component, prompt, outputSchema,

@@ -4,13 +4,22 @@ Research and live checks: **2026-10-05 America/Los_Angeles** (2026-10-06 UTC).
 Scope: branch-only exploration of stateless JSON component simulation, not a
 production migration or a claim of service-building agent parity.
 
+**Baseline boundary:** the measured model comparison used commit `33f14af` and
+public core 0.1.0. While this ran, main moved to generic native service workspaces
+and removed structured components (PR #9). This branch incorporates main through
+`4ba9447`; the original pricing files are preserved only as experiment fixtures.
+Their revision/prompt/schema hashes still match the recorded live measurements.
+
 ## Finding
 
 **Vercel is a viable infrastructure candidate.** The existing CLI account's
 linked team returned `billing.plan: pro` from Vercel's API, and a real disposable
-Sandbox passed three deterministic component HTTP cases. The current Codex
-adapter has an unresolved live network-policy incompatibility, so its remote
-simulation has not passed.
+Sandbox passed three deterministic component HTTP cases. A separate live check
+of **current main's native-workspace runner also passed**, preserving native
+HTTP and binary CBOR behavior, with confirmed cleanup. The historical Codex
+adapter failed on its IPv6 policy. Current main uses a different native-workspace
+adapter with supported IPv4 deny ranges and exact-domain allowlists; the old
+failure must not be presented as a failure of that current path.
 
 **Eve is worth evaluating, but is not inherently cheaper or less capable than
 Codex.** It is a beta agent framework with configurable models, durable sessions
@@ -25,7 +34,7 @@ Gateway. [Eve documentation](https://vercel.com/docs/eve)
 | Is Sandbox available on Pro? | Yes; the linked account is Pro and allocation succeeded. |
 | Can it run component test processes? | Verified Node 24 on Linux, uploaded files, a loopback HTTP server, assertions, artifact download and stop. |
 | Is the entire platform ready for stateless Vercel Functions? | No. Workspace files and the service ledger require durable storage; long runs need durable orchestration and artifact retention. Sandbox itself is execution infrastructure. |
-| Can Eve replace the simulation provider? | Plausible. The prototype reuses the core prompt/schema and validates results independently. Production traces currently label simulation as Codex, so an alternate provider needs explicit provenance integration. |
+| Can Eve handle the original JSON simulation task? | Yes on the three measured cases. The prototype reuses the historical core prompt/schema and validates results independently. This is not a drop-in implementation for the new native workspace path. |
 | Can Eve replace the workspace coding agent? | Not evaluated. The platform's service-building agent must create files, install dependencies, run servers, recover from failures and satisfy tests. That needs a separate benchmark. |
 
 Pro Sandbox limits currently include 24-hour sessions, up to 8 vCPU/16 GB RAM,
@@ -62,7 +71,8 @@ application was deployed and no production deployment was requested.
 | Unknown SKU | Returned 404 with `unknown_sku`. |
 | Invalid quantity | Returned 400 with `invalid_input`. |
 | Cleanup | Sandbox stop confirmed. |
-| Existing Codex hosted adapter | Failed at creation: HTTP 400, `Invalid CIDR "::/128"`. No model invocation took place. |
+| Current native-workspace runner at `4ba9447` | Passed supplied-code execution in 6,206 ms; native PUT/query/headers/XML and binary CBOR assertions passed; stop confirmed. No model preparation was requested. |
+| Historical Codex adapter at `33f14af` | Failed at creation: HTTP 400, `Invalid CIDR "::/128"`. No model invocation took place. |
 | Equivalent IPv6 representation | Fully expanded `0:0:0:0:0:0:0:0/128` was also rejected. |
 | Stricter IPv6 block | `::/0` was also rejected. |
 | Actual supplier cost | Not retrieved; recorded as unknown, not zero. |
@@ -71,12 +81,15 @@ The initial deterministic probe had a catalog-lookup bug; it failed, stopped
 successfully, and passed after correcting the fixture. It is not included as a
 model-quality failure because no model was involved.
 
-The adapter's network restrictions remain unchanged. Official firewall docs
+This exploration did not change the historical adapter's policy. Official firewall docs
 mention IPv6 ranges, so these errors do not justify assuming IPv6 cannot be
-reached or removing the deny rules. Resolve the discrepancy with Vercel or
-demonstrate an equivalent enforced policy before enabling hosted simulation.
+reached. The provider discrepancy is retained as a historical finding, separate
+from current main's native-workspace implementation and its own validation.
 [Sandbox firewall documentation](https://vercel.com/docs/sandbox/concepts/firewall)
-Local adapter tests passed (8/8), which did not detect this provider-side issue.
+Historical local adapter tests passed (8/8), which did not detect this provider-side issue.
+The current native run used the repository's `test-service-hosted-live.ts` with
+preparation disabled. Its evidence is retained under `currentNativeWorkspace`
+in the [result file](../experiments/results/2026-10-05.json).
 
 ## Live Eve versus Codex sample
 
@@ -84,7 +97,7 @@ Both ran locally with **GPT-6 Luna**, the public core 0.1.0 pricing component,
 identical prompt/schema hashes per case, and one repetition of three cases.
 Observed Eve model events identified `openai/gpt-6-luna`; mock settings were off.
 
-| Measurement | Existing Codex harness | Eve 0.71.2 |
+| Measurement | Historical core Codex harness | Eve 0.71.2 |
 | --- | ---: | ---: |
 | Exact correct status/body and schema | 3/3 | 3/3 |
 | Reported input tokens, total | 40,213 | 2,046 |
@@ -120,7 +133,8 @@ Expected answers stay in the evaluator and are not added to the agent prompt.
 Extend the initial sample with these separate comparisons, on identical held-out
 requests and repeated runs:
 
-1. Existing Codex harness with a named model.
+1. Current native service-workspace Codex agent with a named model, preserving
+   original clients and testing generated files, commands, recovery and protocols.
 2. Eve with the same model where both support it, separating framework effects.
 3. Eve with a cheaper model, measuring the quality/cost tradeoff.
 4. A direct structured-output model call as an overhead baseline for simple JSON

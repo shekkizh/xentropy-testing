@@ -6,6 +6,7 @@ on:
     paths:
       - 'experiments/vercel-eve/**'
       - 'experiments/vercel-sandbox/**'
+      - 'experiments/fixtures/**'
       - '.github/workflows/vercel-exploration.yml'
 permissions:
   contents: read
@@ -31,4 +32,3 @@ jobs:
       - name: Check opt-in Sandbox scripts
         run: |
           node --check ../vercel-sandbox/probe.mjs
-          node --check ../vercel-sandbox/codex.mjs

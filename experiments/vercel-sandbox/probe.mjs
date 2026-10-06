@@ -15,7 +15,7 @@ function required(name) {
   if (!process.env[name]) throw new Error(`Set ${name}.`);
   return process.env[name];
 }
-const fixtureRoot = new URL('../../examples/pricing/', import.meta.url);
+const fixtureRoot = new URL('../fixtures/pricing/', import.meta.url);
 const root = '/vercel/sandbox';
 const started = performance.now();
 const report = {
@@ -26,13 +26,20 @@ const report = {
 };
 let sandbox;
 const signal = AbortSignal.timeout(report.timeoutMs);
+const legacyPolicy = process.argv.includes('--legacy-policy');
+const networkPolicy = legacyPolicy ? { allow: ['registry.npmjs.org'], subnets: { deny: [
+  '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',
+  '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/4', '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8',
+] } } : 'deny-all';
+report.kind = legacyPolicy ? 'historical-33f14af-network-policy-probe' : report.kind;
 try {
   sandbox = await Sandbox.create({ ...credentials, image: 'vercel/sandbox/node:24',
     persistent: false, timeout: report.timeoutMs, resources: { vcpus: 2 },
-    networkPolicy: 'deny-all', signal,
+    networkPolicy, signal,
   });
   report.sandbox = { name: sandbox.name, vcpus: sandbox.vcpus, memoryMb: sandbox.memory };
   report.cleanup = 'unconfirmed';
+  if (legacyPolicy) await sandbox.update({ networkPolicy: 'deny-all' }, { signal });
   await sandbox.writeFiles(await Promise.all(['component.json', 'catalog.json'].map(async name => ({
     path: `${root}/${name}`, content: await readFile(new URL(name, fixtureRoot)),
   }))), { signal });
@@ -81,7 +88,8 @@ try {
 } catch (error) {
   // SDK errors can contain request headers. Do not serialize them.
   report.error = { category: sandbox ? 'execution_failed' : 'sandbox_creation_failed',
-    status: Number.isInteger(error?.response?.status) ? error.response.status : null };
+    status: Number.isInteger(error?.response?.status) ? error.response.status : null,
+    invalidCidr: String(error?.message ?? '').match(/Invalid CIDR "([0-9a-fA-F:./]+)"/)?.[1] ?? null };
   if (!sandbox && (!report.error.status || report.error.status >= 500)) report.cleanup = 'allocation-unknown';
 } finally {
   if (sandbox) {
@@ -91,7 +99,7 @@ try {
   report.durationMs = Math.round(performance.now() - started);
   const directory = new URL('../../artifacts/vercel-exploration/', import.meta.url);
   await mkdir(directory, { recursive: true });
-  const output = new URL('sandbox-probe.json', directory);
+  const output = new URL(legacyPolicy ? 'legacy-policy-probe.json' : 'sandbox-probe.json', directory);
   await writeFile(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
   console.log(JSON.stringify(report, null, 2));
   console.log(`Saved ${fileURLToPath(output)}`);

@@ -1,4 +1,4 @@
-name: Real inventory and Codex simulation
+name: Native services and Codex preparation
 on:
   workflow_dispatch:
 permissions:
@@ -23,10 +23,10 @@ jobs:
             echo 'Configure the CODEX_API_KEY repository secret. This test requires live Codex; there is no mock fallback.'
             exit 1
           fi
-          npm run test:live
+          npm run test:service-live
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: codex-e2e-trace
-          path: artifacts/e2e.json
+          path: artifacts/service-live.json
           if-no-files-found: ignore

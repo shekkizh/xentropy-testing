@@ -23,7 +23,7 @@ try {
 const record=await manager.create({name:'Native protocol live smoke',instructions:'Use spec.md to implement server.mjs with Node built-in modules only and create run.sh that runs node client.mjs. Preserve the supplied client.mjs exactly. Do not convert the RPC payload to JSON. Keep setup small, no dependencies. Run the test then finish.',files:[{path:'spec.md',content:'# Service behavior\nCreate a Node HTTP server listening on 127.0.0.1 and port 0. Print only the assigned port on its first stdout line. GET /hello?name=X responds text/plain Hello X (Y) where Y is the x-client request header. POST /rpc with application/cbor implements an increment RPC: accept CBOR unsigned integers 0 through 22 encoded as one byte, return value+1 as one-byte CBOR, content-type exactly application/cbor. Unsupported inputs return 400. The process runs in foreground.'},{path:'client.mjs',content:client}]});
 console.log('Preparing native service using live Codex.');
 try {
- await manager.prepare(record.id,new CodexWorkspaceAgent());
+ await manager.prepare(record.id,new CodexWorkspaceAgent({ apiKey: process.env.CODEX_API_KEY, useCliAuth: !process.env.CODEX_API_KEY, model: process.env.CODEX_MODEL }));
  let result=await manager.get(record.id);
  while(result.state==='preparing'){await new Promise(r=>setTimeout(r,1000));result=await manager.get(record.id);}
  console.log('Preparation:',result.state,result.error??'');

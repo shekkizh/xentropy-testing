@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isIP } from 'node:net';
 import { ServiceWorkspaceManager, type ServiceWorkspaceSpec, type ServiceRecord } from '../platform/service-workspaces.js';
-import { HostedExecutionError } from './vercel.js';
+import { HostedExecutionError } from './errors.js';
 
 const ROOT = '/vercel/sandbox/service-workspace';
 const MAX_TIMEOUT = 240000;

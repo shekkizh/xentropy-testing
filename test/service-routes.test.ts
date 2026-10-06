@@ -7,17 +7,19 @@ import { createPlatform } from '../src/platform/server.js';
 
 test('service workspaces use local/agent authorization and execute files without a JSON contract', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'service-api-'));
-  const app = await createPlatform({ directory, port: 4898, codexAuth: 'cli' });
+  const app = await createPlatform({ directory, port: 4898 });
   const host = { host: '127.0.0.1:4898' };
   try {
     assert.equal((await app.inject({ url: '/api/service-workspaces', headers: host })).statusCode, 401);
     const page = await app.inject({ url: '/services', headers: host });
     assert.equal(page.statusCode, 200);
     assert.match(String(page.headers['content-security-policy']), /connect-src 'self' https: http:\/\/127.0.0.1:\* http:\/\/localhost:\*/);
-    assert.doesNotMatch(String((await app.inject({ url: '/builder', headers: host })).headers['content-security-policy']), /connect-src 'self' https:/);
+    assert.equal((await app.inject({ url: '/builder', headers: host })).statusCode, 404);
+    assert.match((await app.inject({ url: '/', headers: host })).body, /Describe it. Attach it. Test it./);
     const session = { ...host, cookie: String(page.headers['set-cookie']).split(';')[0] };
     const bootstrap = (await app.inject({ url: '/api/bootstrap', headers: session })).json();
     const authorized = { ...session, 'x-xentropy-csrf': bootstrap.csrf };
+    for (const path of ['/api/components', '/api/workflow', '/api/test-cases', '/api/runs', '/api/hosted', '/templates.json']) assert.equal((await app.inject({ url: path, headers: session })).statusCode, 404);
     const capabilities = (await app.inject({ url: '/api/capabilities', headers: session })).json();
     assert.equal(capabilities.serviceWorkspaces.schemasRequired, false);
     assert.equal(capabilities.serviceWorkspaces.traffic, 'direct-native-interfaces');

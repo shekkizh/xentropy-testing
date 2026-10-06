@@ -153,7 +153,7 @@ expensive simulator model can multiply cost without changing endpoint count.
 
 ## Before launching paid subscriptions
 
-Keep commercial behavior in the platform, outside the reusable `@xentropy/core`
+Keep commercial behavior in the platform, alongside the generic workspace runtime
 package. The minimum commercial implementation needs:
 
 1. Persistent accounts, access keys, entitlement history, and atomic admission

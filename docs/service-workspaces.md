@@ -3,8 +3,7 @@
 A service workspace is instructions plus files and a command. Use it to simulate
 an unavailable service, start a collection of components, or run existing clients
 and end-to-end tests. The coding agent can read and write ordinary files while
-preparing the implementation. Requests and responses do not pass through
-Xentropy's JSON contract executor.
+preparing the implementation. Requests and responses go directly between native processes.
 
 ## Start from instructions and files
 
@@ -13,7 +12,7 @@ Start the local platform using the repository's setup instructions:
 ```sh
 npm ci
 npx codex login
-npm run start:local
+npm start
 ```
 
 Open `http://127.0.0.1:4317/services`.
@@ -65,10 +64,6 @@ Limits are 500 files, 8 MiB of decoded file content, 256 KiB of instructions, an
 16 MiB per API request. Folder selection places its contents at the workspace root and preserves nested
 relative paths.
 
-The legacy hosted workflow gateway, public core CLI, and existing `/builder`
-continue to use `xentropy-workspace` JSON contracts. Their
-schema requirements and JSON POST adapters do not apply to service workspace
-processes. A service workspace export is a different format from a contract flow.
 
 ## Local API
 
@@ -122,7 +117,7 @@ launch command so the next VM can reproduce the environment. Stop uncertainty is
 reported as `cleanup: "unconfirmed"`, not successful cleanup.
 
 Every preparation or run consumes one shared admission, including failed or
-indeterminate operations. Component calls and generic workspaces use the same
+indeterminate operations. Generic workspaces use the same
 account/global limits: the free account has 10 admissions/month, 2/day, 1/minute,
 and 1 concurrent operation, within the service's daily/concurrency limits.
 Creating, reading, exporting, and cancelling a workspace do not start billable
@@ -139,15 +134,14 @@ cannot list or access its workspaces. `/v1/subscription` and `/v1/usage` expose
 shared admission counts. A completed idempotent replay returns the original
 operation's result, even if a later operation changed the workspace.
 
-The Python helper supports the managed service separately from the legacy
-`--hosted` workflow gateway:
+The Python helper uses the same workspace commands locally and remotely:
 
 ```sh
-python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN discover
-python3 scripts/xentropy_agent.py --service --base-url https://RUNTIME_ORIGIN connect
-python3 scripts/xentropy_agent.py --service service-create --name "Native workflow" --instructions instructions.md --directory ./context --command sh run.sh
-python3 scripts/xentropy_agent.py --service service-run WORKSPACE_ID
-python3 scripts/xentropy_agent.py --service service-export WORKSPACE_ID --output result.json
+python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN discover
+python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN connect
+python3 xentropy_agent.py --remote create --name "Native workflow" --instructions instructions.md --directory ./context --command sh run.sh
+python3 xentropy_agent.py --remote run WORKSPACE_ID
+python3 xentropy_agent.py --remote export WORKSPACE_ID --output result.json
 ```
 
 `connect` reads `XENTROPY_SERVICE_TOKEN` or a hidden terminal prompt, verifies the
@@ -155,7 +149,7 @@ account, and saves an owner-only, origin-bound credential outside the repository
 Each operation prints its recovery key before submission. On an unknown outcome,
 repeat that command with `--idempotency-key SAME_KEY`; the helper never retries
 automatically. For enabled preparation, use
-`--service service-prepare WORKSPACE_ID --model APPROVED_MODEL`.
+`--remote prepare WORKSPACE_ID --model APPROVED_MODEL`.
 
 ### Operator configuration
 
@@ -178,8 +172,7 @@ through the deployment's secret/configuration store:
 | `XENTROPY_SERVICE_TRUSTED_PREPARATION=1` | Explicitly enable model access for trusted preparation code; defaults off |
 
 Include `dist-service-workspace/` in the deployment (`npm run build:service-workspaces`
-stages it); the existing component/workflow adapters still need `dist-service-core/`
-and `dist-core/`. Configure the HTTPS proxy for a 16 MiB body and at least a
+stages it). Configure the HTTPS proxy for a 16 MiB body and at least a
 300-second request timeout. Capabilities are configuration status, not a live
 provider health check. No endpoint or deployment is created by changing these flags.
 

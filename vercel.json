@@ -35,11 +35,5 @@
         }
       ]
     }
-  ],
-  "functions": {
-    "api/hosted.ts": {
-      "maxDuration": 300,
-      "includeFiles": "{dist-core/**,src/hosting/worker.mjs}"
-    }
-  }
+  ]
 }

@@ -1,7 +1,6 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { hostedSandboxConfigured } from '../hosting/vercel.js';
 import { createService } from './server.js';
 import { ServiceStore } from './store.js';
 import { servicePlan } from './plans.js';
@@ -18,14 +17,12 @@ if (command === 'serve') {
   const browserOrigins = (process.env.XENTROPY_SERVICE_BROWSER_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean);
   const approvedDomains = (process.env.XENTROPY_SERVICE_DOMAINS ?? '').split(',').map(domain => domain.trim()).filter(Boolean);
   const app = await createService({ directory, allowedModels, browserOrigins, allowLocalBrowserOrigins: process.env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1',
-    hosted: { enabled: hostedSandboxConfigured() && sandboxAvailable, apiKey: process.env.CODEX_API_KEY, sandboxCredentials,
-      coreDirectory: join(process.cwd(), 'dist-core'), componentCoreDirectory: join(process.cwd(), 'dist-service-core') },
     workspaces: { enabled: process.env.XENTROPY_SERVICE_WORKSPACES === '1' && sandboxAvailable, apiKey: process.env.CODEX_API_KEY,
       trustedPreparation: process.env.XENTROPY_SERVICE_TRUSTED_PREPARATION === '1',
       artifactDirectory: join(process.cwd(), 'dist-service-workspace'), approvedDomains, sandboxCredentials } });
   try { await app.listen({ port, host: process.env.XENTROPY_SERVICE_HOST ?? '127.0.0.1' }); }
   catch (error) { await app.close(); throw error; }
-  console.log(`Xentropy component service → port ${port}. Free pilot only; subscriptions coming soon.`);
+  console.log(`Xentropy workspace service → port ${port}. Free pilot only; subscriptions coming soon.`);
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { void app.close().then(() => process.exit(0)); });
 } else {
   const store = await ServiceStore.open(directory);

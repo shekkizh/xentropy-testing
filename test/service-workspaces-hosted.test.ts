@@ -4,17 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadComponentPackage, type ComponentPackage } from '@xentropy/service-core';
 import { createService, type ServiceOptions } from '../src/service/server.js';
 import { ServiceStore, type ServiceData } from '../src/service/store.js';
 import { serviceSandboxAuthentication } from '../src/service/config.js';
 import type { ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
 import type { HostedServiceWorkspaceResult } from '../src/hosting/service-workspace.js';
-import { HostedExecutionError } from '../src/hosting/vercel.js';
+import { HostedExecutionError } from '../src/hosting/errors.js';
 
-const component: ComponentPackage = { definition: { id: 'echo', version: '1.0.0', description: 'Test', context: ['spec.md'],
-  operation: { name: 'echo', path: '/echo', inputSchema: {}, responses: { '200': {} } } }, documents: { 'spec.md': 'Return input.' } };
-const hostOptions = { enabled: true, apiKey: 'operator-secret', coreDirectory: 'unused-test-artifact' };
 const workspaceOptions = { enabled: true, trustedPreparation: true, apiKey: 'operator-secret', artifactDirectory: 'unused-test-artifact' };
 const spec = (extra: Partial<ServiceWorkspaceSpec> = {}): ServiceWorkspaceSpec => ({ name: 'Native CBOR workspace', instructions: 'Keep REST and RPC CBOR native.', files: [], command: ['sh', 'run.sh'], ...extra });
 type WorkspaceRequest = Parameters<NonNullable<ServiceOptions['workspaceExecutor']>>[0];
@@ -30,12 +26,8 @@ async function fixture(overrides: Partial<ServiceOptions> = {}) {
   const second = await store.createAccount('second-team', 'free');
   await store.close();
   let date = new Date('2026-10-05T00:00:00Z');
-  const options: ServiceOptions = { directory, hosted: hostOptions, workspaces: workspaceOptions, allowedModels: ['chosen-model'], now: () => date,
-    workspaceExecutor: async request => completed(request), executor: async request => {
-      const revision = loadComponentPackage(request.component).revision;
-      return { id: randomUUID(), componentId: 'echo', revision, model: request.model, startedAt: date.toISOString(), finishedAt: date.toISOString(),
-        result: { status: 200, body: request.input, trace: { source: 'codex', revision, requestId: randomUUID(), component: 'echo', version: '1.0.0', durationMs: 1 } } };
-    }, ...overrides };
+  const options: ServiceOptions = { directory, workspaces: workspaceOptions, allowedModels: ['chosen-model'], now: () => date,
+    workspaceExecutor: async request => completed(request), ...overrides };
   const app = await createService(options);
   const headers = { authorization: `Bearer ${first.token}` };
   const other = { authorization: `Bearer ${second.token}` };
@@ -50,7 +42,7 @@ async function fixture(overrides: Partial<ServiceOptions> = {}) {
     async close() { await app.close(); await rm(directory, { recursive: true, force: true }); } };
 }
 
-test('hosted workspace CRUD preserves native bytes and executable flags with account isolation and separate payload caps', async () => {
+test('hosted workspace CRUD preserves native bytes and executable flags with account isolation and payload caps', async () => {
   const f = await fixture();
   try {
     assert.equal((await f.app.inject({ url: '/v1/workspaces' })).statusCode, 401);
@@ -68,15 +60,14 @@ test('hosted workspace CRUD preserves native bytes and executable flags with acc
     assert.equal((await f.execute(created.id, 'run', 'not-your-workspace', f.other)).statusCode, 404);
     assert.equal((await f.app.inject({ method: 'POST', url: `${route}/cancel`, headers: f.other, payload: {} })).statusCode, 404);
     assert.equal((await f.app.inject({ method: 'POST', url: '/v1/workspaces', headers: f.headers, payload: spec({ files: [{ path: '../outside', content: 'no' }] }) })).statusCode, 400);
-    const largeComponent = structuredClone(component); largeComponent.documents['spec.md'] = 'x'.repeat(17 * 1024);
-    assert.equal((await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.headers, payload: largeComponent })).statusCode, 413);
+    assert.equal((await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.headers, payload: {} })).statusCode, 404);
     const oversized = await f.app.inject({ method: 'POST', url: '/v1/workspaces', headers: f.headers, payload: { ...spec(), instructions: 'x'.repeat(16 * 1024 * 1024) } });
     assert.equal(oversized.statusCode, 413); assert.match(oversized.json().error, /16 MiB/);
     assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 0);
   } finally { await f.close(); }
 });
 
-test('prepare and run use the shared component ledger, replay saved artifacts, and keep control-plane workspace IDs', async () => {
+test('prepare and run use the workspace ledger, replay saved artifacts, and keep control-plane workspace IDs', async () => {
   let executions = 0;
   const f = await fixture({ workspaceExecutor: async (request, options) => {
     executions++; assert.equal(options.timeoutMs, 240_000);
@@ -86,14 +77,14 @@ test('prepare and run use the shared component ledger, replay saved artifacts, a
   } });
   try {
     const created = await f.create();
-    const published = (await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.headers, payload: component })).json();
-    const invoke = (key: string) => f.app.inject({ method: 'POST', url: published.invoke, headers: { ...f.headers, 'idempotency-key': key }, payload: { input: {}, model: 'chosen-model' } });
+    const next = await f.create(spec({ name: 'Second workflow' }));
+    const invoke = (key: string) => f.execute(next.id, 'run', key);
     const prepared = await f.execute(created.id, 'prepare', 'prepare-request');
     assert.equal(prepared.statusCode, 200, prepared.body);
     assert.equal(prepared.json().record.id, created.id);
     assert.equal(prepared.json().record.state, 'ready');
     assert.equal((await invoke('prepare-request')).json().code, 'idempotency_conflict');
-    assert.equal((await invoke('component-call')).json().code, 'rate_limit');
+    assert.equal((await invoke('second-workspace-call')).json().code, 'rate_limit');
     assert.equal((await f.execute(created.id, 'run', 'prepare-request')).json().code, 'idempotency_conflict');
     f.advance();
     const ran = await f.execute(created.id, 'run', 'run-request');
@@ -107,7 +98,7 @@ test('prepare and run use the shared component ledger, replay saved artifacts, a
     assert.equal(replay.json().spec.files.some((file: { path: string }) => file.path === 'run.txt'), false);
     assert.equal((await f.app.inject({ url: `/v1/workspaces/${created.id}`, headers: f.headers })).json().state, 'passed');
     f.advance();
-    assert.equal((await invoke('component-call')).json().code, 'daily_limit');
+    assert.equal((await invoke('second-workspace-call')).json().code, 'daily_limit');
     assert.equal(executions, 2);
     const usage = (await f.app.inject({ url: '/v1/usage', headers: f.headers })).json();
     assert.equal(usage.records.length, 2); assert.equal(usage.records[0].workspaceId, created.id); assert.equal(usage.records[0].operation, 'run');
@@ -132,14 +123,14 @@ test('workspace admission atomically checks busy/concurrency, and cancellation i
   try {
     const first = await f.create();
     const next = await f.create(spec({ name: 'Next workspace' }));
-    const published = (await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.other, payload: component })).json();
+    const otherWorkspace = await f.create(spec({ name: 'Other account workflow' }), f.other);
     const running = f.execute(first.id, 'run', 'active-operation');
     await started;
     assert.equal((await f.app.inject({ url: `/v1/workspaces/${first.id}`, headers: f.headers })).json().state, 'running');
     assert.equal((await f.execute(first.id, 'run', 'active-operation')).json().code, 'execution_in_progress');
     assert.equal((await f.execute(first.id, 'run', 'different-request')).json().code, 'workspace_busy');
     assert.equal((await f.execute(next.id, 'run', 'second-workspace')).json().code, 'concurrency_limit');
-    assert.equal((await f.app.inject({ method: 'POST', url: published.invoke, headers: { ...f.other, 'idempotency-key': 'other-component' }, payload: { input: {}, model: 'chosen-model' } })).json().code, 'concurrency_limit');
+    assert.equal((await f.execute(otherWorkspace.id, 'run', 'other-operation', f.other)).json().code, 'concurrency_limit');
     assert.equal((await f.app.inject({ method: 'POST', url: `/v1/workspaces/${first.id}/cancel`, headers: f.other, payload: {} })).statusCode, 404);
     assert.equal(cancelled, false);
     const cancel = await f.app.inject({ method: 'POST', url: `/v1/workspaces/${first.id}/cancel`, headers: f.headers, payload: {} });
@@ -154,13 +145,13 @@ test('workspace admission atomically checks busy/concurrency, and cancellation i
 
 test('run requires no model credentials; preparation is explicit trusted opt-in and models apply only there', async () => {
   let count = 0;
-  const f = await fixture({ hosted: { ...hostOptions, enabled: false, apiKey: undefined }, workspaces: { ...workspaceOptions, apiKey: undefined, trustedPreparation: false,
+  const f = await fixture({ workspaces: { ...workspaceOptions, apiKey: undefined, trustedPreparation: false,
     sandboxCredentials: { token: 'private-sandbox-token', teamId: 'private-sandbox-team', projectId: 'private-sandbox-project' } }, allowedModels: [],
     workspaceExecutor: async request => { count++; assert.equal(request.operation, 'run'); assert.equal(request.model, undefined); return completed(request); } });
   try {
     const capabilities = (await f.app.inject({ url: '/v1/capabilities' })).json();
     for (const secret of ['operator-secret', 'private-sandbox-token', 'private-sandbox-team', 'private-sandbox-project', f.first.token, f.second.token]) assert.equal(JSON.stringify(capabilities).includes(secret), false);
-    assert.equal(capabilities.available, false); assert.equal(capabilities.serviceWorkspaces.available, true); assert.equal(capabilities.serviceWorkspaces.prepareAvailable, false);
+    assert.equal(capabilities.available, true); assert.equal(capabilities.serviceWorkspaces.available, true); assert.equal(capabilities.serviceWorkspaces.prepareAvailable, false);
     assert.equal(capabilities.serviceWorkspaces.execution, 'bounded-native-workflow'); assert.equal(capabilities.serviceWorkspaces.configurationOnly, true);
     const created = await f.create();
     assert.equal((await f.execute(created.id, 'prepare', 'disabled-preparation')).json().code, 'preparation_disabled');
@@ -195,7 +186,7 @@ test('failed hosted operations have scrubbed stable replay errors and recover in
   } finally { await f.close(); }
 });
 
-test('CORS is exact-origin opt-in for workspace routes and never enables cookie or component access', async () => {
+test('CORS is exact-origin opt-in for workspace routes and never enables cookies or removed endpoints', async () => {
   const origin = 'https://www.xentropy.tech';
   const f = await fixture({ browserOrigins: [origin] });
   try {
@@ -247,13 +238,13 @@ test('shutdown aborts hosted work and holds its ledger lock through cleanup and 
   } finally { release(); await f.close(); }
 });
 
-test('workspace admissions consume the shared service-wide component budget', async () => {
+test('workspace admissions consume the service-wide workspace budget', async () => {
   const f = await fixture({ maxDailyCalls: 1 });
   try {
     const created = await f.create();
     assert.equal((await f.execute(created.id, 'run', 'shared-budget-run')).statusCode, 200);
-    const published = (await f.app.inject({ method: 'POST', url: '/v1/components', headers: f.other, payload: component })).json();
-    const blocked = await f.app.inject({ method: 'POST', url: published.invoke, headers: { ...f.other, 'idempotency-key': 'shared-budget-component' }, payload: { input: {}, model: 'chosen-model' } });
+    const otherWorkspace = await f.create(spec({ name: 'Other account workflow' }), f.other);
+    const blocked = await f.execute(otherWorkspace.id, 'run', 'shared-budget-workspace', f.other);
     assert.equal(blocked.statusCode, 429); assert.equal(blocked.json().code, 'service_daily_limit');
     assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.other })).json().admittedCalls, 0);
   } finally { await f.close(); }

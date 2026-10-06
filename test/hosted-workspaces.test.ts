@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { runHostedServiceWorkspace, hostedServiceNetworkPolicy, type HostedServiceSandbox, type HostedServiceSandboxFactory, type HostedServiceWorkspaceOptions } from '../src/hosting/service-workspace.js';
-import { HostedExecutionError } from '../src/hosting/vercel.js';
+import { HostedExecutionError } from '../src/hosting/errors.js';
 import type { ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
 
 const artifactDirectory = fileURLToPath(new URL('../dist-service-workspace/', import.meta.url));

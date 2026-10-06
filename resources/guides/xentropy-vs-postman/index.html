@@ -55,7 +55,7 @@
 <li><strong>Insufficient stock:</strong> does your application reject the order correctly?</li>
 <li><strong>Carrier unavailable:</strong> does your application handle the shipping failure correctly?</li>
 </ul><p>Your test assertions decide whether the workflow is correct. When a rule changes, update the workspace instructions or files, prepare again, and rerun the same tests.</p>
-<p class="source-note">This is a setup example for native service workspaces. The <a href="/#experiment">recorded checkout cases</a> demonstrate the separate JSON contract flow, including a $57 simulated quote; they do not verify a real checkout application.</p>
+<p class="source-note">This is a setup example. Test results come from running your own client and assertions against the prepared service.</p>
 
 </section>
 
@@ -91,7 +91,7 @@
 <section><h2>What runs, and what your tests prove</h2>
 
 <p>Service workspaces prepare and run ordinary code locally. Clients communicate directly with that code; Xentropy does not require input/output schemas or convert native payloads to JSON. Protocols, state, and error behavior depend on the implementation you supply or generate. Keep the application under test real and use your assertions to verify behavior.</p>
-<p>The <a href="/builder">JSON flow builder</a> is a separate option for schema-defined, sequential workflows with agent-generated responses at invocation time. Its stateless limits do not describe native service workspaces.</p>
+
 <p>Inspect generated code and run trusted workspaces. A successful preparation or process exit is not proof that the service matches production; your behavioral tests establish that evidence.</p>
 
 </section>
@@ -106,7 +106,7 @@
 
 </div>
 
-<nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+<nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
 </footer>
 </body>
 </html>

@@ -1,19 +1,27 @@
 {
   "name": "xentropy",
-  "version": "0.4.0",
-  "description": "Build contract-driven workflows and test interchangeable Codex simulations and real services.",
-  "author": { "name": "Xentropy", "url": "https://xentropy-tech.vercel.app" },
-  "homepage": "https://xentropy-tech.vercel.app/builder",
+  "version": "0.5.0",
+  "description": "Prepare native service simulations from instructions and files, then run existing clients and tests.",
+  "author": {
+    "name": "Xentropy",
+    "url": "https://xentropy.tech"
+  },
+  "homepage": "https://xentropy.tech/services",
   "skills": "./skills/",
   "interface": {
     "displayName": "Xentropy",
-    "shortDescription": "Build and test component workflows with Codex",
-    "longDescription": "Create components from contracts and context, connect dependencies, and test flows with Codex simulations or real HTTP services using your local Xentropy runtime.",
+    "shortDescription": "Prepare services and run native workflow tests",
+    "longDescription": "Prepare native service simulations from instructions and files, then run existing clients and tests.",
     "developerName": "Xentropy",
     "category": "Developer Tools",
-    "capabilities": ["Read", "Write"],
-    "websiteURL": "https://xentropy-tech.vercel.app",
-    "defaultPrompt": ["Use Xentropy to build and test a workflow from my service contracts."],
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://xentropy.tech",
+    "defaultPrompt": [
+      "Use Xentropy to simulate missing services from my files and run my existing tests."
+    ],
     "brandColor": "#18181b"
   }
 }

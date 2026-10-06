@@ -24,169 +24,26 @@ class AgentHelperTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.config = self.root / "credentials.json"
-        self.workspace = self.root / "workspace.json"
-        self.workspace.write_text(json.dumps({"format": "xentropy-workspace", "version": 1, "components": [], "workflow": {"name": "Chosen flow", "steps": []}}))
-        self.token = "xenh_test-identity.test-signature"
-        self.invite = "private-alpha-invitation-test-secret"
         self.stdout = io.StringIO()
         self.calls = []
         agent.SECRETS.clear()
 
-    def saved_hosted(self, **changes):
-        value = {"id": "agent-1", "name": "test-agent", "expires": int(time.time() * 1000) + 86400000,
-                 "token": self.token, "scope": "hosted:run models:read", "base_url": "https://xentropy-tech.vercel.app", "hosted": True, **changes}
-        agent.write_private(self.config, value)
-        return value
 
-    def invoke(self, *args, hosted=True):
+    def invoke(self, *args, hosted=False):
         with contextlib.redirect_stdout(self.stdout), contextlib.redirect_stderr(io.StringIO()):
-            return agent.main((["--hosted"] if hosted else []) + ["--config", str(self.config), *args])
+            return agent.main((["--remote"] if hosted else []) + ["--config", str(self.config), *args])
 
     def saved_local(self):
-        agent.write_private(self.config, {"name": "test-agent", "token": "xen_local-credential", "base_url": "http://127.0.0.1:4317"})
+        agent.write_private(self.config, {"name": "test-agent", "token": "xen_local-credential", "base_url": "http://127.0.0.1:4317", "format": 1, "remote": False})
 
-    def test_disabled_hosting_does_not_collect_invitation(self):
-        def request(client, path, *args, **kwargs):
-            self.calls.append(path)
-            return {"available": False, "reason": "Hosted execution is not enabled."}
-        with patch.object(agent.Client, "request", request), patch.object(agent.getpass, "getpass") as prompt, patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(agent.ClientError, "not enabled"):
-                self.invoke("register", "--name", "test-agent")
-        prompt.assert_not_called()
-        self.assertEqual(self.calls, ["/api/hosted?route=capabilities"])
-        self.assertFalse(self.config.exists())
 
-    def test_hosted_registration_keeps_invitation_out_of_output_and_storage(self):
-        def request(client, path, method="GET", body=None, headers=None, **kwargs):
-            self.calls.append((path, method, body, headers))
-            if path.endswith("capabilities"):
-                return {"available": True}
-            self.assertEqual(headers, {"x-xentropy-invite": self.invite})
-            self.assertEqual(body, {"name": "test-agent"})
-            return {"id": "agent-1", "name": "test-agent", "token": self.token,
-                    "expires": int(time.time() * 1000) + 604800000, "scope": "hosted:run models:read"}
-        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_HOSTED_INVITE": self.invite}):
-            self.assertEqual(self.invoke("register", "--name", "test-agent"), 0)
-        config = json.loads(self.config.read_text())
-        self.assertEqual(config["token"], self.token)
-        self.assertEqual(config["base_url"], "https://www.xentropy.tech")
-        self.assertTrue(config["hosted"])
-        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
-        self.assertNotIn(self.invite, self.config.read_text())
-        self.assertNotIn(self.token, self.stdout.getvalue())
-        self.assertNotIn(self.invite, self.stdout.getvalue())
-        self.assertNotIn(self.token, self.workspace.read_text())
-        self.assertEqual(agent.redact(self.invite + " " + self.token), "[redacted] [redacted]")
 
-    def test_hosted_run_sends_complete_bundle_and_selected_model_once(self):
-        self.saved_hosted()
-        def request(client, path, method="GET", body=None, timeout=30, **kwargs):
-            self.calls.append(path)
-            self.assertEqual(path, "/api/hosted?route=run")
-            self.assertEqual(method, "POST")
-            self.assertEqual(client.token, self.token)
-            self.assertEqual(body, {"workspace": json.loads(self.workspace.read_text()), "model": "user-selected-model"})
-            self.assertGreaterEqual(timeout, 270)
-            self.assertLess(timeout, 300)
-            return {"id": "run-1", "state": "passed", "model": body["model"], "steps": {}}
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("run", "--workspace", str(self.workspace), "--model", "user-selected-model", "--wait"), 0)
-        self.assertEqual(self.calls, ["/api/hosted?route=run"])
-        self.assertEqual(json.loads(self.stdout.getvalue())["state"], "passed")
-        self.assertNotIn(self.token, self.stdout.getvalue())
 
-    def test_hosted_timeout_is_never_retried(self):
-        self.saved_hosted()
-        def request(client, path, *args, **kwargs):
-            self.calls.append(path)
-            raise agent.ClientError("Transport timed out; outcome unknown.")
-        with patch.object(agent.Client, "request", request):
-            with self.assertRaisesRegex(agent.ClientError, "outcome unknown"):
-                self.invoke("run", "--workspace", str(self.workspace), "--model", "chosen-model")
-        self.assertEqual(self.calls, ["/api/hosted?route=run"])
 
-    def test_origin_mode_and_stateless_commands_fail_without_requests(self):
-        self.saved_hosted()
-        with patch.object(agent.Client, "request") as request:
-            with self.assertRaisesRegex(agent.ClientError, "different execution mode"):
-                self.invoke("models", hosted=False)
-            with self.assertRaisesRegex(agent.ClientError, "different runtime"):
-                self.invoke("--base-url", "https://other.example", "models")
-            for command in [("import", str(self.workspace)), ("export", "--output", str(self.root / "out.json")), ("status", "run-1")]:
-                with self.assertRaisesRegex(agent.ClientError, "stateless"):
-                    self.invoke(*command)
-        request.assert_not_called()
 
-    def test_domain_change_preserves_saved_origin_and_rejects_token_migration(self):
-        saved = self.saved_hosted()
-        def request(client, path, *args, **kwargs):
-            self.assertEqual(client.origin, saved["base_url"])
-            self.assertEqual(client.token, self.token)
-            self.calls.append(path)
-            return {"models": []}
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("models"), 0)
-        self.assertEqual(self.calls, ["/api/hosted?route=models"])
-        with patch.object(agent.Client, "request") as request:
-            with self.assertRaisesRegex(agent.ClientError, "different runtime"):
-                self.invoke("--base-url", agent.DEFAULT_HOSTED_URL, "models")
-        request.assert_not_called()
-        self.assertEqual(json.loads(self.config.read_text()), saved)
 
-    def test_hosted_profile_is_explicit_saved_metadata_and_failed_run_exits_two(self):
-        self.saved_hosted()
-        def request(client, path, *args, **kwargs):
-            self.calls.append(path)
-            return {"available": True} if path.endswith("capabilities") else {"id": "failed-1", "state": "failed", "steps": {}}
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("profile"), 0)
-            self.assertEqual(json.loads(self.stdout.getvalue())["identity_source"], "saved-registration")
-            self.stdout.seek(0); self.stdout.truncate()
-            self.assertEqual(self.invoke("run", "--workspace", str(self.workspace), "--model", "chosen-model"), 2)
-        self.assertEqual(self.calls, ["/api/hosted?route=capabilities", "/api/hosted?route=run"])
 
-    def test_local_cookie_bootstrap_and_run_remain_compatible(self):
-        local_token = "xen_local-test-credential"
-        def request(client, path, method="GET", body=None, headers=None, **kwargs):
-            self.calls.append(path)
-            if path == "/builder":
-                return b"builder"
-            if path == "/api/bootstrap":
-                return {"csrf": "test-csrf"}
-            if path == "/api/register":
-                self.assertEqual(headers, {"x-xentropy-csrf": "test-csrf"})
-                return {"id": "local-agent", "name": "test-agent", "token": local_token, "scope": "workspace:read workspace:write runs:execute"}
-            self.assertEqual(client.token, local_token)
-            self.assertEqual(body, {"model": "codex-default"})
-            return {"id": "local-run", "state": "passed", "steps": {}}
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("register", "--name", "test-agent", hosted=False), 0)
-            self.assertEqual(self.invoke("run", "--model", "codex-default", "--wait", hosted=False), 0)
-        self.assertEqual(self.calls, ["/builder", "/api/bootstrap", "/api/register", "/api/runs"])
-        self.assertNotIn(local_token, self.stdout.getvalue())
 
-    def test_local_test_bench_uses_shared_routes_and_case_selection(self):
-        agent.write_private(self.config, {"name": "test-agent", "token": "xen_local-credential", "base_url": "http://127.0.0.1:4317"})
-        cases = self.root / "cases.json"
-        value = [{"id": "normal", "name": "Normal", "steps": {}}]
-        cases.write_text(json.dumps(value))
-        def request(client, path, method="GET", body=None, **kwargs):
-            self.calls.append((path, method, body))
-            if path == "/api/test-cases":
-                return value
-            if path.endswith("cancel"):
-                return {"cancelled": True}
-            return {"id": "suite-1", "state": "failed", "cases": []}
-        with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("cases", hosted=False), 0)
-            self.assertEqual(self.invoke("save-cases", str(cases), hosted=False), 0)
-            self.assertEqual(self.invoke("run-tests", "--case", "normal", "--model", "chosen-model", "--wait", hosted=False), 2)
-            self.assertEqual(self.invoke("test-status", "suite-1", "--wait", hosted=False), 2)
-            self.assertEqual(self.invoke("cancel-tests", hosted=False), 0)
-        self.assertEqual(self.calls, [
-            ("/api/test-cases", "GET", None), ("/api/test-cases", "PUT", value),
-            ("/api/test-runs", "POST", {"model": "chosen-model", "caseIds": ["normal"]}),
-            ("/api/test-runs/suite-1", "GET", None), ("/api/test-runs/cancel", "POST", {})])
 
     def test_native_intake_preserves_nested_documents_code_and_binary_bytes(self):
         self.saved_local()
@@ -218,7 +75,7 @@ class AgentHelperTests(unittest.TestCase):
             return {"id": "service-1", "state": "draft"}
 
         with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("service-create", "--name", "Native RPC", "--instructions", str(instructions),
+            self.assertEqual(self.invoke("create", "--name", "Native RPC", "--instructions", str(instructions),
                                          "--directory", str(context), "--command", "python3", "client.py", "--verbose", hosted=False), 0)
         self.assertEqual(self.calls, ["/api/service-workspaces"])
 
@@ -303,12 +160,12 @@ class AgentHelperTests(unittest.TestCase):
             return {"id": "service-1", "state": "ready"}
 
         with patch.object(agent.Client, "request", request), patch.object(agent.time, "sleep"):
-            self.assertEqual(self.invoke("service-list", hosted=False), 0)
-            self.assertEqual(self.invoke("service-prepare", "service-1", "--model", "selected-model", "--wait", hosted=False), 0)
-            self.assertEqual(self.invoke("service-run", "service-1", "--wait", hosted=False), 2)
-            self.assertEqual(self.invoke("service-status", "id/with slash", hosted=False), 0)
-            self.assertEqual(self.invoke("service-cancel", "service-1", hosted=False), 0)
-            self.assertEqual(self.invoke("service-export", "service-1", "--output", str(output), hosted=False), 0)
+            self.assertEqual(self.invoke("list", hosted=False), 0)
+            self.assertEqual(self.invoke("prepare", "service-1", "--model", "selected-model", "--wait", hosted=False), 0)
+            self.assertEqual(self.invoke("run", "service-1", "--wait", hosted=False), 2)
+            self.assertEqual(self.invoke("status", "id/with slash", hosted=False), 0)
+            self.assertEqual(self.invoke("cancel", "service-1", hosted=False), 0)
+            self.assertEqual(self.invoke("export", "service-1", "--output", str(output), hosted=False), 0)
         self.assertEqual(json.loads(output.read_text()), archive)
         self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
         self.assertEqual(self.calls, [
@@ -324,7 +181,7 @@ class AgentHelperTests(unittest.TestCase):
         self.saved_local()
         active = {"id": "service-1", "state": "running", "output": "waiting for client"}
         with patch.object(agent.Client, "request", return_value=active) as request, patch.object(agent.time, "monotonic", side_effect=[0, 2]):
-            self.assertEqual(self.invoke("service-status", "service-1", "--wait", "--timeout", "1", hosted=False), 3)
+            self.assertEqual(self.invoke("status", "service-1", "--wait", "--timeout", "1", hosted=False), 3)
         self.assertEqual(json.loads(self.stdout.getvalue())["workspace"], active)
         request.assert_called_once_with("/api/service-workspaces/service-1")
 
@@ -332,19 +189,9 @@ class AgentHelperTests(unittest.TestCase):
         self.saved_local()
         with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:
             with self.assertRaisesRegex(agent.ClientError, "Outcome unknown"):
-                self.invoke("service-run", "service-1", "--wait", hosted=False)
+                self.invoke("run", "service-1", "--wait", hosted=False)
         request.assert_called_once_with("/api/service-workspaces/service-1/run", "POST", {})
 
-    def test_native_commands_are_rejected_by_hosted_before_intake_or_http(self):
-        self.saved_hosted()
-        commands = [("service-list",), ("service-create", "--name", "Test", "--instructions", "absent.md", "--directory", "absent"),
-                    ("service-prepare", "service-1"), ("service-run", "service-1"), ("service-status", "service-1"),
-                    ("service-cancel", "service-1"), ("service-export", "service-1", "--output", str(self.root / "out.json"))]
-        with patch.object(agent.Client, "request") as request:
-            for command in commands:
-                with self.assertRaisesRegex(agent.ClientError, "require a local runtime"):
-                    self.invoke(*command)
-        request.assert_not_called()
 
     def test_only_native_management_requests_allow_more_than_one_mib(self):
         client = agent.Client("http://127.0.0.1:4317")
@@ -369,23 +216,23 @@ class AgentHelperTests(unittest.TestCase):
             self.assertEqual(client.token, token)
             return {"accountId": "account-1"}
         with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": token}):
-            self.assertEqual(self.invoke("--service", "--base-url", "https://runtime.example.com", "connect", hosted=False), 0)
+            self.assertEqual(self.invoke("--remote", "--base-url", "https://runtime.example.com", "connect", hosted=False), 0)
         config = agent.read_config(self.config)
         self.assertEqual(config["token"], token)
         self.assertEqual(config["base_url"], "https://runtime.example.com")
-        self.assertIs(config["service"], True)
+        self.assertIs(config["remote"], True)
         self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
         self.assertNotIn(token, self.stdout.getvalue())
         self.assertEqual(agent.redact(token), "[redacted]")
         with patch.object(agent.Client, "request") as request:
             with self.assertRaisesRegex(agent.ClientError, "different execution mode"):
-                self.invoke("service-list", hosted=False)
+                self.invoke("list", hosted=False)
             with self.assertRaisesRegex(agent.ClientError, "different runtime"):
-                self.invoke("--service", "--base-url", "https://another.example.com", "service-list", hosted=False)
+                self.invoke("--remote", "--base-url", "https://another.example.com", "list", hosted=False)
         request.assert_not_called()
 
     def test_managed_run_waits_for_terminal_evidence_and_sends_one_recoverable_key(self):
-        agent.write_private(self.config, {"service": True, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
+        agent.write_private(self.config, {"remote": True, "format": 1, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
         def request(client, path, method="GET", body=None, headers=None, timeout=None):
             self.calls.append(path)
             self.assertEqual(path, "/v1/workspaces/native-1/run")
@@ -395,20 +242,20 @@ class AgentHelperTests(unittest.TestCase):
             self.assertEqual(timeout, agent.HOSTED_TIMEOUT)
             return {"callId": "call-1", "replayed": True, "record": {"id": "native-1", "state": "failed", "output": "Assertion failed"}}
         with patch.object(agent.Client, "request", request):
-            self.assertEqual(self.invoke("--service", "service-run", "native-1", "--idempotency-key", "repeat-this-operation", hosted=False), 2)
+            self.assertEqual(self.invoke("--remote", "run", "native-1", "--idempotency-key", "repeat-this-operation", hosted=False), 2)
         self.assertEqual(self.calls, ["/v1/workspaces/native-1/run"])
         self.assertTrue(json.loads(self.stdout.getvalue())["replayed"])
 
     def test_managed_connect_replaces_a_rotated_key_only_after_same_account_authentication(self):
         old_token, new_token = "xent_s_revoked-key", "xent_s_replacement-key"
-        agent.write_private(self.config, {"service": True, "token": old_token, "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        agent.write_private(self.config, {"remote": True, "format": 1, "token": old_token, "base_url": "https://runtime.example.com", "account_id": "account-1"})
         def request(client, path, *args, **kwargs):
             self.calls.append((path, client.token))
             self.assertEqual(path, "/v1/subscription")
             self.assertEqual(client.token, new_token)
             return {"accountId": "account-1"}
         with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": new_token}):
-            self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+            self.assertEqual(self.invoke("--remote", "connect", hosted=False), 0)
         self.assertEqual(self.calls, [("/v1/subscription", new_token)])
         saved = agent.read_config(self.config)
         self.assertEqual(saved["token"], new_token)
@@ -419,38 +266,38 @@ class AgentHelperTests(unittest.TestCase):
         self.assertNotIn(new_token, self.stdout.getvalue())
 
     def test_managed_reconnect_rejects_another_account_or_origin_without_overwriting(self):
-        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        agent.write_private(self.config, {"remote": True, "format": 1, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
         original = self.config.read_bytes()
         with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": "xent_s_other-key"}):
             with patch.object(agent.Client, "request", return_value={"accountId": "account-2"}) as request:
                 with self.assertRaisesRegex(agent.ClientError, "different or unverified account"):
-                    self.invoke("--service", "connect", hosted=False)
+                    self.invoke("--remote", "connect", hosted=False)
             request.assert_called_once_with("/v1/subscription")
             self.assertEqual(self.config.read_bytes(), original)
             with patch.object(agent.Client, "request") as request:
                 with self.assertRaisesRegex(agent.ClientError, "different runtime"):
-                    self.invoke("--service", "--base-url", "https://another.example.com", "connect", hosted=False)
+                    self.invoke("--remote", "--base-url", "https://another.example.com", "connect", hosted=False)
             request.assert_not_called()
             self.assertEqual(self.config.read_bytes(), original)
 
     def test_managed_reconnect_without_new_key_reuses_valid_key_or_explains_revocation_recovery(self):
-        agent.write_private(self.config, {"service": True, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
+        agent.write_private(self.config, {"remote": True, "format": 1, "token": "xent_s_saved-key", "base_url": "https://runtime.example.com", "account_id": "account-1"})
         original = self.config.read_bytes()
         with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": ""}), patch.object(agent.getpass, "getpass") as prompt:
             with patch.object(agent.Client, "request", return_value={"accountId": "account-1"}) as request:
-                self.assertEqual(self.invoke("--service", "connect", hosted=False), 0)
+                self.assertEqual(self.invoke("--remote", "connect", hosted=False), 0)
             request.assert_called_once_with("/v1/subscription")
             with patch.object(agent.Client, "request", side_effect=agent.ClientError("Runtime HTTP 401: Credential rejected.")):
                 with self.assertRaisesRegex(agent.ClientError, "XENTROPY_SERVICE_TOKEN securely.*connect again"):
-                    self.invoke("--service", "connect", hosted=False)
+                    self.invoke("--remote", "connect", hosted=False)
             prompt.assert_not_called()
         self.assertEqual(self.config.read_bytes(), original)
 
     def test_managed_unknown_outcome_never_automatically_retries(self):
-        agent.write_private(self.config, {"service": True, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
+        agent.write_private(self.config, {"remote": True, "format": 1, "token": "xent_s_managed-secret", "base_url": "https://runtime.example.com"})
         with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:
             with self.assertRaisesRegex(agent.ClientError, "Outcome unknown"):
-                self.invoke("--service", "service-prepare", "native-1", "--model", "operator-model", "--idempotency-key", "known-prepare-key", hosted=False)
+                self.invoke("--remote", "prepare", "native-1", "--model", "operator-model", "--idempotency-key", "known-prepare-key", hosted=False)
         request.assert_called_once_with("/v1/workspaces/native-1/prepare", "POST", {"model": "operator-model"}, {"Idempotency-Key": "known-prepare-key"}, timeout=agent.HOSTED_TIMEOUT)
 
     def test_managed_upload_preserves_native_bytes_and_allows_larger_control_envelope(self):

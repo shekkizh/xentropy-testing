@@ -17,44 +17,9 @@
 
 <body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/services">Open the platform ↗</a></nav>
 </header>
-<main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
-<header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
-<h1>How to test workflows with simulated services</h1>
-<p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
-</header>
-<p class="source-note">The examples below use the existing JSON contract workflow format. For native clients, REST, RPC, or binary payloads, start with <a href="/services">local service workspaces</a>: provide instructions and files, let a coding agent prepare runnable services, and execute your existing tests. Input/output schemas are optional on that path.</p>
-<p class="answer"><strong>Use a simulated dependency to test an outcome that spans services when the real dependency is unavailable or difficult to exercise.</strong> Supply its rules, connect the steps, and check both intermediate behavior and the final result. The result is evidence about the tested model and workflow, not automatic proof of production correctness.</p>
-<section><h2>What is the difference between an API test and a workflow test?</h2>
-<p>An API test can ask whether shipping returns the expected status and fields. A workflow test asks whether inventory, pricing, shipping, and checkout combine into the right quote—or stop correctly when a dependency fails. Both levels matter. Workflow testing is a testing method supported by multiple platforms, not an exclusive Xentropy feature.</p>
-</section>
-<section><h2>How do you set up a useful simulation?</h2>
-<ol><li><strong>Choose a bounded question.</strong> For example: does checkout reject an order when stock is insufficient?</li>
-<li><strong>Keep the system under test real where possible.</strong> Replace the blocked dependencies. A fully simulated flow explores assumptions; it does not verify your application implementation.</li>
-<li><strong>Supply behavioral evidence.</strong> Add selected rules, source files, reference data, and any API schemas you already have. Record missing rules rather than treating model guesses as ground truth.</li>
-<li><strong>Connect the data.</strong> Bind stock and price outputs into later steps. Declare errors and check whether the flow continues or stops as intended.</li>
-<li><strong>Check outcomes independently.</strong> Derive expected business results from trusted rules or real-service observations. Inspect intermediate responses as well as the final output.</li>
-<li><strong>Compare against reality.</strong> Run held-out inputs against the real dependency when available. Record mismatches and repeat runs to measure variation.</li>
-</ol>
-</section>
-<section><h2>What do the checkout examples actually show?</h2>
-<p>In the recorded normal case, real inventory supplies availability while pricing, shipping, and checkout are simulated. Two items produce a $50 subtotal and $7 shipping, for a $57 simulated quote. The carrier-outage and stock-shortage examples end at shipping, so checkout is not invoked.</p>
-<p>These are demonstrations of connected execution and declared conditions. Because checkout itself is simulated in these examples, they do not establish that a real checkout implementation handles those conditions correctly. <a href="/#experiment">Inspect the recorded cases</a> or <a href="/evidence.json">read the execution evidence</a>.</p>
-</section>
-<section><h2>How do you decide whether the wedge is useful?</h2>
-<p>The problem—testing while dependencies are missing or hard to control—is established enough to have mature mock and service-virtualization tools. Xentropy’s opportunity is narrower: reduce the effort needed to turn service rules into useful test behavior.</p>
-<p>For one blocked workflow, compare an agent-backed simulation with a scripted mock using the same service evidence and held-out cases. Measure setup and maintenance time, incorrect business responses, run-to-run variation, response latency, and model usage. Keep exact, deterministic regression cases where repeatability matters.</p>
-<p>A schema-valid response can still contain a wrong price or an impossible business decision. We need measured fidelity and useful integration findings before claiming the simulation is a substitute for a real dependency.</p>
-</section>
-<section><h2>Which tool should you start with?</h2>
-<p>Read <a href="/resources/xentropy-vs-postman/">Xentropy vs Postman</a> if you already use API collections, or <a href="/resources/xentropy-vs-wiremock/">Xentropy vs WireMock</a> if you need controlled service doubles. Start with <a href="/services">service workspaces</a> for native software, or open the <a href="/builder">JSON flow builder</a> for the contract format and use the <a href="/agents">execution guide</a>.</p>
-</section>
-<aside class="next-step"><h2>Start with one blocked workflow.</h2>
-<p>Describe the missing service, connect the steps, and check the outcome.</p>
-<a href="/services">Start a service workspace →</a> · <a href="/builder">JSON flow builder</a> · <a href="/resources/">All resources</a></aside>
-</article>
-</main>
+<main id="content"><article><p class="eyebrow">WORKFLOW TESTING</p><h1>Test your application with a simulated dependency.</h1><p>Keep the application under test real. When a dependency is unavailable, give a coding agent its behavior, source, docs, and fixtures so it can prepare runnable software with the same native interface.</p><h2>Start from the tests you already have</h2><ol><li>Choose one blocked workflow and keep its client and assertions.</li><li>Describe the missing dependency and attach the relevant files in their original formats.</li><li>Prepare the service, inspect the generated code, and check assumptions.</li><li>Run the existing client and service together. Assert business outcomes and native protocol details.</li><li>Inspect failures, refine the context, and repeat with the cases that matter.</li></ol><h2>Example setup</h2><p>Attach a checkout client, an orders-service spec, and a CBOR fixture. Ask the agent to implement the missing service while preserving the client’s HTTP methods, paths, headers, and binary body. Run your unchanged client against it. A passing test establishes only the behaviors its assertions cover.</p><h2>Choose where to execute</h2><p>Local workspaces execute trusted code on your machine and can keep foreground services running until stopped or timed out. A hosted workspace runs the service and client together in a fresh sandbox for a bounded test, then retains files and output. It does not expose a persistent public service.</p><p><a href="/services">Start a workspace</a> · <a href="/agents">Agent setup</a> · <a href="/resources/service-workspaces.md">Execution guide</a></p></article></main>
 <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>
-</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
 </footer>
 </body>
 </html>

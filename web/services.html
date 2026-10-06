@@ -11,7 +11,7 @@
   <script src="/services.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/">x<span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services" aria-current="page">Service workspaces</a><a href="/builder">JSON flow builder</a><a href="/agents">For agents</a></nav></header>
+  <header class="topbar"><a class="brand" href="/">x<span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services" aria-current="page">Service workspaces</a><a href="/agents">For agents</a></nav></header>
   <main>
     <section class="intro"><div><span class="eyebrow">START WITH YOUR SOFTWARE</span><h1>Describe it. Attach it. Test it.</h1><p>Give a coding agent your service instructions, source files, and existing tests. It prepares runnable code that uses your service’s native interface.</p></div><span class="runtime-badge" id="runtime-state">Checking execution options…</span></section>
     <div class="notice" id="runtime-help" hidden><strong>Choose where to run.</strong><p>Your draft stays in this browser. Connect an operator-provided hosted runtime below, or start the local Xentropy platform and import your draft at <code>http://127.0.0.1:4317/services</code>.</p><a href="/resources/service-workspaces.md">Execution setup guide →</a></div>
@@ -43,7 +43,7 @@
           <div class="record-heading"><h3 id="record-name"></h3><span class="state-pill" id="record-state"></span></div>
           <p class="record-instructions" id="record-instructions"></p>
           <label>Codex model<input id="model" list="available-models" autocomplete="off" placeholder="Choose an available model"><datalist id="available-models"></datalist></label>
-          <p class="hint" id="account-help">Preparation uses your local Codex account. <a href="/">Account settings →</a></p>
+          <p class="hint" id="account-help">Preparation uses this machine’s Codex login. Run <code>npx codex login</code> if needed.</p>
           <div class="run-actions"><button class="button" id="prepare-workspace">Prepare with Codex</button><button class="button primary" id="run-workspace" disabled>Run workspace</button><button class="button" id="cancel-workspace" disabled>Cancel</button></div>
           <p class="hint" id="execution-scope">Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.</p>
           <div class="command-line"><span>Command</span><code id="record-command">sh run.sh</code></div>
@@ -55,7 +55,7 @@
         </div>
       </section>
     </div>
-    <footer><p>Existing contract workflows are available in the <a href="/builder">JSON flow builder</a>.</p><a href="/resources/service-workspaces.md">Service workspace guide →</a></footer>
+    <footer><p>Instructions and files. Native service interfaces.</p><a href="/resources/service-workspaces.md">Service workspace guide →</a></footer>
   </main>
 </body>
 </html>

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --import tsx src/platform/cli.ts",
     "check": "tsc --noEmit && node --check web/services.js && node --check web/site-footer.js && node --check scripts/build-showcase.mjs",
-    "test": "npm run test:platform && npm run test:hosting && npm run test:service",
+    "test": "npm run test:platform && npm run test:hosting && npm run test:service && npm run test:benchmark",
     "test:platform": "node --import tsx --test test/service-workspaces.test.ts test/service-routes.test.ts test/service-intake-ui.test.ts",
     "test:ui": "playwright test",
     "test:hosting": "npm run build:service-workspaces && node --import tsx --test test/hosted-workspaces.test.ts",
@@ -18,7 +18,9 @@
     "build:service-workspaces": "node scripts/build-service-workspace.mjs",
     "start:service": "node --import tsx src/service/cli.ts serve",
     "service:account": "node --import tsx src/service/cli.ts",
-    "test:platform-dogfood": "npm run build:service-workspaces && node --import tsx scripts/test-platform-dogfood.ts"
+    "test:platform-dogfood": "npm run build:service-workspaces && node --import tsx scripts/test-platform-dogfood.ts",
+    "test:benchmark": "node --test benchmarks/service-fidelity/test/*.test.mjs",
+    "benchmark": "node --import tsx benchmarks/service-fidelity/run.mjs"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",

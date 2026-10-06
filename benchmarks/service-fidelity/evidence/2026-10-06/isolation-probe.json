@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-10-06",
+  "scenario": "verifier-and-credentials-private",
+  "status": "passed",
+  "durationMs": 4536,
+  "cleanup": "stopped",
+  "assertedActual": {
+    "uid": 65534,
+    "gid": 65534,
+    "readVerifierRequest": "EACCES",
+    "writeVerifierResult": "EACCES",
+    "credentialEnvironmentKeys": []
+  }
+}

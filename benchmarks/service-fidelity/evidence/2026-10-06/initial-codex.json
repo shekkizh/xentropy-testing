@@ -1,0 +1,222 @@
+{
+  "phase": "development-pilot",
+  "useForRanking": false,
+  "note": "Invalid for capability comparison: public stream contract omitted bare history IDs; terminal-event/pipe anomaly also observed.",
+  "report": {
+    "schemaVersion": 1,
+    "suiteVersion": "0.1.0",
+    "startedAt": "2026-10-06T06:15:27.618Z",
+    "mode": "run",
+    "adapter": "codex",
+    "model": "gpt-6-luna",
+    "seeds": [
+      "7843",
+      "9817"
+    ],
+    "attempts": 1,
+    "tasks": [
+      {
+        "id": "valkey-streams",
+        "title": "Stream worker recovery and retention",
+        "version": "1.0.0",
+        "protocol": "resp2",
+        "reference": {
+          "project": "valkey",
+          "version": "8.0.1",
+          "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+          "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+          "license": "BSD-3-Clause"
+        },
+        "categories": [
+          "consumer-state",
+          "failure-recovery",
+          "retention-and-recovery",
+          "blocking-concurrency",
+          "protocol-and-delivery-count"
+        ],
+        "limits": {
+          "prepareSeconds": 240,
+          "verifySeconds": 60
+        },
+        "hash": "0abce00d81ebc76d145c0b2b917ffd8022f4dc678ad202d086c3615391717ce2",
+        "scenarios": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count"
+          }
+        ]
+      }
+    ],
+    "suiteHash": "710e0ed628dcad279b25d21510f8b378b943734c9974086dd3695f1e52d586eb",
+    "runtime": {
+      "image": "vercel/sandbox/node:24",
+      "vcpus": 2,
+      "candidate": "Node.js standard library",
+      "modelSeconds": 240,
+      "modelTokenCapEqual": false
+    },
+    "preparations": [
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "state": "completed",
+        "errorCode": "prepare_timeout",
+        "usage": {
+          "input_tokens": 788400,
+          "cached_input_tokens": 745109,
+          "cache_write_input_tokens": 43213,
+          "output_tokens": 23480,
+          "reasoning_output_tokens": 9883
+        },
+        "model": "gpt-6-luna",
+        "adapter": "codex",
+        "promptHash": "54ae4042c2f9d3deab9d3b88942ed34893be713fdc0603377af1783f84a05ac5",
+        "cleanup": "stopped",
+        "durationMs": 249712,
+        "observedModels": null,
+        "toolCalls": 14,
+        "agentDurationMs": 240009,
+        "bundleHash": "3b308b3278f8beac22593903b3caab52e16d1bdf6aecfd881503fae7f966ada5"
+      }
+    ],
+    "rows": [
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "seed": "7843",
+        "outcomes": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 16,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:5b7ea9110b450e38:jobs',\n-     [\n-       [\n-         '1-0',\n-         [\n-           'job',\n-           '1',\n-           'batch',\n-           '7843'\n-         ]\n-       ],\n-       [\n-         '2-0',\n-         [\n-           'job',\n-           '2',\n-           'batch',\n-           '7843'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 7,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:6af8eeb5516e5950:jobs',\n-     [\n-       [\n-         '1-0',\n-         null\n-       ],\n-       [\n-         '2-0',\n-         null\n-       ],\n-       [\n-         '3-0',\n-         [\n-           'job',\n-           '3',\n-           'batch',\n-           '7843'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 10
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "passed",
+            "durationMs": 6
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 117,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:8109c07796e2e206:jobs',\n-     []\n-   ]\n- ]\n"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "passed",
+            "durationMs": 47
+          }
+        ],
+        "cleanup": "stopped",
+        "durationMs": 5931
+      },
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "seed": "9817",
+        "outcomes": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 18,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:c4830e8160f5cbf9:jobs',\n-     [\n-       [\n-         '1-0',\n-         [\n-           'job',\n-           '1',\n-           'batch',\n-           '9817'\n-         ]\n-       ],\n-       [\n-         '2-0',\n-         [\n-           'job',\n-           '2',\n-           'batch',\n-           '9817'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 6,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:041923d2e5723859:jobs',\n-     [\n-       [\n-         '1-0',\n-         null\n-       ],\n-       [\n-         '2-0',\n-         null\n-       ],\n-       [\n-         '3-0',\n-         [\n-           'job',\n-           '3',\n-           'batch',\n-           '9817'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 10
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "passed",
+            "durationMs": 6
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 117,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ RespError: ERR Invalid stream ID specified as stream command argument\n+     at parse (file:///root/verifier/clients/resp.mjs:16:29)\n+     at Socket.<anonymous> (file:///root/verifier/clients/resp.mjs:72:23)\n+     at Socket.emit (node:events:509:28)\n+     at addChunk (node:internal/streams/readable:563:12)\n+     at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n+     at Readable.push (node:internal/streams/readable:394:5)\n+     at TCP.onStreamRead (node:internal/stream_base_commons:189:23)\n- [\n-   [\n-     'bench:4d45adaf90dd12c1:jobs',\n-     []\n-   ]\n- ]\n"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "passed",
+            "durationMs": 48
+          }
+        ],
+        "cleanup": "stopped",
+        "durationMs": 5929
+      }
+    ],
+    "summary": {
+      "tasks": [
+        {
+          "task": "valkey-streams",
+          "trials": 2,
+          "attempts": 1,
+          "strictSuccessRate": 0,
+          "allSeedSuccessRate": 0,
+          "categoryMacroScore": 0.5
+        }
+      ],
+      "strictMacroSuccessRate": 0,
+      "allSeedMacroSuccessRate": 0,
+      "categoryMacroScore": 0.5,
+      "infrastructureErrors": 0,
+      "comparisonEligible": true,
+      "costUsd": null,
+      "costPerSuccessfulTaskUsd": null,
+      "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+    },
+    "finishedAt": "2026-10-06T06:19:49.532Z"
+  }
+}

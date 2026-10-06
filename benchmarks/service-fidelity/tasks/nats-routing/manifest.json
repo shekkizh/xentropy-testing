@@ -1,0 +1,16 @@
+{
+  "id": "nats-routing",
+  "title": "NATS concurrent routing and request lifecycle",
+  "version": "1.0.1",
+  "protocol": "nats",
+  "reference": {
+    "project": "nats-server",
+    "version": "2.10.24",
+    "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+    "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/client_test.go",
+    "license": "Apache-2.0",
+    "args": ["-js", "-a", "127.0.0.1", "-p", "{port}", "-sd", "{directory}"]
+  },
+  "categories": ["subject-routing", "queue-delivery", "request-reply", "wire-framing", "subscription-lifecycle"],
+  "limits": { "prepareSeconds": 240, "verifySeconds": 60 }
+}

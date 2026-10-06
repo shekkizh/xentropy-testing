@@ -1,0 +1,48 @@
+name: Service fidelity benchmark (no model inference)
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - 'package*.json'
+      - '.github/workflows/benchmark.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'benchmarks/**'
+      - 'package*.json'
+      - '.github/workflows/benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  oracle-and-mutations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.6'
+          cache: false
+      - run: npm ci
+      - run: npm run test:benchmark
+      - run: npm ci --prefix benchmarks/service-fidelity/adapters/eve
+      - run: npm test --prefix benchmarks/service-fidelity/adapters/eve
+      - run: npm run check --prefix benchmarks/service-fidelity/adapters/eve
+      - run: npm run build --prefix benchmarks/service-fidelity/adapters/eve
+      - run: bash benchmarks/service-fidelity/build-references.sh "$RUNNER_TEMP/references"
+      - run: >-
+          npm run benchmark -- calibrate
+          --valkey "$RUNNER_TEMP/references/bin/valkey-server"
+          --nats "$RUNNER_TEMP/references/bin/nats-server"
+          --seeds 1,29,108
+          --out "$RUNNER_TEMP/calibration"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fidelity-calibration
+          path: ${{ runner.temp }}/calibration/report.json
+          if-no-files-found: ignore

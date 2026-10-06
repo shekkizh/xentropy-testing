@@ -72,6 +72,15 @@ One command family manages native workspaces locally or with `--remote`:
 The helper references local paths by default and packages file bytes only with `--remote`. Management metadata uses JSON;
 the services' protocols remain unchanged.
 
+## Agent evaluation benchmark
+
+The [service fidelity benchmark](benchmarks/service-fidelity/README.md) compares
+Codex, Eve and imported implementations using 28 stateful workflows from pinned
+Valkey and NATS regression suites. It includes real-service positive controls,
+deliberate fault controls, isolated grading, repeated trials and retained failures.
+See [dataset research](benchmarks/service-fidelity/RESEARCH.md) for complementary
+benchmarks and the limits of this initial service-subset track.
+
 ## Development
 
 ```sh

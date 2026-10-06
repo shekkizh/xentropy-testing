@@ -1,0 +1,19 @@
+{
+  "name": "xentropy-service-fidelity-eve",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "EVE_TELEMETRY_DISABLED=1 eve build --skip-sandbox-prewarm",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "3.5.1",
+    "ai": "7.0.105",
+    "eve": "0.71.2",
+    "zod": "4.5.4"
+  },
+  "devDependencies": { "@types/node": "26.6.4", "typescript": "7.0.2" }
+}

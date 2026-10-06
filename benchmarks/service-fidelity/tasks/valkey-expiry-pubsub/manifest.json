@@ -1,0 +1,24 @@
+{
+  "id": "valkey-expiry-pubsub",
+  "title": "Expiring leases and pub/sub subscriptions",
+  "version": "1.1.0",
+  "protocol": "resp2",
+  "reference": {
+    "project": "valkey",
+    "version": "8.0.1",
+    "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+    "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/expire.tcl",
+    "license": "BSD-3-Clause"
+  },
+  "categories": [
+    "lease-state",
+    "expiration-and-concurrency",
+    "pubsub-state",
+    "pubsub-routing",
+    "protocol-framing"
+  ],
+  "limits": {
+    "prepareSeconds": 240,
+    "verifySeconds": 60
+  }
+}

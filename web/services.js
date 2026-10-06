@@ -216,6 +216,7 @@ function remoteOrigin(value) {
 }
 function remotePath(path) {
   if (path === '/capabilities') return '/v1/capabilities';
+  if (path === '/subscription') return '/v1/subscription';
   if (!/^\/service-workspaces(?:\/[a-zA-Z0-9_-]+(?:\/(?:prepare|run|cancel|export))?)?$/.test(path)) throw new Error('Unsupported hosted workspace operation.');
   return path.replace('/service-workspaces', '/v1/workspaces');
 }
@@ -231,7 +232,9 @@ async function apiRequest(path, method = 'GET', body, options = {}, remote = sta
   let value; try {value = await response.json();} catch {throw new Error('The runtime returned an unreadable response.');}
   if (!response.ok) {
     const reason = typeof value.error === 'string' ? value.error : value.error?.message ?? `Request failed (${response.status}).`;
-    const error = new Error(token ? reason.replaceAll(token, '[credential removed]') : reason); error.status = response.status; throw error;
+    const error = new Error(token ? reason.replaceAll(token, '[credential removed]') : reason); error.status = response.status;
+    if (typeof value.code === 'string') error.code = value.code;
+    throw error;
   }
   return value;
 }
@@ -244,6 +247,69 @@ function responseRecord(value) {
 function resetConnectionRecords() {
   clearTimeout(state.timer); state.records = []; state.selected = null; state.attempt = null; state.operation = null; state.epoch++; clearInspection();
   $('#record-hosting').hidden = true;
+}
+const creditAmount = value => Number.isSafeInteger(value) && value >= 0;
+const creditLabel = amount => `$${(amount / 1000000).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 6})}`;
+const creditRate = value => creditAmount(value?.amountMicroUsd) && /^[a-f0-9]{64}$/.test(value?.rateVersion ?? '');
+const admissionRejections = new Set(['credit_price_changed', 'service_busy', 'credit_rate_not_configured', 'hosting_disabled', 'preparation_disabled', 'model_access_not_configured']);
+function operationRate(capabilities, kind, model) {
+  const pricing = capabilities.pricing;
+  return kind === 'prepare' ? (Array.isArray(pricing?.prepareRates) ? pricing.prepareRates.find(item => item.model === model) : null) : pricing?.runRate;
+}
+function pricedModels(capabilities) {
+  const approved = new Set(Array.isArray(capabilities.models) ? capabilities.models : []);
+  return Array.isArray(capabilities.pricing?.prepareRates) ? capabilities.pricing.prepareRates.filter(rate => approved.has(rate.model) && creditRate(rate)).map(rate => rate.model) : [];
+}
+function setHostedModels(capabilities, preserve = true) {
+  const selected = $('#model').value, models = pricedModels(capabilities);
+  $('#available-models').replaceChildren();
+  for (const model of models) $('#available-models').append(new Option(model, model));
+  $('#model').value = preserve ? selected : models[0] ?? '';
+}
+function subscriptionBalance(value) {
+  const credits = value?.credits;
+  if (value?.plan?.id !== 'free' || value.plan.monthlyPriceUsd !== 0 || credits?.unit !== 'micro-USD'
+      || !creditAmount(credits.includedMicroUsd) || !creditAmount(credits.usedMicroUsd) || !creditAmount(credits.remainingMicroUsd)
+      || credits.remainingMicroUsd !== Math.max(0, credits.includedMicroUsd - credits.usedMicroUsd)
+      || typeof credits.resetsAt !== 'string' || !Number.isFinite(Date.parse(credits.resetsAt)) || credits.rollover !== false) {
+    throw new Error('The hosted runtime returned an invalid subscription balance.');
+  }
+  return value;
+}
+function renderCredits() {
+  const subscription = state.remote?.subscription, error = state.remote?.subscriptionError;
+  $('#hosted-plan').textContent = subscription ? 'Free subscription · $0/month' : '';
+  $('#hosted-monthly-credits').textContent = subscription ? creditLabel(subscription.credits.includedMicroUsd) : 'Unavailable';
+  $('#hosted-remaining-credits').textContent = subscription && !error ? creditLabel(subscription.credits.remainingMicroUsd) : 'Unavailable';
+  $('#hosted-credit-reset').textContent = subscription ? `${new Date(subscription.credits.resetsAt).toISOString().slice(0, 10)} UTC` : 'Unavailable';
+  $('#hosted-credit-error').textContent = error ?? ''; $('#hosted-credit-error').hidden = !error;
+  const pricing = state.remote?.capabilities.pricing;
+  const tariff = value => pricing?.unit === 'micro-USD' && creditRate(value) ? `${creditLabel(value.amountMicroUsd)} credits` : null;
+  const model = $('#model').value.trim(), prepare = Array.isArray(pricing?.prepareRates) ? pricing.prepareRates.find(rate => rate.model === model) : null;
+  $('#operation-credit-help').hidden = !state.remote;
+  const actualCharge = state.remote?.lastCharge;
+  $('#operation-credit-help').textContent = state.remote ? `${state.remote.capabilities.serviceWorkspaces.prepareAvailable ? `Prepare${model ? ` (${model})` : ''}: ${tariff(prepare) ?? 'choose a priced model'}. ` : ''}Run: ${tariff(pricing?.runRate) ?? 'price unavailable'}. ${actualCharge ? `Last returned charge: ${creditLabel(actualCharge.amountMicroUsd)} credits${actualCharge.replayed ? ' (replayed; no additional charge)' : ''}. ` : ''}Recovering the same request adds no charge.` : '';
+}
+async function refreshHostedTerms(remote = state.remote, epoch = state.epoch) {
+  const [capabilities, subscription] = await Promise.all([
+    apiRequest('/capabilities', 'GET', undefined, {signal: AbortSignal.timeout(15000)}, remote),
+    apiRequest('/subscription', 'GET', undefined, {signal: AbortSignal.timeout(15000)}, remote).then(subscriptionBalance),
+  ]);
+  if (state.remote !== remote || state.epoch !== epoch) return false;
+  remote.capabilities = capabilities; remote.subscription = subscription; remote.subscriptionError = null;
+  setHostedModels(capabilities); renderConnection(); return true;
+}
+async function refreshSubscription(remote = state.remote, epoch = state.epoch) {
+  if (!remote) return;
+  try {
+    const subscription = subscriptionBalance(await apiRequest('/subscription', 'GET', undefined, {signal: AbortSignal.timeout(15000)}, remote));
+    if (state.remote !== remote || state.epoch !== epoch) return;
+    remote.subscription = subscription; remote.subscriptionError = null;
+  } catch (error) {
+    if (state.remote !== remote || state.epoch !== epoch) return;
+    remote.subscriptionError = error.status === 401 || error.status === 403 ? 'Subscription access was denied. Reconnect with a valid credential.' : 'Credit balance unavailable. Refresh to check the balance before another operation.';
+  }
+  renderCredits();
 }
 function renderConnection() {
   const hosted = Boolean(state.remote);
@@ -258,25 +324,26 @@ function renderConnection() {
   $('#hosted-origin-label').textContent = state.remote?.origin ?? '';
   $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and use its launch command. Hosted preparation is disabled here; you can prepare locally and import the resulting files.' : 'Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.';
   const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
-  $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Each preparation or run counts toward your usage limit. Recover a disconnected request without starting another run.`;
+  $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Recover a disconnected request without starting another run.`;
   $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and explicitly select the resulting files for upload.' : 'Preparation uses this machine’s Codex login. Run npx codex login if needed.';
-  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and counts toward your usage limit.' : 'Run uses the original working directory on this machine. Preparation may edit its files; inputs are referenced in place, without copying.';
+  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and consumes the displayed credits when admitted.' : 'Run uses the original working directory on this machine. Preparation may edit its files; inputs are referenced in place, without copying.';
   $('#run-explanation').textContent = hosted ? `Keep the service and test client in the same run, with the server stopped when tests finish. Runs have a ${seconds}-second limit and do not expose a persistent public service.` : 'A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.';
+  renderCredits();
 }
 async function connectHosted(origin, token) {
   const remote = {origin: remoteOrigin(origin), token: token.trim(), capabilities: null};
   if (!/^xent_s_[A-Za-z0-9_-]+$/.test(remote.token)) throw new Error('Enter the operator-issued service credential beginning xent_s_.');
-  const capabilities = await apiRequest('/capabilities', 'GET', undefined, {}, remote);
+  const [capabilities, subscription] = await Promise.all([
+    apiRequest('/capabilities', 'GET', undefined, {}, remote),
+    apiRequest('/subscription', 'GET', undefined, {}, remote).then(subscriptionBalance),
+  ]);
   if (!capabilities.serviceWorkspaces?.available) throw new Error('This runtime does not currently offer hosted service workspaces.');
   const records = await apiRequest('/service-workspaces', 'GET', undefined, {}, remote);
   if (!Array.isArray(records)) throw new Error('The hosted runtime returned an invalid workspace list.');
   records.forEach(responseRecord);
   if (!state.remote) state.localModel = $('#model').value;
-  remote.capabilities = capabilities; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
-  $('#available-models').replaceChildren();
-  const models = Array.isArray(capabilities.models) ? capabilities.models.filter(model => typeof model === 'string') : [];
-  for (const model of models) $('#available-models').append(new Option(model, model));
-  $('#model').value = models[0] ?? ''; $('#hosted-connection').open = true;
+  remote.capabilities = capabilities; remote.subscription = subscription; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
+  setHostedModels(capabilities, false); $('#hosted-connection').open = true;
   renderConnection(); renderRecords(); schedulePoll();
   message('Hosted runtime connected. Select the files to upload before creating a workspace. Local path references are not transferred; saved workspaces belong to this runtime.');
 }
@@ -288,7 +355,9 @@ async function disconnectHosted() {
   renderConnection(); renderRecords(); message(uncertain ? 'Hosted credential cleared. The last operation may continue on the runtime; reconnect to check its status. Your draft remains on this device.' : 'Hosted credential cleared from this tab. Your draft remains on this device.');
 }
 function acceptExecution(value) {
-  const record = responseRecord(value); updateRecord(record);
+  const record = responseRecord(value);
+  if (state.remote) state.remote.lastCharge = creditRate(value?.charge) ? {...value.charge, replayed: value.replayed === true} : null;
+  updateRecord(record);
   if (value?.callId) {
     const cleanup = typeof value.hosting?.cleanup === 'string' ? ` · Sandbox cleanup: ${value.hosting.cleanup}` : '';
     $('#record-hosting').textContent = `Call ${value.callId}${value.replayed ? ' · Replayed result' : ''}${cleanup}`; $('#record-hosting').hidden = false;
@@ -299,7 +368,24 @@ function acceptExecution(value) {
 async function executeWorkspace(kind, recover = false) {
   if (!state.remote) return action(async () => {clearInspection(); acceptExecution(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/${kind}`, 'POST', kind === 'prepare' && $('#model').value.trim() ? {model: $('#model').value.trim()} : {})); schedulePoll();});
   if (state.busy || state.operation) return;
-  const attempt = recover ? state.attempt : {id: state.selected, kind, key: crypto.randomUUID(), previous: structuredClone(current()), body: kind === 'prepare' ? {model: $('#model').value.trim()} : {}, epoch: state.epoch};
+  if (state.attempt?.ambiguous && !recover) return;
+  if (!recover) {
+    const displayedRate = operationRate(state.remote.capabilities, kind, $('#model').value.trim());
+    state.busy = true; renderRecords();
+    try {
+      if (!await refreshHostedTerms()) return;
+      const capabilities = state.remote.capabilities, pricing = capabilities.pricing, model = $('#model').value.trim();
+      const rate = operationRate(capabilities, kind, model);
+      if (!capabilities.serviceWorkspaces?.available || (kind === 'prepare' && !capabilities.serviceWorkspaces.prepareAvailable)
+          || pricing?.unit !== 'micro-USD' || !creditRate(rate)) throw new Error(kind === 'prepare' ? 'Choose a model with an available preparation price.' : 'The hosted run price is unavailable. Refresh before trying again.');
+      if (!creditRate(displayedRate) || displayedRate.rateVersion !== rate.rateVersion || displayedRate.amountMicroUsd !== rate.amountMicroUsd) {
+        message('The credit price changed. Review the updated price, then click again to start the operation.'); return;
+      }
+    } catch (error) {message(error.message, true); return;}
+    finally {state.busy = false; renderRecords();}
+  }
+  const model = $('#model').value.trim(), quote = operationRate(state.remote.capabilities, kind, model);
+  const attempt = recover ? state.attempt : {id: state.selected, kind, key: crypto.randomUUID(), previous: structuredClone(current()), body: {...(kind === 'prepare' ? {model} : {}), creditRateVersion: quote.rateVersion}, epoch: state.epoch};
   if (!attempt || attempt.id !== state.selected || attempt.epoch !== state.epoch) return;
   state.attempt = attempt; state.operation = attempt; clearInspection(); message('');
   updateRecord({...current(), state: attempt.kind === 'prepare' ? 'preparing' : 'running'}); renderRecords(); schedulePoll();
@@ -309,15 +395,20 @@ async function executeWorkspace(kind, recover = false) {
     acceptExecution(result); state.attempt = null;
   } catch (error) {
     if (attempt.epoch !== state.epoch) return;
-    if (error.status && error.status < 500 && error.status !== 409) {
+    if (admissionRejections.has(error.code) || (error.status && error.status < 500 && error.status !== 409)) {
       state.attempt = null; updateRecord(attempt.previous);
       try {updateRecord(responseRecord(await request(`/service-workspaces/${encodeURIComponent(attempt.id)}`)));} catch { /* Keep the last observed state if status also fails. */ }
-      message(error.message, true);
+      if (admissionRejections.has(error.code)) {
+        try {await refreshHostedTerms();} catch { /* The next fresh operation must fetch a valid quote before admission. */ }
+      }
+      if (error.code === 'credit_price_changed') {
+        message(`${error.message} Review the current price before starting another operation.`, true);
+      } else message(error.message, true);
     } else {
       attempt.ambiguous = true;
       message(`${error.message} The operation may still be running. Refresh status or use Recover last request to retrieve its result without starting it again.`, true);
     }
-  } finally {if (attempt.epoch === state.epoch) {state.operation = null; renderRecords(); schedulePoll();}}
+  } finally {if (attempt.epoch === state.epoch) {await refreshSubscription(state.remote, attempt.epoch); state.operation = null; renderRecords(); schedulePoll();}}
 }
 function updateRecord(record) {
   const index = state.records.findIndex(item => item.id === record.id);
@@ -359,6 +450,7 @@ async function refreshRecords() {
   state.records = await request('/service-workspaces');
   if (!Array.isArray(state.records)) throw new Error('The runtime returned an invalid workspace list.');
   if (!state.records.some(record => record.id === state.selected)) state.selected = state.records[0]?.id ?? null;
+  if (state.remote) await refreshHostedTerms();
   renderRecords(); schedulePoll();
 }
 function clearInspection() {state.exported = null; $('#generated-files').hidden = true; $('#record-hosting').hidden = true;}
@@ -401,6 +493,7 @@ function renderPreview() {
   } catch {$('#file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect with an appropriate reader. Original bytes are preserved.`;}
 }
 function wire() {
+  $('#model').oninput = renderCredits;
   wireDropZone();
   for (const selector of ['#local-directory', '#local-paths']) {$(selector).oninput = saveDraft; $(selector).ondragover = event => event.preventDefault(); $(selector).ondrop = pathDrop;}
   $('#hosted-connect-form').onsubmit = event => {event.preventDefault(); const origin = $('#hosted-origin').value, token = $('#hosted-credential').value; $('#hosted-credential').value = ''; action(() => connectHosted(origin, token));};

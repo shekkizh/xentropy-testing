@@ -2,8 +2,9 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { runHostedServiceWorkspace, validateHostedServiceSpec, type HostedServiceWorkspaceOptions, type HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
 import type { ServiceWorkspaceSpec, ServiceRecord } from '../platform/service-workspaces.js';
-import { planCatalog, servicePlan } from './plans.js';
-import { credentialHash, ServiceStore, type ServiceAccount, type ServiceCall, type ServiceData, type StoredServiceWorkspace } from './store.js';
+import { CREDIT_CHARGE_POLICY, creditPricing, modelCreditTariffs, planCatalog, runCreditTariff, servicePlan } from './plans.js';
+import { HostedExecutionError } from '../hosting/errors.js';
+import { creditBalance, credentialHash, ServiceStore, type ServiceAccount, type ServiceCall, type ServiceData, type StoredServiceWorkspace } from './store.js';
 
 class ServiceError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly retryAfter?: number) { super(message); }
@@ -13,10 +14,10 @@ export interface ServiceOptions {
   directory: string;
   workspaces: HostedServiceWorkspaceOptions; workspaceExecutor?: WorkspaceExecutor;
   browserOrigins?: readonly string[]; allowLocalBrowserOrigins?: boolean;
-  maxConcurrent?: number; maxDailyCalls?: number; allowedModels?: readonly string[]; now?: () => Date;
+  maxConcurrent?: number; allowedModels?: readonly string[]; now?: () => Date;
+  modelCreditRates?: Readonly<Record<string, number>>; runCreditMicroUsd?: number;
 }
 const period = (at: string) => at.slice(0, 7);
-const day = (at: string) => at.slice(0, 10);
 const CONTROL_BODY_BYTES = 16 * 1024;
 const WORKSPACE_TIMEOUT_MS = 240_000;
 const WORKSPACE_BODY_BYTES = 16 * 1024 * 1024;
@@ -48,19 +49,22 @@ function usageView(call: ServiceCall) {
     workspaceId: call.workspaceId, operation: call.operation,
     startedAt: call.startedAt, finishedAt: call.finishedAt ?? null, state: call.state,
     durationMs: call.durationMs ?? null, admittedCalls: 1,
-    inferenceUsage: null,
-    cleanup: call.workspaceResult?.hosting.cleanup ?? null, errorCode: call.error?.code ?? null };
+    inferenceUsage: null, charge: call.charge,
+    cleanup: (call.workspaceResult?.hosting ?? call.failureHosting)?.cleanup ?? null,
+    sandboxName: (call.workspaceResult?.hosting ?? call.failureHosting)?.sandboxName ?? null, errorCode: call.error?.code ?? null };
 }
 export async function createService(options: ServiceOptions) {
   const browserOrigins = approvedBrowserOrigins(options);
+  const tariffs = modelCreditTariffs(options.modelCreditRates);
+  const runRate = runCreditTariff(options.runCreditMicroUsd);
+  const allowedModels = new Set(options.allowedModels ?? []);
+  const prepareRates = tariffs.filter(rate => allowedModels.has(rate.model));
+  const pricing = creditPricing(prepareRates, runRate);
   const store = await ServiceStore.open(options.directory);
   const app = Fastify({ logger: false, bodyLimit: CONTROL_BODY_BYTES, requestTimeout: WORKSPACE_TIMEOUT_MS + 30_000 });
   const now = options.now ?? (() => new Date());
   const workspaceExecutor = options.workspaceExecutor ?? runHostedServiceWorkspace;
   const maxConcurrent = options.maxConcurrent ?? 1;
-  const maxDailyCalls = options.maxDailyCalls ?? 10;
-  const allowedModels = new Set(options.allowedModels ?? []);
-  if (!Number.isInteger(maxDailyCalls) || maxDailyCalls < 1 || maxDailyCalls > 1_000) { await store.close(); throw new Error('Service daily call budget must be between 1 and 1000.'); }
   if (!Number.isInteger(maxConcurrent) || maxConcurrent < 1 || maxConcurrent > 100) { await store.close(); throw new Error('Service concurrency must be between 1 and 100.'); }
   const controllers = new Set<AbortController>();
   const pending = new Set<Promise<unknown>>();
@@ -99,13 +103,13 @@ export async function createService(options: ServiceOptions) {
     if (!['/v1/plans', '/v1/capabilities'].includes(path)) accountFor(request);
   });
   for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage']) app.options(path, async (_request, reply) => reply.code(204).send());
-  app.get('/v1/plans', async () => planCatalog());
-  app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled,
+  app.get('/v1/plans', async () => planCatalog(prepareRates, runRate));
+  app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && options.workspaces.apiKey?.trim() && prepareRates.length)),
     service: 'native-workspaces', auth: 'operator-issued-bearer', provider: 'codex-cli', sandboxProvider: 'vercel',
     isolation: 'per-workspace-microvm', persistentProcesses: false, billingActive: false,
-    subscriptions: 'coming-soon', models: [...allowedModels], configurationOnly: true,
-    storage: 'single-process-persistent-volume', limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent, dailyCalls: maxDailyCalls },
-    serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && options.workspaces.apiKey?.trim()) && allowedModels.size > 0,
+    subscriptions: { free: 'available', paid: 'coming-soon' }, models: [...allowedModels], pricing, chargePolicy: CREDIT_CHARGE_POLICY, configurationOnly: true,
+    storage: 'single-process-persistent-volume', limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
+    serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled && runRate), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && options.workspaces.apiKey?.trim()) && prepareRates.length > 0,
       execution: 'bounded-native-workflow', path: '/v1/workspaces', seconds: WORKSPACE_TIMEOUT_MS / 1000, cleanupSeconds: 30, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024,
       maxInstructionsBytes: 256 * 1024, requestBytes: WORKSPACE_BODY_BYTES, schemasRequired: false, publicPorts: false, persistentProcesses: false,
       persistentArtifacts: true, configurationOnly: true, modelRequiredFor: 'prepare', browserOrigins: [...browserOrigins] } }));
@@ -115,12 +119,10 @@ export async function createService(options: ServiceOptions) {
     const month = period(now().toISOString());
     const plan = servicePlan(account.plan);
     const calls = data.calls.filter(call => call.accountId === account.id && period(call.startedAt) === month);
-    const dailyCalls = data.calls.filter(call => call.accountId === account.id && day(call.startedAt) === day(now().toISOString())).length;
-    return { accountId: account.id, status: 'free-pilot', subscriptions: 'coming-soon', billingActive: false, plan, period: month,
-      admittedCalls: calls.length, remainingCalls: Math.max(0, plan.monthlyCalls - calls.length),
-      dailyCalls, remainingDailyCalls: Math.max(0, plan.dailyCalls - dailyCalls),
+    return { accountId: account.id, status: 'active', subscriptions: { free: 'available', paid: 'coming-soon' }, billingActive: false, plan, period: month,
+      admittedCalls: calls.length, credits: creditBalance(data, account, month), chargePolicy: CREDIT_CHARGE_POLICY,
       activeCalls: data.calls.filter(call => call.accountId === account.id && call.state === 'running').length,
-      executionFunding: 'operator-funded-invite-only-pilot' };
+      executionFunding: 'operator-funded-free-subscription' };
   });
   app.get<{ Querystring: { limit?: string; before?: string } }>('/v1/usage', async request => {
     const account = accountFor(request);
@@ -133,7 +135,7 @@ export async function createService(options: ServiceOptions) {
     return { records: page.map(usageView), nextCursor: calls.length > cursor + 1 + page.length ? page.at(-1)?.id : null, billingActive: false };
   });
   async function admit(request: FastifyRequest, account: ServiceAccount, fingerprint: string, controller: AbortController,
-    fields: Pick<ServiceCall, 'model' | 'workspaceId' | 'operation'>,
+    fields: Pick<ServiceCall, 'model' | 'workspaceId' | 'operation'>, creditRateVersion: string | undefined,
     preflight: (data: ServiceData) => void, reserve?: (data: ServiceData, call: ServiceCall) => void) {
     const key = request.headers['idempotency-key'];
     if (typeof key !== 'string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(key)) throw new ServiceError(400, 'invalid_idempotency_key', 'Send an 8–128 character Idempotency-Key.');
@@ -147,18 +149,15 @@ export async function createService(options: ServiceOptions) {
       if (closing || controller.signal.aborted) throw new ServiceError(409, 'execution_cancelled', 'The request was cancelled before admission.');
       preflight(data);
       const current = data.accounts.find(value => value.id === account.id)!;
-      const plan = servicePlan(current.plan);
       const startedAt = now().toISOString();
-      if (data.calls.filter(call => call.accountId === account.id && period(call.startedAt) === period(startedAt)).length >= plan.monthlyCalls) throw new ServiceError(429, 'monthly_limit', 'The account has reached its monthly admission limit.');
-      const running = data.calls.filter(call => call.state === 'running');
-      if (running.length >= maxConcurrent || running.filter(call => call.accountId === account.id).length >= plan.concurrency) throw new ServiceError(429, 'concurrency_limit', 'The service or account has reached its concurrency limit.', 60);
-      const daily = data.calls.filter(call => day(call.startedAt) === day(startedAt));
-      const retryTomorrow = Math.max(1, Math.ceil((Date.parse(`${day(startedAt)}T00:00:00Z`) + 86_400_000 - Date.parse(startedAt)) / 1000));
-      if (daily.length >= maxDailyCalls) throw new ServiceError(429, 'service_daily_limit', 'The shared free-service daily budget has been exhausted.', retryTomorrow);
-      if (daily.filter(call => call.accountId === account.id).length >= plan.dailyCalls) throw new ServiceError(429, 'daily_limit', 'The account has reached its free daily limit.', retryTomorrow);
-      const recent = data.calls.filter(call => call.accountId === account.id && Date.parse(call.startedAt) > Date.parse(startedAt) - 60_000);
-      if (recent.length >= plan.callsPerMinute) throw new ServiceError(429, 'rate_limit', 'Free execution allows one admitted call per minute.', 60);
-      const call: ServiceCall = { id: randomUUID(), accountId: account.id, key, fingerprint, ...fields, startedAt, state: 'running' };
+      const rate = fields.operation === 'run' ? runRate : prepareRates.find(rate => rate.model === fields.model);
+      if (!rate) throw new ServiceError(503, 'credit_rate_not_configured', 'The operator must publish a credit tariff for this operation before execution.');
+      if (creditRateVersion !== undefined && creditRateVersion !== rate.rateVersion) throw new ServiceError(409, 'credit_price_changed', 'The operation credit price changed. Refresh the published tariff before submitting a new operation.');
+      const balance = creditBalance(data, current, period(startedAt));
+      if (rate.amountMicroUsd > balance.remainingMicroUsd) throw new ServiceError(402, 'credits_exhausted', 'This operation exceeds the remaining monthly simulation credits. Credits reset at the next UTC calendar month; no overage is charged.');
+      if (data.calls.filter(call => call.state === 'running').length >= maxConcurrent) throw new ServiceError(503, 'service_busy', 'All shared workers are busy. Retry this request later.', 1);
+      const charge = { amountMicroUsd: rate.amountMicroUsd, rateVersion: rate.rateVersion, period: period(startedAt) };
+      const call: ServiceCall = { id: randomUUID(), accountId: account.id, key, fingerprint, ...fields, charge, startedAt, state: 'running' };
       data.calls.push(call);
       reserve?.(data, call);
       return { existing: false, call };
@@ -166,7 +165,7 @@ export async function createService(options: ServiceOptions) {
   }
   function approvedModel(model: string) {
     if (allowedModels.size === 0) throw new ServiceError(503, 'model_access_not_configured', 'The operator must approve a model before free execution.');
-    if (!allowedModels.has(model)) throw new ServiceError(400, 'model_not_allowed', 'Select a model approved for the free pilot.');
+    if (!allowedModels.has(model)) throw new ServiceError(400, 'model_not_allowed', 'Select a model approved for the free subscription.');
   }
   async function tracked<T>(request: FastifyRequest, work: (tracking: { controller: AbortController; done?: Promise<unknown> }) => Promise<T>, timeoutMs?: number): Promise<T> {
     // Track the entire admission wait as well as worker execution. Shutdown must
@@ -209,7 +208,7 @@ export async function createService(options: ServiceOptions) {
     return reply.code(201).send(record);
   });
   async function executeWorkspace(request: FastifyRequest, id: string, operation: 'prepare' | 'run', model: string | undefined,
-    tracking: { controller: AbortController; done?: Promise<unknown> }) {
+    tracking: { controller: AbortController; done?: Promise<unknown> }, creditRateVersion?: string) {
     const { controller } = tracking;
     const account = accountFor(request);
     workspaceFor(account, id);
@@ -218,7 +217,7 @@ export async function createService(options: ServiceOptions) {
     // The workspace changes after preparation/run. Retrying the same operation
     // key must replay the saved result, rather than fingerprinting those changes.
     const fingerprint = credentialHash(canonical({ workspaceId: id, operation, model: model ?? null }));
-    const call = await admit(request, account, fingerprint, controller, { workspaceId: id, operation, ...(model ? { model } : {}) }, data => {
+    const call = await admit(request, account, fingerprint, controller, { workspaceId: id, operation, ...(model ? { model } : {}) }, creditRateVersion, data => {
       if (!options.workspaces?.enabled) throw new ServiceError(503, 'hosting_disabled', 'Hosted service workspaces are not configured.');
       if (operation === 'prepare') {
         if (!options.workspaces.trustedPreparation) throw new ServiceError(503, 'preparation_disabled', 'The operator must enable trusted-code workspace preparation.');
@@ -237,27 +236,34 @@ export async function createService(options: ServiceOptions) {
     }).catch(error => { releaseControl(); throw error; });
     if (call.existing) {
       if (call.call.error) throw new ServiceError(call.call.error.status, call.call.error.code, call.call.error.message);
-      return { callId: call.call.id, replayed: true, ...call.call.workspaceResult! };
+      return { callId: call.call.id, replayed: true, charge: call.call.charge, ...call.call.workspaceResult! };
     }
     const started = Date.now();
     let result: HostedServiceWorkspaceResult | undefined;
     let failure: ServiceCall['error'];
+    let failureHosting: ServiceCall['failureHosting'];
     try {
       const spec = workspaceFor(store.snapshot().accounts.find(value => value.id === account.id)!, id).spec;
       controller.signal.throwIfAborted();
       const completed = await workspaceExecutor({ spec, operation, model, signal: controller.signal }, { ...options.workspaces!, timeoutMs: Math.min(options.workspaces?.timeoutMs ?? WORKSPACE_TIMEOUT_MS, WORKSPACE_TIMEOUT_MS) });
+      const scrub = (text: string) => options.workspaces?.apiKey ? text.replaceAll(options.workspaces.apiKey, '[redacted]') : text;
+      // The provider may finish cleanup after this request was cancelled. Retain
+      // its terminal hosting evidence before checking the request outcome.
+      failureHosting = { ...completed.hosting, sandboxName: scrub(completed.hosting.sandboxName) };
       controller.signal.throwIfAborted();
       const savedSpec = await validateHostedServiceSpec(completed.spec);
       if (savedSpec.name !== spec.name || savedSpec.instructions !== spec.instructions || canonical(savedSpec.command) !== canonical(spec.command)
           || !(operation === 'prepare' ? ['ready', 'failed', 'cancelled'] : ['passed', 'failed', 'cancelled']).includes(completed.record.state)
           || typeof completed.record.output !== 'string') throw new Error('Invalid workspace result.');
       controller.signal.throwIfAborted();
-      const scrub = (text: string) => options.workspaces?.apiKey ? text.replaceAll(options.workspaces.apiKey, '[redacted]') : text;
       const record: ServiceRecord = { id, name: savedSpec.name, instructions: savedSpec.instructions, command: [...savedSpec.command!],
         state: completed.record.state, output: scrub(completed.record.output), startedAt: call.call.startedAt, finishedAt: now().toISOString(),
         ...(typeof completed.record.error === 'string' ? { error: scrub(completed.record.error) } : {}) };
-      result = { record, spec: savedSpec, hosting: completed.hosting };
-    } catch {
+      result = { record, spec: savedSpec, hosting: failureHosting };
+    } catch (error) {
+      if (error instanceof HostedExecutionError && error.hosting) {
+        failureHosting = { ...error.hosting, sandboxName: options.workspaces.apiKey ? error.hosting.sandboxName.replaceAll(options.workspaces.apiKey, '[redacted]') : error.hosting.sandboxName };
+      }
       failure = controller.signal.aborted
         ? { status: 504, code: 'hosted_workspace_aborted', message: 'Hosted workspace execution was cancelled or reached its deadline.' }
         : { status: 502, code: 'workspace_execution_failed', message: 'The hosted worker did not return completed workspace evidence.' };
@@ -269,6 +275,7 @@ export async function createService(options: ServiceOptions) {
         const workspace = workspaceFor(data.accounts.find(value => value.id === account.id)!, id);
         if (failure) {
           entry.error = failure;
+          if (failureHosting) entry.failureHosting = failureHosting;
           workspace.record.state = controller.signal.aborted ? 'cancelled' : 'failed'; workspace.record.error = failure.message;
           workspace.record.finishedAt = entry.finishedAt;
         } else {
@@ -283,14 +290,16 @@ export async function createService(options: ServiceOptions) {
       throw new ServiceError(503, 'result_persistence_failed', 'Execution ended but its evidence could not be persisted. The service stopped admissions; inspect provider evidence before recovery.');
     } finally { releaseControl(); }
     if (failure) throw new ServiceError(failure.status, failure.code, failure.message);
-    return { callId: call.call.id, replayed: false, ...result! };
+    return { callId: call.call.id, replayed: false, charge: call.call.charge, ...result! };
   }
-  for (const operation of ['prepare', 'run'] as const) app.post<{ Params: { id: string }; Body: { model?: unknown } }>(`/v1/workspaces/:id/${operation}`, { bodyLimit: WORKSPACE_BODY_BYTES }, async (request, reply) => {
+  for (const operation of ['prepare', 'run'] as const) app.post<{ Params: { id: string }; Body: { model?: unknown; creditRateVersion?: unknown } }>(`/v1/workspaces/:id/${operation}`, { bodyLimit: WORKSPACE_BODY_BYTES }, async (request, reply) => {
     if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body)
-        || Object.keys(request.body).some(key => operation !== 'prepare' || key !== 'model')) throw new ServiceError(400, 'invalid_request', operation === 'prepare' ? 'Provide the selected model for preparation.' : 'Run accepts an empty object.');
+        || Object.keys(request.body).some(key => key !== 'creditRateVersion' && (operation !== 'prepare' || key !== 'model'))) throw new ServiceError(400, 'invalid_request', operation === 'prepare' ? 'Provide the selected model and optional credit rate version for preparation.' : 'Run accepts an empty object or an optional credit rate version.');
+    const creditRateVersion = request.body.creditRateVersion;
+    if (creditRateVersion !== undefined && (typeof creditRateVersion !== 'string' || !/^[a-f0-9]{64}$/.test(creditRateVersion))) throw new ServiceError(400, 'invalid_credit_rate_version', 'Use the published 64-character credit rate version.');
     const selected = request.body.model;
     if (operation === 'prepare' && (typeof selected !== 'string' || !selected.trim() || selected.length > 128 || /[\x00-\x1f]/.test(selected))) throw new ServiceError(400, 'invalid_model', 'Select a Codex-compatible model for preparation.');
-    const result = await tracked(request, tracking => executeWorkspace(request, request.params.id, operation, typeof selected === 'string' ? selected.trim() : undefined, tracking), WORKSPACE_TIMEOUT_MS);
+    const result = await tracked(request, tracking => executeWorkspace(request, request.params.id, operation, typeof selected === 'string' ? selected.trim() : undefined, tracking, creditRateVersion as string | undefined), WORKSPACE_TIMEOUT_MS);
     return reply.header('x-xentropy-call-id', result.callId).header('x-xentropy-replayed', String(result.replayed)).send(result);
   });
   app.post<{ Params: { id: string }; Body: Record<string, unknown> }>('/v1/workspaces/:id/cancel', { bodyLimit: WORKSPACE_BODY_BYTES }, async request => {

@@ -36,10 +36,15 @@ Workspace routes use `/v1/workspaces`. Remote creation accepts
 Each file is `{path, content, encoding: "base64", executable?}`; UTF-8 text can use
 `utf8` or omit encoding. All regular file formats are accepted within resource
 limits. Export returns the remote files. Routes have list/get/export and
-prepare/run/cancel suffixes. Prepare accepts `{model}`; run/cancel accept `{}`.
-Prepare/run are synchronous and return `{callId, replayed, record, spec, hosting}`.
+prepare/run/cancel suffixes. Prepare accepts `{model, creditRateVersion?}`; run
+accepts `{creditRateVersion?}` or `{}`, and cancel accepts `{}`. Prepare/run are
+synchronous and return `{callId, replayed, record, spec, hosting, charge}`.
 Send an 8–128 character `Idempotency-Key` for every prepare/run operation. Reusing
 the same key and parameters returns the saved result, never a new allocation.
+Fetch the current operation's 64-character lowercase hexadecimal `rateVersion`
+from `/v1/plans` or `/v1/capabilities` and send it as `creditRateVersion` to require
+that quoted price. A changed price returns 409 `credit_price_changed` before
+admission. A retained replay preserves its original charge even after prices change.
 
 Each operation starts a fresh VM with a 240-second deadline and 30-second cleanup
 budget. Allow 285 seconds in clients and 300 seconds in proxies. A separate request
@@ -47,9 +52,13 @@ can read progress or cancel. `hosting.cleanup` is stopped or unconfirmed. Files
 persist; processes, dependency directories, and public ports do not.
 
 Remote intake is limited to 500 files, 8 MiB decoded files, 256 KiB instructions, and
-16 MiB per management request. Quotas count admitted prepare/run operations,
-including failures. They do not cap model token or currency costs. Hosted preparation
-is restricted to operator-enabled trusted code. Run needs no model access.
+16 MiB per management request. The free subscription includes $5 in simulation
+credits each UTC calendar month, without rollover. Prepare and Run reserve a fixed
+Xentropy operation price before admission; failures and indeterminate outcomes
+retain that charge. Invalid requests and matching retained replays add no charge.
+Credits are an entitlement, not a supplier spending ceiling. There are no account
+call-count, daily, or minute quotas. Hosted preparation is restricted to
+operator-enabled trusted code. Run needs no model access.
 
 The helper's `--remote` selects this runtime. Commands are create, list, prepare,
 run, status, cancel, and export; local register and remote connect establish access.

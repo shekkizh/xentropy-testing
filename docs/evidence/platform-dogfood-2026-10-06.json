@@ -1,0 +1,18 @@
+{
+  "startedAt": "2026-10-06T04:09:27.358Z",
+  "passed": true,
+  "workload": "own-platform-native-client",
+  "modelInference": false,
+  "state": "passed",
+  "output": "\nadded 85 packages in 9s\nnpm notice\nnpm notice New major version of npm available! 11.17.0 -> 12.2.0\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0\nnpm notice To update run: npm install -g npm@12.2.0\nnpm notice\nPASS: Xentropy native API authorization, existing file references, binary client, and detection of an injected command regression.\n",
+  "cleanup": "stopped",
+  "charge": {
+    "amountMicroUsd": 100000,
+    "rateVersion": "7a13c3360fdc754d58a0cbc0cc1c2255a2ebd343c6e1e8db05257137e0e48c91",
+    "period": "2026-10"
+  },
+  "replayVerified": true,
+  "usedCreditMicroUsd": 100000,
+  "creditTariffNote": "$0.10 internal test tariff; not a supplier invoice or public production rate.",
+  "finishedAt": "2026-10-06T04:09:44.206Z"
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createService, type ServiceOptions } from '../src/service/server.js';
@@ -26,7 +26,7 @@ async function fixture(overrides: Partial<ServiceOptions> = {}) {
   const second = await store.createAccount('second-team', 'free');
   await store.close();
   let date = new Date('2026-10-05T00:00:00Z');
-  const options: ServiceOptions = { directory, workspaces: workspaceOptions, allowedModels: ['chosen-model'], now: () => date,
+  const options: ServiceOptions = { directory, workspaces: workspaceOptions, allowedModels: ['chosen-model'], modelCreditRates: { 'chosen-model': 100_000 }, runCreditMicroUsd: 50_000, now: () => date,
     workspaceExecutor: async request => completed(request), ...overrides };
   const app = await createService(options);
   const headers = { authorization: `Bearer ${first.token}` };
@@ -84,7 +84,7 @@ test('prepare and run use the workspace ledger, replay saved artifacts, and keep
     assert.equal(prepared.json().record.id, created.id);
     assert.equal(prepared.json().record.state, 'ready');
     assert.equal((await invoke('prepare-request')).json().code, 'idempotency_conflict');
-    assert.equal((await invoke('second-workspace-call')).json().code, 'rate_limit');
+    assert.equal((await invoke('second-workspace-call')).statusCode, 200);
     assert.equal((await f.execute(created.id, 'run', 'prepare-request')).json().code, 'idempotency_conflict');
     f.advance();
     const ran = await f.execute(created.id, 'run', 'run-request');
@@ -98,17 +98,17 @@ test('prepare and run use the workspace ledger, replay saved artifacts, and keep
     assert.equal(replay.json().spec.files.some((file: { path: string }) => file.path === 'run.txt'), false);
     assert.equal((await f.app.inject({ url: `/v1/workspaces/${created.id}`, headers: f.headers })).json().state, 'passed');
     f.advance();
-    assert.equal((await invoke('second-workspace-call')).json().code, 'daily_limit');
-    assert.equal(executions, 2);
+    assert.equal((await invoke('second-workspace-call')).json().replayed, true);
+    assert.equal(executions, 3);
     const usage = (await f.app.inject({ url: '/v1/usage', headers: f.headers })).json();
-    assert.equal(usage.records.length, 2); assert.equal(usage.records[0].workspaceId, created.id); assert.equal(usage.records[0].operation, 'run');
+    assert.equal(usage.records.length, 3); assert.equal(usage.records[0].workspaceId, created.id); assert.equal(usage.records[0].operation, 'run');
     assert.equal(usage.records[0].cleanup, 'stopped'); assert.equal(JSON.stringify(usage).includes('Native tests passed'), false);
     await f.app.close();
     const reopened = await createService({ ...f.options, workspaces: { ...workspaceOptions, enabled: false }, allowedModels: [], workspaceExecutor: async () => { throw new Error('Replay must never allocate'); } });
     try {
       const saved = await reopened.inject({ method: 'POST', url: `/v1/workspaces/${created.id}/prepare`, headers: { ...f.headers, 'idempotency-key': 'prepare-request' }, payload: { model: 'chosen-model' } });
       assert.equal(saved.json().replayed, true, saved.body); assert.deepEqual(saved.json().spec, prepared.json().spec);
-      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 2);
+      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 3);
     } finally { await reopened.close(); }
   } finally { await f.close(); }
 });
@@ -129,8 +129,8 @@ test('workspace admission atomically checks busy/concurrency, and cancellation i
     assert.equal((await f.app.inject({ url: `/v1/workspaces/${first.id}`, headers: f.headers })).json().state, 'running');
     assert.equal((await f.execute(first.id, 'run', 'active-operation')).json().code, 'execution_in_progress');
     assert.equal((await f.execute(first.id, 'run', 'different-request')).json().code, 'workspace_busy');
-    assert.equal((await f.execute(next.id, 'run', 'second-workspace')).json().code, 'concurrency_limit');
-    assert.equal((await f.execute(otherWorkspace.id, 'run', 'other-operation', f.other)).json().code, 'concurrency_limit');
+    assert.equal((await f.execute(next.id, 'run', 'second-workspace')).json().code, 'service_busy');
+    assert.equal((await f.execute(otherWorkspace.id, 'run', 'other-operation', f.other)).json().code, 'service_busy');
     assert.equal((await f.app.inject({ method: 'POST', url: `/v1/workspaces/${first.id}/cancel`, headers: f.other, payload: {} })).statusCode, 404);
     assert.equal(cancelled, false);
     const cancel = await f.app.inject({ method: 'POST', url: `/v1/workspaces/${first.id}/cancel`, headers: f.headers, payload: {} });
@@ -171,6 +171,7 @@ test('failed hosted operations have scrubbed stable replay errors and recover in
     assert.equal(failed.body.includes('operator-secret'), false); assert.equal(failed.body.includes('secret-provider-detail'), false);
     assert.deepEqual((await f.execute(created.id, 'run', 'failed-operation')).json(), failed.json());
     assert.equal(executions, 1);
+    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 50_000);
     await f.app.close();
     const store = await ServiceStore.open(f.directory);
     await store.update(data => { const call = data.calls[0]; call.state = 'running'; delete call.error; const record = data.accounts[0].workspaces[created.id].record; record.state = 'running'; delete record.error; });
@@ -182,6 +183,7 @@ test('failed hosted operations have scrubbed stable replay errors and recover in
       const replay = await recovered.inject({ method: 'POST', url: `/v1/workspaces/${created.id}/run`, headers: { ...f.headers, 'idempotency-key': 'failed-operation' }, payload: {} });
       assert.equal(replay.statusCode, 409); assert.equal(replay.json().code, 'execution_indeterminate'); assert.equal(executions, 1);
       assert.equal((await recovered.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 1);
+      assert.equal((await recovered.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 50_000);
     } finally { await recovered.close(); }
   } finally { await f.close(); }
 });
@@ -238,15 +240,22 @@ test('shutdown aborts hosted work and holds its ledger lock through cleanup and 
   } finally { release(); await f.close(); }
 });
 
-test('workspace admissions consume the service-wide workspace budget', async () => {
-  const f = await fixture({ maxDailyCalls: 1 });
+test('free subscription permits many operations in the same minute and day without call-count caps', async () => {
+  const f = await fixture();
   try {
     const created = await f.create();
-    assert.equal((await f.execute(created.id, 'run', 'shared-budget-run')).statusCode, 200);
+    for (let index = 0; index < 12; index++) assert.equal((await f.execute(created.id, 'run', `same-minute-${index}`)).statusCode, 200);
     const otherWorkspace = await f.create(spec({ name: 'Other account workflow' }), f.other);
-    const blocked = await f.execute(otherWorkspace.id, 'run', 'shared-budget-workspace', f.other);
-    assert.equal(blocked.statusCode, 429); assert.equal(blocked.json().code, 'service_daily_limit');
-    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.other })).json().admittedCalls, 0);
+    assert.equal((await f.execute(otherWorkspace.id, 'run', 'other-same-minute', f.other)).statusCode, 200);
+    const subscription = (await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json();
+    assert.equal(subscription.admittedCalls, 12);
+    assert.deepEqual(subscription.credits, { unit: 'micro-USD', includedMicroUsd: 5_000_000, usedMicroUsd: 600_000, remainingMicroUsd: 4_400_000, resetsAt: '2026-11-01T00:00:00.000Z', rollover: false });
+    for (const oldField of ['remainingCalls', 'dailyCalls', 'remainingDailyCalls']) assert.equal(oldField in subscription, false);
+    for (const oldField of ['monthlyCalls', 'dailyCalls', 'callsPerMinute', 'concurrency']) assert.equal(oldField in subscription.plan, false);
+    const capabilities = (await f.app.inject({ url: '/v1/capabilities' })).json();
+    assert.equal('dailyCalls' in capabilities.limits, false);
+    assert.equal(capabilities.pricing.runRate.amountMicroUsd, 50_000);
+    assert.equal(capabilities.pricing.prepareRates[0].amountMicroUsd, 100_000);
   } finally { await f.close(); }
 });
 
@@ -289,4 +298,236 @@ test('service Sandbox configuration supports OIDC project metadata and prefers c
   for (const fields of [{ VERCEL_TEAM_ID: 'team-1' }, { VERCEL_PROJECT_ID: 'project-1' }]) assert.throws(() => serviceSandboxAuthentication({ ...provider, ...fields }), /VERCEL_OIDC_TOKEN/);
   assert.equal(serviceSandboxAuthentication(provider).sandboxAvailable, false);
   assert.equal(serviceSandboxAuthentication(explicit).sandboxAvailable, false);
+});
+
+test('credits exhaust atomically, survive restart, reset monthly without rollover, and retained replay is free', async () => {
+  let executions = 0;
+  const f = await fixture({ runCreditMicroUsd: 2_500_000, workspaceExecutor: async request => { executions++; return completed(request); } });
+  try {
+    const workspace = await f.create();
+    const first = await f.execute(workspace.id, 'run', 'credits-first');
+    assert.equal(first.statusCode, 200, first.body);
+    assert.equal(first.json().charge.amountMicroUsd, 2_500_000);
+    assert.match(first.json().charge.rateVersion, /^[a-f0-9]{64}$/);
+    assert.equal((await f.execute(workspace.id, 'run', 'credits-second')).statusCode, 200);
+    const exhausted = await f.execute(workspace.id, 'run', 'credits-third');
+    assert.equal(exhausted.statusCode, 402); assert.equal(exhausted.json().code, 'credits_exhausted');
+    assert.equal((await f.execute(workspace.id, 'run', 'credits-first')).json().replayed, true);
+    assert.equal(executions, 2);
+    const usage = (await f.app.inject({ url: '/v1/usage', headers: f.headers })).json();
+    assert.deepEqual(usage.records[1].charge, first.json().charge);
+    assert.equal(usage.records[0].inferenceUsage, null);
+    await f.app.close();
+    const reopened = await createService({ ...f.options, runCreditMicroUsd: 1_000_000 });
+    const invoke = (key: string) => reopened.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/run`, headers: { ...f.headers, 'idempotency-key': key }, payload: {} });
+    try {
+      assert.equal((await invoke('credits-third')).statusCode, 402);
+      const replay = await invoke('credits-first');
+      assert.deepEqual(replay.json().charge, first.json().charge);
+      assert.equal(replay.json().replayed, true);
+      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.remainingMicroUsd, 0);
+      f.advance(27 * 86_400_000);
+      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.remainingMicroUsd, 5_000_000);
+      const fresh = await invoke('credits-third');
+      assert.equal(fresh.statusCode, 200, fresh.body); assert.equal(fresh.json().charge.amountMicroUsd, 1_000_000);
+      assert.notEqual(fresh.json().charge.rateVersion, first.json().charge.rateVersion);
+      assert.equal(fresh.json().charge.period, '2026-11');
+      assert.equal((await invoke('credits-first')).json().charge.period, '2026-10');
+      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.remainingMicroUsd, 4_000_000);
+      f.advance(31 * 86_400_000);
+      assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.remainingMicroUsd, 5_000_000);
+    } finally { await reopened.close(); }
+  } finally { await f.close(); }
+});
+
+test('prepare and run require explicit operation tariffs, independent of model access and each other', async () => {
+  const f = await fixture({ modelCreditRates: {}, runCreditMicroUsd: undefined });
+  try {
+    const workspace = await f.create();
+    const capabilities = (await f.app.inject({ url: '/v1/capabilities' })).json();
+    assert.equal(capabilities.available, false); assert.equal(capabilities.serviceWorkspaces.available, false); assert.equal(capabilities.serviceWorkspaces.prepareAvailable, false);
+    assert.equal(capabilities.pricing.runRate, null); assert.deepEqual(capabilities.pricing.prepareRates, []);
+    for (const operation of ['prepare', 'run'] as const) {
+      const response = await f.execute(workspace.id, operation, `unpriced-${operation}`);
+      assert.equal(response.statusCode, 503); assert.equal(response.json().code, 'credit_rate_not_configured');
+    }
+    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 0);
+    await f.app.close();
+    const prepareOnly = await createService({ ...f.options, modelCreditRates: { 'chosen-model': 200_000 } });
+    try {
+      assert.equal((await prepareOnly.inject({ url: '/v1/capabilities' })).json().serviceWorkspaces.prepareAvailable, true);
+      const prepared = await prepareOnly.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/prepare`, headers: { ...f.headers, 'idempotency-key': 'priced-prepare' }, payload: { model: 'chosen-model' } });
+      assert.equal(prepared.statusCode, 200, prepared.body); assert.equal(prepared.json().charge.amountMicroUsd, 200_000);
+      const plans = (await prepareOnly.inject({ url: '/v1/plans' })).json();
+      assert.equal(plans.status, 'available'); assert.equal(plans.plans[0].monthlyCreditMicroUsd, 5_000_000);
+      assert.equal(plans.pricing.prepareRates[0].model, 'chosen-model');
+      assert.equal(plans.billingActive, false); assert.equal(plans.chargePolicy, 'charged-at-admission-including-failed-and-indeterminate');
+    } finally { await prepareOnly.close(); }
+    for (const value of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      await assert.rejects(createService({ ...f.options, runCreditMicroUsd: value }), /positive integer/);
+      await assert.rejects(createService({ ...f.options, modelCreditRates: { 'chosen-model': value } }), /positive integer/);
+    }
+    await assert.rejects(createService({ ...f.options, modelCreditRates: [] as unknown as Record<string, number> }), /must map/);
+  } finally { await f.close(); }
+});
+
+test('concurrent reservations cannot overspend, and same-account workers use only shared capacity', async () => {
+  let count = 0; let release!: () => void; let entered!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const bothEntered = new Promise<void>(resolve => { entered = resolve; });
+  const f = await fixture({ maxConcurrent: 2, runCreditMicroUsd: 2_000_000, workspaceExecutor: async request => {
+    count++; if (count === 2) entered();
+    await gate; return completed(request);
+  } });
+  try {
+    const workspaces = await Promise.all([f.create(), f.create(spec({ name: 'Second' })), f.create(spec({ name: 'Third' }))]);
+    const first = f.execute(workspaces[0].id, 'run', 'parallel-first');
+    const second = f.execute(workspaces[1].id, 'run', 'parallel-second');
+    // Admission persists the ledger before entering a worker. Wait for that
+    // observable boundary instead of counting event-loop turns while disk I/O
+    // may still be pending. An early rejection must fail rather than hang.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        bothEntered,
+        first.then(response => assert.fail(`First worker ended before concurrent entry: ${response.statusCode} ${response.body}`)),
+        second.then(response => assert.fail(`Second worker ended before concurrent entry: ${response.statusCode} ${response.body}`)),
+        new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Both workers did not enter within 10 seconds.')), 10_000); })
+      ]);
+    } finally { clearTimeout(timer); }
+    assert.equal(count, 2);
+    const credits = (await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits;
+    assert.equal(credits.usedMicroUsd, 4_000_000); assert.equal(credits.remainingMicroUsd, 1_000_000);
+    const rejected = await f.execute(workspaces[2].id, 'run', 'parallel-third');
+    assert.equal(rejected.statusCode, 402); assert.equal(rejected.json().code, 'credits_exhausted');
+    const other = await f.create(spec({ name: 'Other account' }), f.other);
+    const busy = await f.execute(other.id, 'run', 'parallel-other', f.other);
+    assert.equal(busy.statusCode, 503); assert.equal(busy.json().code, 'service_busy');
+    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.other })).json().credits.usedMicroUsd, 0);
+    release();
+    assert.equal((await first).statusCode, 200); assert.equal((await second).statusCode, 200);
+    const next = await f.execute(other.id, 'run', 'parallel-other', f.other);
+    assert.equal(next.statusCode, 200);
+    const ledger = JSON.parse(await readFile(join(f.directory, 'service.json'), 'utf8'));
+    assert.equal(ledger.calls.filter((call: { accountId: string }) => call.accountId === f.first.id).length, 2);
+  } finally { release(); await f.close(); }
+});
+
+test('migrated unpriced terminal calls replay unchanged while new calls wait for the next monthly allocation', async () => {
+  const f = await fixture();
+  try {
+    const workspace = await f.create();
+    const original = await f.execute(workspace.id, 'run', 'legacy-terminal');
+    assert.equal(original.statusCode, 200, original.body);
+    await f.app.close();
+    const file = join(f.directory, 'service.json');
+    const legacy = JSON.parse(await readFile(file, 'utf8'));
+    legacy.version = 2;
+    for (const call of legacy.calls) delete call.charge;
+    await writeFile(file, JSON.stringify(legacy));
+    const migrated = await createService(f.options);
+    const execute = (key: string) => migrated.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/run`, headers: { ...f.headers, 'idempotency-key': key }, payload: {} });
+    try {
+      const replay = await execute('legacy-terminal');
+      assert.equal(replay.statusCode, 200, replay.body); assert.equal(replay.json().replayed, true); assert.equal(replay.json().charge, null);
+      assert.deepEqual(replay.json().spec, original.json().spec); assert.equal(replay.json().callId, original.json().callId);
+      const balance = (await migrated.inject({ url: '/v1/subscription', headers: f.headers })).json().credits;
+      assert.equal(balance.remainingMicroUsd, 0); assert.equal(balance.migration, 'legacy-unpriced-period-exhausted');
+      assert.equal((await execute('new-after-migration')).statusCode, 402);
+      f.advance(27 * 86_400_000);
+      const fresh = await execute('new-after-migration');
+      assert.equal(fresh.statusCode, 200, fresh.body); assert.equal(fresh.json().charge.amountMicroUsd, 50_000);
+      assert.equal((await migrated.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 50_000);
+    } finally { await migrated.close(); }
+  } finally { await f.close(); }
+});
+
+test('failed execution keeps its admission charge and safe provider cleanup evidence without leaking provider errors', async () => {
+  const hosting = { provider: 'vercel-sandbox' as const, sandboxName: 'failed-test-vm', isolation: 'per-workspace-microvm' as const, persistent: false as const, cleanup: 'unconfirmed' as const };
+  const f = await fixture({ workspaceExecutor: async () => { throw new HostedExecutionError('private-code', 'operator-secret private logs', hosting.sandboxName, 502, hosting); } });
+  try {
+    const workspace = await f.create();
+    const failure = await f.execute(workspace.id, 'run', 'cleanup-failed');
+    assert.equal(failure.statusCode, 502); assert.equal(failure.json().code, 'workspace_execution_failed');
+    assert.equal((await f.execute(workspace.id, 'run', 'cleanup-failed')).statusCode, 502);
+    const usage = (await f.app.inject({ url: '/v1/usage', headers: f.headers })).json();
+    assert.equal(usage.records[0].cleanup, 'unconfirmed'); assert.equal(usage.records[0].sandboxName, 'failed-test-vm');
+    assert.equal(usage.records[0].charge.amountMicroUsd, 50_000);
+    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 50_000);
+    const disk = await readFile(join(f.directory, 'service.json'), 'utf8');
+    assert.deepEqual(JSON.parse(disk).calls[0].failureHosting, hosting);
+    assert.equal(disk.includes('operator-secret'), false); assert.equal(disk.includes('private-code'), false);
+  } finally { await f.close(); }
+});
+
+test('quoted credit prices reject stale new operations before admission while terminal replays preserve their original charge', async () => {
+  let executions = 0;
+  const f = await fixture({ workspaceExecutor: async request => { executions++; return completed(request); } });
+  try {
+    const workspace = await f.create();
+    const oldPricing = (await f.app.inject({ url: '/v1/plans' })).json().pricing;
+    const original = await f.app.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/run`, headers: { ...f.headers, 'idempotency-key': 'quoted-original' }, payload: { creditRateVersion: oldPricing.runRate.rateVersion } });
+    assert.equal(original.statusCode, 200, original.body);
+    assert.equal(original.json().charge.amountMicroUsd, 50_000);
+    await f.app.close();
+    const changed = await createService({ ...f.options, runCreditMicroUsd: 100_000, modelCreditRates: { 'chosen-model': 200_000 } });
+    const invoke = (operation: 'run' | 'prepare', key: string, creditRateVersion: unknown) => changed.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/${operation}`, headers: { ...f.headers, 'idempotency-key': key }, payload: { ...(operation === 'prepare' ? { model: 'chosen-model' } : {}), creditRateVersion } });
+    try {
+      const currentPricing = (await changed.inject({ url: '/v1/plans' })).json().pricing;
+      for (const [operation, version] of [['run', oldPricing.runRate.rateVersion], ['prepare', oldPricing.prepareRates[0].rateVersion]] as const) {
+        const stale = await invoke(operation, `quoted-new-${operation}`, version);
+        assert.equal(stale.statusCode, 409, stale.body); assert.equal(stale.json().code, 'credit_price_changed');
+      }
+      assert.equal(executions, 1);
+      const uncharged = (await changed.inject({ url: '/v1/subscription', headers: f.headers })).json();
+      assert.equal(uncharged.admittedCalls, 1); assert.equal(uncharged.credits.usedMicroUsd, 50_000);
+      assert.equal((await changed.inject({ url: `/v1/workspaces/${workspace.id}`, headers: f.headers })).json().state, 'passed');
+      for (const malformed of ['short', 'g'.repeat(64), 1, null]) {
+        const invalid = await invoke('run', 'quoted-malformed', malformed);
+        assert.equal(invalid.statusCode, 400); assert.equal(invalid.json().code, 'invalid_credit_rate_version');
+      }
+      const accepted = await invoke('run', 'quoted-new-run', currentPricing.runRate.rateVersion);
+      assert.equal(accepted.statusCode, 200, accepted.body); assert.equal(accepted.json().charge.amountMicroUsd, 100_000);
+      const replay = await invoke('run', 'quoted-original', currentPricing.runRate.rateVersion);
+      assert.equal(replay.statusCode, 200, replay.body); assert.equal(replay.json().replayed, true);
+      assert.deepEqual(replay.json().charge, original.json().charge); assert.equal(executions, 2);
+      const subscription = (await changed.inject({ url: '/v1/subscription', headers: f.headers })).json();
+      assert.equal(subscription.admittedCalls, 2); assert.equal(subscription.credits.usedMicroUsd, 150_000);
+    } finally { await changed.close(); }
+  } finally { await f.close(); }
+});
+
+test('cancellation during provider cleanup retains returned stopped evidence and the original admission charge', async () => {
+  let entered!: () => void; let abortSeen!: () => void; let release!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  const aborted = new Promise<void>(resolve => { abortSeen = resolve; });
+  const cleanup = new Promise<void>(resolve => { release = resolve; });
+  const f = await fixture({ workspaceExecutor: async request => {
+    entered();
+    await new Promise<void>(resolve => request.signal!.addEventListener('abort', () => { abortSeen(); resolve(); }, { once: true }));
+    await cleanup;
+    const result = completed(request);
+    result.hosting.sandboxName = 'cleanup-operator-secret-vm';
+    return result;
+  } });
+  try {
+    const workspace = await f.create();
+    const running = f.execute(workspace.id, 'run', 'cancel-during-cleanup');
+    await started;
+    const cancel = f.app.inject({ method: 'POST', url: `/v1/workspaces/${workspace.id}/cancel`, headers: f.headers, payload: {} });
+    await aborted;
+    release();
+    const response = await running;
+    assert.equal(response.statusCode, 504); assert.equal(response.json().code, 'hosted_workspace_aborted');
+    assert.equal((await cancel).json().state, 'cancelled');
+    const usage = (await f.app.inject({ url: '/v1/usage', headers: f.headers })).json();
+    assert.equal(usage.records[0].state, 'failed'); assert.equal(usage.records[0].cleanup, 'stopped');
+    assert.equal(usage.records[0].sandboxName, 'cleanup-[redacted]-vm');
+    assert.equal(usage.records[0].charge.amountMicroUsd, 50_000);
+    assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits.usedMicroUsd, 50_000);
+    assert.equal((await f.execute(workspace.id, 'run', 'cancel-during-cleanup')).statusCode, 504);
+    const ledger = await readFile(join(f.directory, 'service.json'), 'utf8');
+    assert.equal(JSON.parse(ledger).calls[0].failureHosting.cleanup, 'stopped');
+    assert.equal(ledger.includes('operator-secret'), false);
+  } finally { release(); await f.close(); }
 });

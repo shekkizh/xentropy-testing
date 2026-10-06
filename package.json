@@ -17,7 +17,8 @@
     "build": "npm run build:service-workspaces && node scripts/build-showcase.mjs",
     "build:service-workspaces": "node scripts/build-service-workspace.mjs",
     "start:service": "node --import tsx src/service/cli.ts serve",
-    "service:account": "node --import tsx src/service/cli.ts"
+    "service:account": "node --import tsx src/service/cli.ts",
+    "test:platform-dogfood": "npm run build:service-workspaces && node --import tsx scripts/test-platform-dogfood.ts"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",

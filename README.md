@@ -38,6 +38,27 @@ See [workspace setup and API](docs/service-workspaces.md),
 and [architecture](docs/architecture.md). Deployment and operator credentials
 are required; building this repository does not create a public execution API.
 
+## Free hosted subscription
+
+Invited accounts have an active **free subscription: $0/month, including $5 in
+simulation credits each month**. No card is required and there is no automatic
+overage. Credits reset each UTC calendar month without rollover; execution pauses
+when the next operation exceeds the remaining balance.
+
+The operator configures fixed Xentropy credit prices for Prepare per approved
+model and for Run, which uses no model. `GET /v1/plans` publishes those prices;
+`GET /v1/subscription` reports the account balance and reset time. Admitted failed
+or indeterminate attempts consume the reserved credits. Invalid requests and
+matching retained replays consume no additional credits. Shared worker capacity
+remains an execution constraint. Paid subscriptions are coming soon.
+
+Our own platform workload passed through the credit-backed API and a real Vercel
+Sandbox on 2026-10-06, including native client assertions, an injected regression,
+confirmed cleanup, and a matching replay without another charge. It used supplied
+code and no model inference. See the [live evidence](docs/evidence/platform-dogfood-2026-10-06.json)
+and [focused roadmap](docs/managed-wedge-roadmap.md). An actual missing-dependency
+comparative pilot and independent user reuse remain pending.
+
 ## Agent integration
 
 Use the bundled [agent skill](skills/xentropy-workflows/SKILL.md) and Python helper.
@@ -63,7 +84,12 @@ guide for their credentials and limits.
 
 This platform has one generic execution model. The schema-based flow builder,
 component invocation APIs, automatic real-to-simulated fallback, and old core
-packages have been removed. Old managed ledgers are rejected without modification;
-use a new data directory and recreate pilot accounts. Old helper credentials
+packages have been removed. The managed credit ledger migrates version 2 native
+workspace records to version 3.
+Calendar months containing unpriced legacy operations conservatively use the
+full included balance; the next UTC month resets normally. Older component-ledger
+formats are rejected without modification; use a new data directory for those.
+Old helper credentials
 likewise require a new config path (and a new local registration name, or revoke
-the old registration first). No migration or compatibility adapter is provided.
+the old registration first). No compatibility adapter for the removed execution
+paths is provided.

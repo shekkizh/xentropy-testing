@@ -372,16 +372,29 @@ test('prepare and run require explicit operation tariffs, independent of model a
 });
 
 test('concurrent reservations cannot overspend, and same-account workers use only shared capacity', async () => {
-  let count = 0; let release!: () => void;
+  let count = 0; let release!: () => void; let entered!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  const f = await fixture({ maxConcurrent: 2, runCreditMicroUsd: 2_000_000, workspaceExecutor: async request => { count++; await gate; return completed(request); } });
+  const bothEntered = new Promise<void>(resolve => { entered = resolve; });
+  const f = await fixture({ maxConcurrent: 2, runCreditMicroUsd: 2_000_000, workspaceExecutor: async request => {
+    count++; if (count === 2) entered();
+    await gate; return completed(request);
+  } });
   try {
     const workspaces = await Promise.all([f.create(), f.create(spec({ name: 'Second' })), f.create(spec({ name: 'Third' }))]);
     const first = f.execute(workspaces[0].id, 'run', 'parallel-first');
     const second = f.execute(workspaces[1].id, 'run', 'parallel-second');
-    // Wait for both workers to enter; with no per-account concurrency gate they
-    // must coexist. Event-loop turns are bounded and do not wait on a real VM.
-    for (let turn = 0; turn < 100 && count < 2; turn++) await new Promise(resolve => setImmediate(resolve));
+    // Admission persists the ledger before entering a worker. Wait for that
+    // observable boundary instead of counting event-loop turns while disk I/O
+    // may still be pending. An early rejection must fail rather than hang.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        bothEntered,
+        first.then(response => assert.fail(`First worker ended before concurrent entry: ${response.statusCode} ${response.body}`)),
+        second.then(response => assert.fail(`Second worker ended before concurrent entry: ${response.statusCode} ${response.body}`)),
+        new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Both workers did not enter within 10 seconds.')), 10_000); })
+      ]);
+    } finally { clearTimeout(timer); }
     assert.equal(count, 2);
     const credits = (await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().credits;
     assert.equal(credits.usedMicroUsd, 4_000_000); assert.equal(credits.remainingMicroUsd, 1_000_000);

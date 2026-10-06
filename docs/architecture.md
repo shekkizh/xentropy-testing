@@ -31,6 +31,8 @@ Remote binary uploads use base64 and are restored byte for byte. It does not con
 service payloads. A passing process reports an exit code; service fidelity requires
 assertions in the user's actual clients/tests.
 
-The current managed ledger is version 2. Unsupported ledgers are rejected unchanged.
+The current managed ledger is version 3. Version 2 native-workspace ledgers migrate
+without erasing retained evidence; unpriced legacy periods are conservatively
+exhausted. Unsupported ledgers are rejected unchanged.
 There is no structured-component catalog, schema executor, fallback mode, duplicate
-core package, old hosted gateway, or compatibility migration in this platform.
+core package, or old hosted gateway in this platform.

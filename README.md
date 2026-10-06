@@ -1,5 +1,10 @@
 # Xentropy
 
+Try the interactive checkout demo at `/demo` without creating a workspace or
+connecting a runtime. The example runs entirely in your browser. The product site,
+workspace editor, and readable `/docs` share navigation and global design tokens.
+See [the shared UI guide](docs/design-system.md) for component conventions.
+
 Simulate services and test a complete workflow with a generic coding agent.
 Provide instructions, docs, code, and existing clients. The agent prepares
 ordinary runnable software; tests communicate through its native interfaces,

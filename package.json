@@ -6,9 +6,9 @@
   "description": "Instruction-driven service workspaces and workflow testing using Codex",
   "scripts": {
     "start": "node --import tsx src/platform/cli.ts",
-    "check": "tsc --noEmit && node --check web/services.js && node --check web/site-footer.js && node --check scripts/build-showcase.mjs",
+    "check": "tsc --noEmit && tsc -p tsconfig.frontend.json && node --check web/services.js && node --check web/site-footer.js && node --check scripts/build-showcase.mjs",
     "test": "npm run test:platform && npm run test:hosting && npm run test:service && npm run test:benchmark",
-    "test:platform": "node --import tsx --test test/service-workspaces.test.ts test/service-routes.test.ts test/service-intake-ui.test.ts",
+    "test:platform": "node --import tsx --test test/service-workspaces.test.ts test/service-routes.test.ts test/service-intake-ui.test.ts test/demo.test.ts",
     "test:ui": "playwright test",
     "test:hosting": "npm run build:service-workspaces && node --import tsx --test test/hosted-workspaces.test.ts",
     "test:service": "node --import tsx --test test/service-workspaces-hosted.test.ts test/service-store.test.ts",
@@ -20,18 +20,36 @@
     "service:account": "node --import tsx src/service/cli.ts",
     "test:platform-dogfood": "npm run build:service-workspaces && node --import tsx scripts/test-platform-dogfood.ts",
     "test:benchmark": "node --test benchmarks/service-fidelity/test/*.test.mjs",
-    "benchmark": "node --import tsx benchmarks/service-fidelity/run.mjs"
+    "benchmark": "node --import tsx benchmarks/service-fidelity/run.mjs",
+    "build:ui": "vite build",
+    "prestart": "npm run build:ui"
   },
   "dependencies": {
     "@openai/codex": "^0.160.0",
     "@openai/codex-sdk": "0.160.0",
+    "@radix-ui/react-slot": "^1.4.0",
+    "@radix-ui/react-tabs": "^1.1.22",
     "@vercel/sandbox": "3.5.1",
-    "fastify": "5.12.5"
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "fastify": "5.12.5",
+    "lucide-react": "^1.52.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "tailwindcss": "^4.3.3",
     "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "^8.3.3"
   }
 }

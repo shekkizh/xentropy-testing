@@ -18,7 +18,7 @@ function intake(overrides: Record<string, unknown> = {}) {
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, localIntake, pathDrop};', context);
   return { ...context.intake, element };
 }
 const spec = (files: unknown[]) => ({ name: 'Native service', instructions: 'Preserve its native protocol.', files });
@@ -238,5 +238,30 @@ test('run-only hosted runtimes explain local preparation and disable unavailable
   assert.equal(subject.element('#prepare-workspace').disabled, true); assert.equal(subject.element('#model').disabled, true);
   assert.equal(subject.element('#run-workspace').disabled, false);
   assert.match(subject.element('#account-help').textContent, /Hosted preparation is disabled/);
-  assert.match(subject.element('#account-help').textContent, /prepare locally and import/);
+  assert.match(subject.element('#account-help').textContent, /prepare locally and explicitly select.*files for upload/);
+});
+
+
+test('local browser intake saves only paths and never reads dropped file bytes', async () => {
+  const api = intake(); api.state.runtime = { csrf: 'test' };
+  api.element('#workspace-name').value = 'Local'; api.element('#workspace-instructions').value = 'Read original files';
+  api.element('#local-directory').value = '/work/project'; api.element('#local-paths').value = '/context/spec.pdf\n/context/large.bin';
+  let read = false;
+  await assert.rejects(api.addFiles([{name:'source.txt', size:1, arrayBuffer:async()=>{read=true; return new ArrayBuffer(1);}}]), /path references only/);
+  assert.equal(read, false);
+  const local = api.specification(); assert.equal(local.directory, '/work/project'); assert.equal('files' in local, false);
+  api.pathDrop({preventDefault(){},stopPropagation(){},currentTarget:{id:'local-paths'}, dataTransfer:{getData:()=>''}});
+  assert.match(api.element('#message').textContent, /hides the original file path/);
+  api.pathDrop({preventDefault(){},stopPropagation(){},currentTarget:{id:'local-paths'}, dataTransfer:{getData:(type:string)=>type==='text/uri-list'?'file:///context/another%20file.docx':''}});
+  assert.match(api.element('#local-paths').value, /another file.docx/);
+  api.state.remote = { origin: 'https://runtime.example' };
+  const remote = api.specification(); assert.equal('directory' in remote, false); assert.equal('paths' in remote, false);
+});
+
+test('remote folder intake preserves arbitrary file extensions', async () => {
+  const api = intake();
+  const names = ['slides.key','certificate.pem','spec.pdf','photo.png','archive.zip','fixture.custom'];
+  await api.addFiles(names.map(name=>file(`folder/${name}`, [0,255,128])));
+  assert.deepEqual(Array.from(api.state.files, (entry:any)=>entry.path), names);
+  for (const entry of api.state.files) assert.equal(entry.content, 'AP+A');
 });

@@ -23,12 +23,20 @@
           <label>Name<input id="workspace-name" name="name" maxlength="120" required placeholder="Orders service integration"></label>
           <label>What should this workspace do?<textarea id="workspace-instructions" name="instructions" rows="8" required placeholder="Simulate the unavailable orders service using the attached source and spec. Preserve its REST routes and CBOR RPC messages. Use our existing client to test the checkout flow end to end. Put the command to start the service or run the tests in run.sh."></textarea></label>
           <p class="hint">Describe behavior, dependencies, and how you want to test. Attach instructions, docs, code, fixtures, and binary examples in their original formats.</p>
-          <button type="button" class="context-dropzone" id="context-dropzone" aria-describedby="context-upload-help"><span class="dropzone-icon" aria-hidden="true">↥</span><strong>Drop files or a folder here</strong><span>Docs, source code, tests, and binary fixtures</span><span class="dropzone-browse">or choose files</span></button>
+          <div id="local-intake" hidden>
+            <label>Working directory<input id="local-directory" placeholder="/absolute/path/to/project" autocomplete="off" spellcheck="false"></label>
+            <label>Additional context paths, one per line<textarea id="local-paths" rows="4" placeholder="/absolute/path/to/spec.pdf&#10;/absolute/path/to/fixtures" spellcheck="false"></textarea></label>
+            <p class="hint">Local execution uses your existing directory and files in place. Only paths are saved; no file contents are uploaded or copied. Preparation can change files in this directory. Every file type is allowed.</p>
+            <p class="hint">Paste absolute paths here, or drop path text / file URLs. Browsers hide full paths for ordinary file drops; use Copy as Path in your file manager and paste the result.</p>
+          </div>
+          <div id="remote-intake">
+          <button type="button" class="context-dropzone" id="context-dropzone" aria-describedby="context-upload-help"><span class="dropzone-icon" aria-hidden="true">↥</span><strong>Drop files or a folder here</strong><span>Any file type: docs, code, images, archives, and binary fixtures</span><span class="dropzone-browse">or choose files</span></button>
           <p class="hint upload-help" id="context-upload-help">Drop a folder to keep its nested paths, or use the buttons below. Up to 500 files and 8 MiB in total.</p>
           <div class="file-actions"><button type="button" class="button" id="add-files">+ Add files</button><button type="button" class="button" id="add-folder">+ Add folder</button><span class="muted" id="file-count" aria-live="polite">No files selected</span></div>
           <input type="file" id="context-files" multiple hidden><input type="file" id="context-folder" webkitdirectory multiple hidden>
           <ul class="file-list" id="context-list" aria-label="Selected files"></ul>
           <p class="hint">Folder contents become the workspace root; nested paths and file bytes are preserved. Folder intake skips dependency caches and common credential files. Review the selection before sharing it with Codex.</p>
+          </div>
           <details class="launch-options"><summary>Use an existing launch command</summary><label>Command, one argument per line<textarea id="workspace-command" rows="3" spellcheck="false" placeholder="sh&#10;run.sh"></textarea></label><p class="hint">Leave empty to use <code>sh run.sh</code>. If your files already include runnable code, you can Run directly after creating the workspace.</p></details>
           <div class="form-actions"><button class="button primary" type="submit" id="create-workspace" disabled>Create workspace</button><button type="button" class="button" id="export-draft">Export draft</button><button type="button" class="text-button" id="import-draft">Import draft</button></div>
           <input type="file" id="draft-file" accept=".json,application/json" hidden>
@@ -50,8 +58,8 @@
           <p class="hint" id="run-explanation">A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.</p>
           <button class="button" id="recover-request" hidden>Recover last request</button><p class="hint" id="record-hosting" hidden></p>
           <p class="error-message" id="record-error" role="alert" hidden></p>
-          <div class="output-heading"><h3>Output</h3><button class="text-button" id="inspect-files">Inspect / export files</button></div><pre class="output" id="record-output" tabindex="0" aria-label="Workspace output">No output yet.</pre>
-          <section id="generated-files" hidden aria-labelledby="files-title"><div class="output-heading"><h3 id="files-title">Workspace files</h3><button class="text-button" id="export-workspace">Export workspace ↓</button></div><label>File<select id="generated-file-select"></select></label><pre class="file-preview" id="file-preview" tabindex="0"></pre><button class="button" id="download-file">Download original file ↓</button></section>
+          <div class="output-heading"><h3>Output</h3><button class="text-button" id="inspect-files">Inspect workspace</button></div><pre class="output" id="record-output" tabindex="0" aria-label="Workspace output">No output yet.</pre>
+          <section id="generated-files" hidden aria-labelledby="files-title"><div class="output-heading"><h3 id="files-title">Workspace context</h3><button class="text-button" id="export-workspace">Export workspace ↓</button></div><label>File<select id="generated-file-select"></select></label><pre class="file-preview" id="file-preview" tabindex="0"></pre><button class="button" id="download-file">Download original file ↓</button></section>
         </div>
       </section>
     </div>

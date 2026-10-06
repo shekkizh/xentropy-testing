@@ -273,3 +273,48 @@ test('runtime-controlled TLS transport settings reach native commands without in
     assert.match(result.output, /provider=undefined/);
   } finally { await context.close(); }
 });
+
+test('local workspaces persist only live paths, prepare in place, and run the latest original files', async () => {
+  const f = await manager();
+  const source = await mkdtemp(join(tmpdir(), 'xentropy-original-'));
+  const reference = join(source, 'large.unknown-format');
+  try {
+    await writeFile(reference, Buffer.alloc(SERVICE_FILE_LIMIT + 1, 0xab));
+    await writeFile(join(source, 'source.txt'), 'original-private-bytes');
+    const created = await f.instance.createLocal({ name: 'Local references', instructions: 'Use the originals.', directory: source, paths: [reference] });
+    assert.equal(created.local?.directory, await (await import('node:fs/promises')).realpath(source));
+    assert.deepEqual(await readdir(join(f.root, 'workspaces')), []);
+    const metadata = await readFile(join(f.root, 'records', `${created.id}.json`), 'utf8');
+    assert.equal(metadata.includes('original-private-bytes'), false);
+    await f.instance.prepare(created.id, { prepare: async (directory, instructions) => {
+      assert.equal(directory, created.local!.directory);
+      assert.match(instructions, /without copying/);
+      assert.ok(instructions.includes(reference));
+      await writeFile(join(directory, 'run.sh'), 'cat source.txt\n');
+      return 'Prepared in the original directory.';
+    } });
+    assert.equal((await until(f.instance, created.id, r => r.state !== 'preparing')).state, 'ready');
+    await writeFile(join(source, 'source.txt'), 'changed-after-registration');
+    await f.instance.start(created.id);
+    const ran = await until(f.instance, created.id, r => r.state !== 'running');
+    assert.equal(ran.state, 'passed'); assert.match(ran.output, /changed-after-registration/);
+    const exported = await f.instance.exportLocal(created.id);
+    assert.equal('files' in exported, false); assert.deepEqual(exported.paths, created.local!.paths);
+    await assert.rejects(f.instance.export(created.id), /path references only/);
+    await f.instance.close();
+    assert.equal(await readFile(join(source, 'source.txt'), 'utf8'), 'changed-after-registration');
+  } finally { await f.close(); await rm(source, { recursive: true, force: true }); }
+});
+
+test('local references reject uploads and invalid paths; remote uploads reject host path references', async () => {
+  const f = await manager();
+  try {
+    const local = { name: 'Reference', instructions: '', directory: f.root };
+    await assert.rejects(f.instance.createLocal({ ...local, files: [] } as any), /paths only/);
+    await assert.rejects(f.instance.createLocal({ ...local, directory: './relative' }), /absolute/);
+    await assert.rejects(f.instance.createLocal({ ...local, paths: [join(f.root, 'missing')] }), /ENOENT/);
+    await assert.rejects(f.instance.create({ ...spec(), directory: f.root } as any), /not local path/);
+    const record = await f.instance.createLocal(local);
+    assert.equal((await f.instance.exportLocal(record.id)).directory, record.local!.directory);
+  } finally { await f.close(); }
+});

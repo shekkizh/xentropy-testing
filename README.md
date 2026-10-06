@@ -14,8 +14,10 @@ npx codex login
 npm start
 ```
 
-Open `http://127.0.0.1:4317`. Describe the task, drag in files or folders, and create
-a workspace. Prepare with Codex, inspect the generated files, then run. Existing
+Open `http://127.0.0.1:4317`. Describe the task, enter the existing working
+directory and any additional context paths, and create a workspace. Local setup
+stores paths only: no inputs are copied or uploaded. Preparation edits the original
+working directory; Run uses the current files there. Prepare with Codex, inspect the generated files, then run. Existing
 code can run directly with its own command. The default entrypoint is `sh run.sh`.
 Set `CODEX_MODEL` to suggest a preparation model. Run uses no model.
 
@@ -25,8 +27,9 @@ platform does not maintain a second browser account-login flow.
 
 ## Remote execution
 
-The same setup page connects to an operator-provided HTTPS runtime. It uploads
-instructions and files and runs the service and native client together in a fresh
+The same setup page connects to an operator-provided HTTPS runtime. Remote setup
+accepts drag-and-drop files and folders of any regular file type, preserving bytes.
+It uploads instructions and files and runs the service and native client together in a fresh
 Vercel Sandbox. Files and output persist; VM processes do not. Hosted execution
 is bounded to four minutes, with no persistent public service ports.
 
@@ -40,7 +43,7 @@ are required; building this repository does not create a public execution API.
 Use the bundled [agent skill](skills/xentropy-workflows/SKILL.md) and Python helper.
 One command family manages native workspaces locally or with `--remote`:
 `create`, `list`, `prepare`, `run`, `status`, `cancel`, and `export`.
-The helper packages file bytes automatically. Management metadata uses JSON;
+The helper references local paths by default and packages file bytes only with `--remote`. Management metadata uses JSON;
 the services' protocols remain unchanged.
 
 ## Development

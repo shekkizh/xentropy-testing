@@ -1,6 +1,7 @@
 /* Service payloads remain files and native traffic. JSON is only the control-plane envelope. */
 const $ = selector => document.querySelector(selector);
-const storageKey = 'xentropy.service-draft.v1';
+const storageKey = 'xentropy.service-draft.v2';
+const localIntake = () => !state.remote && (Boolean(state.runtime) || document.body?.dataset.runtime === 'local');
 const state = {runtime: null, records: [], selected: null, files: [], command: null, exported: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, localModel: null};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
@@ -8,7 +9,32 @@ const validPath = path => typeof path === 'string' && path.length > 0 && path.le
 const message = (text, error = false) => {$('#message').textContent = text; $('#message').classList.toggle('error', error); $('#message').hidden = !text;};
 const bytes = file => Math.floor(file.content.length * 3 / 4) - (file.content.endsWith('==') ? 2 : file.content.endsWith('=') ? 1 : 0);
 const sizeLabel = size => size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KiB` : `${(size / 1024 / 1024).toFixed(1)} MiB`;
-function specification() { return {name: $('#workspace-name').value.trim(), instructions: $('#workspace-instructions').value, files: structuredClone(state.files), ...(state.command ? {command: [...state.command]} : {})}; }
+function specification() {
+  const common = {name: $('#workspace-name').value.trim(), instructions: $('#workspace-instructions').value, ...(state.command ? {command: [...state.command]} : {})};
+  return localIntake() ? {...common, directory: $('#local-directory').value.trim(), paths: $('#local-paths').value.split(/\r?\n/).map(path => path.trim()).filter(Boolean)} : {...common, files: structuredClone(state.files)};
+}
+function restoreDraft(spec) {
+  $('#workspace-name').value = spec.name; $('#workspace-instructions').value = spec.instructions;
+  if (spec.directory !== undefined) {$('#local-directory').value = spec.directory; $('#local-paths').value = (spec.paths ?? []).join('\n');}
+  else state.files = spec.files;
+  state.command = spec.command ?? null; $('#workspace-command').value = state.command?.join('\n') ?? '';
+}
+function pathDrop(event) {
+  event.preventDefault(); event.stopPropagation();
+  const text = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain');
+  if (!text) {message('This browser hides the original file path. Copy the absolute path from your file manager and paste it here; no file bytes were read.', true); return;}
+  try {
+    const paths = text.split(/\r?\n/).map(path => path.trim()).filter(path => path && !path.startsWith('#')).map(path => {
+      if (path.startsWith('file:')) {const url = new URL(path); if (url.hostname && url.hostname !== 'localhost') throw new Error('Use a path on this machine.'); path = decodeURIComponent(url.pathname); if (/^\/[a-z]:\//i.test(path)) path = path.slice(1);}
+      if (!/^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path) || /[\x00-\x1f]/.test(path)) throw new Error('Paste an absolute local path.');
+      return path;
+    });
+    if (!paths.length) throw new Error('No local paths were supplied.');
+    if (event.currentTarget.id === 'local-directory') {if (paths.length !== 1) throw new Error('Choose one working directory.'); $('#local-directory').value = paths[0];}
+    else $('#local-paths').value = [...new Set([...$('#local-paths').value.split(/\r?\n/).filter(Boolean), ...paths])].join('\n');
+    saveDraft(); message('Saved local path references. No files were copied.');
+  } catch (error) {message(error.message, true);}
+}
 function saveDraft() {
   try {localStorage.setItem(storageKey, JSON.stringify(specification())); $('#draft-state').textContent = 'Draft saved on this device';}
   catch {$('#draft-state').textContent = 'Export to keep this draft';}
@@ -31,6 +57,11 @@ function registerPath(path, paths, prefixes) {
   paths.add(canonical);
 }
 function normalizeSpec(value) {
+  if (value?.directory !== undefined) {
+    if (typeof value.name !== 'string' || value.name.length > 120 || typeof value.instructions !== 'string' || new TextEncoder().encode(value.instructions).length > 256 * 1024 || typeof value.directory !== 'string' || !value.directory.trim() || !Array.isArray(value.paths ?? []) || (value.paths ?? []).length > 500 || (value.paths ?? []).some(path => typeof path !== 'string') || value.files !== undefined) throw new Error('Provide a working directory and local path references, without uploaded file contents.');
+    if (value.command !== undefined && (!Array.isArray(value.command) || !value.command.length || value.command.length > 128 || value.command.some(arg => typeof arg !== 'string' || arg.includes('\0') || arg.length > 65536) || !value.command[0].trim())) throw new Error('The workspace command must contain an executable and its arguments.');
+    return {name: value.name, instructions: value.instructions, directory: value.directory, paths: [...(value.paths ?? [])], ...(value.command ? {command: [...value.command]} : {})};
+  }
   if (!value || typeof value.name !== 'string' || typeof value.instructions !== 'string' || !Array.isArray(value.files)) throw new Error('Choose an exported service workspace.');
   if (value.name.length > 120 || new TextEncoder().encode(value.instructions).length > 256 * 1024 || value.files.length > 500) throw new Error('The workspace exceeds the name, instructions, or file limit.');
   if (value.command !== undefined && (!Array.isArray(value.command) || !value.command.length || value.command.length > 128 || value.command.some(arg => typeof arg !== 'string' || arg.includes('\0') || arg.length > 65536) || !value.command[0].trim())) throw new Error('The workspace command must contain an executable and its arguments.');
@@ -66,13 +97,14 @@ const omittedDirectories = new Set(['.git', 'node_modules', '.venv', 'venv', '__
 const omittedFiles = new Set(['.npmrc', '.netrc', '.pypirc', 'credentials', 'credentials.json', 'credentials.ini', 'secrets.json', 'secrets.yaml', 'secrets.yml', 'id_rsa', 'id_ed25519']);
 function excludedContextFile(path) {
   const parts = path.split('/').map(part => part.normalize('NFC').toLowerCase()), name = parts.at(-1);
-  return parts.slice(0, -1).some(part => omittedDirectories.has(part)) || omittedFiles.has(name) || name === '.env' || name.startsWith('.env.') || /\.(pem|key|p12|pfx)$/.test(name);
+  return parts.slice(0, -1).some(part => omittedDirectories.has(part)) || omittedFiles.has(name) || name === '.env' || name.startsWith('.env.');
 }
 function checkIntakeBudget(files) {
   if (state.files.length + files.length > 500) throw new Error('Choose up to 500 files. Select the files relevant to your service.');
   if (state.files.reduce((sum, file) => sum + bytes(file), 0) + files.reduce((sum, file) => sum + file.size, 0) > 8 * 1024 * 1024) throw new Error('Selected files exceed the 8 MiB limit.');
 }
 async function addFiles(files, omitted = {}) {
+  if (localIntake()) throw new Error('Local execution accepts path references only. Paste the original paths; no file bytes were read.');
   const suppliedCount = files.length;
   files = files.filter(file => !file.webkitRelativePath || !excludedContextFile(file.webkitRelativePath.split('/').slice(1).join('/')));
   const skipped = suppliedCount - files.length + (omitted.files ?? 0);
@@ -215,6 +247,7 @@ function resetConnectionRecords() {
 }
 function renderConnection() {
   const hosted = Boolean(state.remote);
+  $('#local-intake').hidden = !localIntake(); $('#local-directory').required = localIntake(); $('#remote-intake').hidden = localIntake();
   $('#hosted-connect-form').hidden = hosted; $('#hosted-connected').hidden = !hosted;
   $('#connection-summary').textContent = hosted ? 'Hosted runtime connected' : 'Connect hosted runtime';
   $('#connect-hosted').disabled = state.busy || Boolean(state.operation);
@@ -226,8 +259,8 @@ function renderConnection() {
   $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and use its launch command. Hosted preparation is disabled here; you can prepare locally and import the resulting files.' : 'Create a workspace, ask Codex to prepare it, inspect the files, then run the generated command. Your clients call the service directly.';
   const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
   $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Each preparation or run counts toward your usage limit. Recover a disconnected request without starting another run.`;
-  $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and import the files.' : 'Preparation uses this machine’s Codex login. Run npx codex login if needed.';
-  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and counts toward your usage limit.' : 'Run executes workspace code on this machine with local network access. Inspect the generated files first and run code you trust.';
+  $('#account-help').textContent = hosted ? state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Choose a model approved by this hosted runtime. Model access is supplied by its operator.' : 'Hosted preparation is disabled on this runtime. Run supplied code using an existing launch command, or prepare locally and explicitly select the resulting files for upload.' : 'Preparation uses this machine’s Codex login. Run npx codex login if needed.';
+  $('#execution-scope').textContent = hosted ? 'Prepare and Run send these workspace files to the hosted runtime. Each operation uses a fresh sandbox and counts toward your usage limit.' : 'Run uses the original working directory on this machine. Preparation may edit its files; inputs are referenced in place, without copying.';
   $('#run-explanation').textContent = hosted ? `Keep the service and test client in the same run, with the server stopped when tests finish. Runs have a ${seconds}-second limit and do not expose a persistent public service.` : 'A running service stays available for your clients until it exits or you cancel. A finished run reports the process exit result; inspect test output for behavioral results.';
 }
 async function connectHosted(origin, token) {
@@ -245,7 +278,7 @@ async function connectHosted(origin, token) {
   for (const model of models) $('#available-models').append(new Option(model, model));
   $('#model').value = models[0] ?? ''; $('#hosted-connection').open = true;
   renderConnection(); renderRecords(); schedulePoll();
-  message('Hosted runtime connected. Your existing draft is ready to create here; saved workspaces belong to this runtime.');
+  message('Hosted runtime connected. Select the files to upload before creating a workspace. Local path references are not transferred; saved workspaces belong to this runtime.');
 }
 async function disconnectHosted() {
   const uncertain = Boolean(state.attempt?.ambiguous);
@@ -350,12 +383,15 @@ async function inspectFiles() {
 }
 function showExport(exported) {
   state.exported = exported; const select = $('#generated-file-select'); select.replaceChildren();
-  for (const file of exported.files) select.add(new Option(file.path, file.path));
+  $('#generated-file-select').parentElement.hidden = Boolean(exported.directory);
+  $('#download-file').hidden = Boolean(exported.directory);
+  for (const file of exported.files ?? []) select.add(new Option(file.path, file.path));
   $('#generated-files').hidden = false; renderPreview();
 }
 function fileBytes(file) {return Uint8Array.from(atob(file.content), char => char.charCodeAt(0));}
-function selectedFile() {return state.exported?.files.find(file => file.path === $('#generated-file-select').value);}
+function selectedFile() {return state.exported?.files?.find(file => file.path === $('#generated-file-select').value);}
 function renderPreview() {
+  if (state.exported?.directory) {$('#file-preview').textContent = `Working directory: ${state.exported.directory}\n\nContext paths:\n${state.exported.paths.join('\n') || '(Use files in the working directory)'}\n\nThese are live local references. Inspect generated code in the working directory. Export saves paths only.`; return;}
   const file = selectedFile(); $('#download-file').disabled = !file;
   if (!file) {$('#file-preview').textContent = 'No files in this workspace.'; return;}
   try {
@@ -366,20 +402,21 @@ function renderPreview() {
 }
 function wire() {
   wireDropZone();
+  for (const selector of ['#local-directory', '#local-paths']) {$(selector).oninput = saveDraft; $(selector).ondragover = event => event.preventDefault(); $(selector).ondrop = pathDrop;}
   $('#hosted-connect-form').onsubmit = event => {event.preventDefault(); const origin = $('#hosted-origin').value, token = $('#hosted-credential').value; $('#hosted-credential').value = ''; action(() => connectHosted(origin, token));};
   $('#disconnect-hosted').onclick = () => action(disconnectHosted);
   $('#workspace-name').oninput = $('#workspace-instructions').oninput = saveDraft;
   $('#workspace-command').oninput = () => {const command = $('#workspace-command').value; state.command = command.trim() ? command.replace(/\r\n/g, '\n').split('\n') : null; saveDraft();};
   $('#add-files').onclick = () => $('#context-files').click(); $('#add-folder').onclick = () => $('#context-folder').click();
   for (const selector of ['#context-files', '#context-folder']) $(selector).onchange = event => action(async () => {try {await addFiles([...event.target.files]);} finally {event.target.value = '';}});
-  $('#export-draft').onclick = () => action(() => {downloadSpec(normalizeSpec(specification()), 'xentropy-service-draft.json'); message('Draft exported with original file bytes.');});
+  $('#export-draft').onclick = () => action(() => {downloadSpec(normalizeSpec(specification()), 'xentropy-service-draft.json'); message(localIntake() ? 'Draft exported with local path references only.' : 'Draft exported with original file bytes.');});
   $('#import-draft').onclick = () => $('#draft-file').click();
   $('#draft-file').onchange = event => action(async () => {
     const file = event.target.files[0]; if (!file) return;
-    try {if (file.size > 16 * 1024 * 1024) throw new Error('Draft exceeds the 16 MiB import limit.'); const spec = normalizeSpec(JSON.parse(await file.text())); $('#workspace-name').value = spec.name; $('#workspace-instructions').value = spec.instructions; state.files = spec.files; state.command = spec.command ?? null; $('#workspace-command').value = state.command?.join('\n') ?? ''; renderDraft(); saveDraft(); message('Draft imported. Create a workspace on your selected runtime when you are ready.');} finally {event.target.value = '';}
+    try {if (file.size > 16 * 1024 * 1024) throw new Error('Draft exceeds the 16 MiB import limit.'); const spec = normalizeSpec(JSON.parse(await file.text())); if (localIntake() !== Boolean(spec.directory)) throw new Error('Choose a path-reference draft for local execution, or a files draft for remote execution.'); restoreDraft(spec); renderDraft(); saveDraft(); message('Draft imported. Create a workspace on your selected runtime when you are ready.');} finally {event.target.value = '';}
   });
   $('#workspace-form').onsubmit = event => {event.preventDefault(); action(async () => {
-    const record = responseRecord(await request('/service-workspaces', 'POST', normalizeSpec(specification()))); state.selected = record.id; clearInspection(); updateRecord(record); message(state.remote && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Workspace created. Hosted preparation is disabled here. Run the supplied code with its existing launch command, or prepare locally and import the files.' : 'Workspace created. Choose a model and prepare it with Codex.');
+    const record = responseRecord(await request('/service-workspaces', 'POST', normalizeSpec(specification()))); state.selected = record.id; clearInspection(); updateRecord(record); message(state.remote && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Workspace created. Hosted preparation is disabled here. Run the supplied code with its existing launch command, or prepare locally and explicitly select the resulting files for upload.' : 'Workspace created. Choose a model and prepare it with Codex.');
   });};
   $('#saved-workspaces').onchange = event => {state.selected = event.target.value; clearInspection(); renderRecords(); schedulePoll();};
   $('#refresh-workspaces').onclick = () => action(refreshRecords);
@@ -392,8 +429,8 @@ function wire() {
   $('#download-file').onclick = () => {const file = selectedFile(); if (file) download(file.path.split('/').at(-1), new Blob([fileBytes(file)], {type: 'application/octet-stream'}));};
 }
 async function initialize() {
-  wire();
-  try {const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); if (saved) {const spec = normalizeSpec(saved); $('#workspace-name').value = spec.name; $('#workspace-instructions').value = spec.instructions; state.files = spec.files; state.command = spec.command ?? null; $('#workspace-command').value = state.command?.join('\n') ?? ''; $('#draft-state').textContent = 'Draft restored on this device';}}
+  wire(); renderConnection();
+  try {const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); if (saved) {const spec = normalizeSpec(saved); restoreDraft(spec); $('#draft-state').textContent = 'Draft restored on this device';}}
   catch {message('The saved browser draft could not be restored. Import an exported draft if you have one.', true);}
   renderDraft();
   if (location.hostname === '127.0.0.1') {

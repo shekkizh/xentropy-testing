@@ -189,8 +189,7 @@ def service_intake(name, instructions, directory, command=None):
         folders[:] = [name for name in folders if name.lower() not in OMIT_DIRECTORIES]
         for filename in names:
             lower = filename.lower()
-            if (lower in OMIT_FILES or lower == ".env" or lower.startswith(".env.")
-                    or lower.endswith((".pem", ".key", ".p12", ".pfx"))):
+            if lower in OMIT_FILES or lower == ".env" or lower.startswith(".env."):
                 continue
             path = Path(current) / filename
             relative = path.relative_to(directory).as_posix()
@@ -220,6 +219,24 @@ def service_intake(name, instructions, directory, command=None):
     return body
 
 
+def local_intake(name, instructions, directory, command=None, context_paths=None):
+    """Persist paths only: never open, traverse, encode, or copy local context."""
+    directory = directory.expanduser().resolve(strict=True)
+    instructions = instructions.expanduser().resolve(strict=True)
+    if not directory.is_dir() or not instructions.is_file():
+        raise ClientError("Choose an existing working directory and instructions file.")
+    paths = [instructions, *(path.expanduser().resolve(strict=True) for path in (context_paths or []))]
+    if any(not path.is_file() and not path.is_dir() for path in paths):
+        raise ClientError("Context paths must be existing regular files or directories.")
+    body = {"name": name, "instructions": "Follow the instructions in " + json.dumps(str(instructions)) + ". Use the referenced files in place.",
+            "directory": str(directory), "paths": list(dict.fromkeys(str(path) for path in paths))}
+    if command is not None:
+        if not command:
+            raise ClientError("--command needs an executable and optional arguments; place it last.")
+        body["command"] = command
+    return body
+
+
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--remote", action="store_true", help="Use the managed hosted native service runtime")
@@ -233,10 +250,11 @@ def parser():
     sub.add_parser("profile", help="Read current agent identity and runtime capabilities")
     sub.add_parser("models", help="List available models")
     sub.add_parser("list", help="List native service workspaces")
-    creating = sub.add_parser("create", help="Upload instructions and a native source/context directory; no JSON contracts required")
+    creating = sub.add_parser("create", help="Reference an existing local directory, or upload files with --remote")
     creating.add_argument("--name", required=True)
-    creating.add_argument("--instructions", type=Path, required=True, help="UTF-8 instructions file")
+    creating.add_argument("--instructions", type=Path, required=True, help="Existing instructions file; remote execution requires UTF-8 task text")
     creating.add_argument("--directory", type=Path, required=True, help="Directory containing source, documents, tests, and binary fixtures")
+    creating.add_argument("--context", type=Path, action="append", help="Additional local file/folder path; repeat as needed")
     creating.add_argument("--command", dest="execution_command", nargs=argparse.REMAINDER, help="Optional executable and arguments; put this option last")
     for action in ("prepare", "run", "status", "cancel", "export"):
         service = sub.add_parser(action, help=action.capitalize() + " a native service workspace")
@@ -277,7 +295,9 @@ def service_main(args, client, remote=False):
         emit(client.request(service_route))
         return 0
     if args.command == "create":
-        body = service_intake(args.name, args.instructions, args.directory, args.execution_command)
+        if remote and args.context:
+            raise ClientError("--context references local paths. For remote execution, select files in --directory.")
+        body = service_intake(args.name, args.instructions, args.directory, args.execution_command) if remote else local_intake(args.name, args.instructions, args.directory, args.execution_command, args.context)
         emit(client.request(service_route, "POST", body))
         return 0
     route = service_route + "/" + urllib.parse.quote(args.workspace_id, safe="")

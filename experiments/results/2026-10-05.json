@@ -1,0 +1,231 @@
+{
+  "date": "2026-10-05",
+  "timezone": "America/Los_Angeles",
+  "baseCommit": "33f14af",
+  "model": "gpt-6-luna",
+  "repetitions": 1,
+  "limitations": [
+    "Three simple synthetic cases only.",
+    "Local model-backed evaluation; Eve was not deployed to Vercel.",
+    "Harness defaults and usage field semantics differ; retain raw usage fields.",
+    "Measured provider invoices and production infrastructure overhead are unknown."
+  ],
+  "sandbox": {
+    "kind": "vercel-sandbox-infrastructure-probe",
+    "startedAt": "2026-10-06T05:35:08.513Z",
+    "modelInference": false,
+    "simulationFidelityMeasured": false,
+    "state": "passed",
+    "timeoutMs": 120000,
+    "sandbox": {
+      "name": "apricot-isolated-squid-9PrVw4",
+      "vcpus": 2,
+      "memoryMb": 4096
+    },
+    "cleanup": "stopped",
+    "durationMs": 5149,
+    "providerCostUsd": null,
+    "evidence": {
+      "node": "v24.19.0",
+      "platform": "linux",
+      "cases": [
+        {
+          "id": "known-sku",
+          "passed": true,
+          "status": 200,
+          "body": {
+            "sku": "WIDGET-1",
+            "subtotalCents": 5000,
+            "currency": "USD"
+          }
+        },
+        {
+          "id": "unknown-sku",
+          "passed": true,
+          "status": 404,
+          "body": {
+            "error": "unknown_sku"
+          }
+        },
+        {
+          "id": "invalid-quantity",
+          "passed": true,
+          "status": 400,
+          "body": {
+            "error": "invalid_input"
+          }
+        }
+      ]
+    },
+    "error": null
+  },
+  "hostedCodex": {
+    "kind": "existing-codex-sandbox-adapter",
+    "startedAt": "2026-10-06T05:35:14.814Z",
+    "model": "gpt-6-luna",
+    "state": "failed",
+    "run": null,
+    "error": {
+      "code": "sandbox_creation_failed"
+    },
+    "phases": [],
+    "durationMs": 193,
+    "providerCostUsd": null,
+    "cleanup": "not-created",
+    "sandboxName": null,
+    "diagnostic": {
+      "httpStatus": 400,
+      "message": "Invalid CIDR \"::/128\".",
+      "expandedEquivalentRejected": true,
+      "denyAllIpv6Rejected": true
+    }
+  },
+  "comparison": {
+    "codex": [
+      {
+        "case": "known-single",
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "60aa769966530c644453a975c166ff86376edae4737217cebd21ae6a6826b713",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "durationMs": 5410.343709,
+        "usage": {
+          "input_tokens": 13405,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 13402,
+          "output_tokens": 53,
+          "reasoning_output_tokens": 16
+        },
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      },
+      {
+        "case": "known-multiple",
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "42c304b392fdda3bef722686ae7a01175bdcd357fa9c21f9a11f312dff0349fb",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "durationMs": 2548.251375,
+        "usage": {
+          "input_tokens": 13403,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 13400,
+          "output_tokens": 76,
+          "reasoning_output_tokens": 39
+        },
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      },
+      {
+        "case": "unknown",
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "e61813f258272edf6986c4a51d1c9b23439a54130bdb97ce707ab6d214cda543",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "durationMs": 1788.597417,
+        "usage": {
+          "input_tokens": 13405,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 13402,
+          "output_tokens": 23,
+          "reasoning_output_tokens": 0
+        },
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      }
+    ],
+    "eve": [
+      {
+        "case": "known-single",
+        "provider": "eve-openai",
+        "model": "gpt-6-luna",
+        "observedModels": [
+          "openai/gpt-6-luna"
+        ],
+        "durationMs": 3011.483583,
+        "usage": {
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "inputTokens": 682,
+          "outputTokens": 38
+        },
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "60aa769966530c644453a975c166ff86376edae4737217cebd21ae6a6826b713",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      },
+      {
+        "case": "known-multiple",
+        "provider": "eve-openai",
+        "model": "gpt-6-luna",
+        "observedModels": [
+          "openai/gpt-6-luna"
+        ],
+        "durationMs": 1887.0872090000003,
+        "usage": {
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "inputTokens": 682,
+          "outputTokens": 38
+        },
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "42c304b392fdda3bef722686ae7a01175bdcd357fa9c21f9a11f312dff0349fb",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      },
+      {
+        "case": "unknown",
+        "provider": "eve-openai",
+        "model": "gpt-6-luna",
+        "observedModels": [
+          "openai/gpt-6-luna"
+        ],
+        "durationMs": 1593.2424999999994,
+        "usage": {
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "inputTokens": 682,
+          "outputTokens": 42
+        },
+        "revision": "f038b56559de9ea1df36fa85a9d9e6e73538864cee88af4e1604ec4600f47212",
+        "promptHash": "e61813f258272edf6986c4a51d1c9b23439a54130bdb97ce707ab6d214cda543",
+        "schemaHash": "dd70330e029ce8f660771f0eb48fd38846115ea6b852982a37e5452159ef0f92",
+        "outcome": {
+          "contractValid": true,
+          "behaviorCorrect": true
+        },
+        "error": null
+      }
+    ],
+    "summary": {
+      "codexPassed": 3,
+      "evePassed": 3,
+      "codexInputTokens": 40213,
+      "eveInputTokens": 2046,
+      "codexOutputTokens": 152,
+      "eveOutputTokens": 118,
+      "inputTokenReductionFraction": 0.9491209310422003,
+      "providerCostUsd": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "xentropy-vercel-eve-exploration",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "EVE_TELEMETRY_DISABLED=1 eve build --skip-sandbox-prewarm",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "eval:fixture": "XENTROPY_EVE_MODE=fixture EVE_TELEMETRY_DISABLED=1 eve eval --strict --max-concurrency 1 --timeout 30000",
+    "eval:live": "node scripts/live.mjs",
+    "eval:codex": "node scripts/codex.mjs"
+  },
+  "dependencies": {
+    "eve": "0.71.2",
+    "ai": "7.0.105",
+    "zod": "4.5.4",
+    "@xentropy/core": "https://github.com/shekkizh/xentropy-core/releases/download/v0.1.0/xentropy-core-0.1.0.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "typescript": "7.0.2"
+  }
+}

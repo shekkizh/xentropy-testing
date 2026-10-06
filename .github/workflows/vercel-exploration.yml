@@ -1,0 +1,34 @@
+name: Vercel exploration (offline)
+on:
+  push:
+    branches: ['exploration/vercel-sandbox-eve']
+  pull_request:
+    paths:
+      - 'experiments/vercel-eve/**'
+      - 'experiments/vercel-sandbox/**'
+      - '.github/workflows/vercel-exploration.yml'
+permissions:
+  contents: read
+jobs:
+  eve-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: experiments/vercel-eve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: experiments/vercel-eve/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm run eval:fixture
+      - name: Check opt-in Sandbox scripts
+        run: |
+          node --check ../vercel-sandbox/probe.mjs
+          node --check ../vercel-sandbox/codex.mjs

@@ -1,0 +1,45 @@
+[
+  {
+    "id": "known-single",
+    "input": {
+      "sku": "WIDGET-1",
+      "quantity": 1
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "sku": "WIDGET-1",
+        "subtotalCents": 2500,
+        "currency": "USD"
+      }
+    }
+  },
+  {
+    "id": "known-multiple",
+    "input": {
+      "sku": "WIDGET-2",
+      "quantity": 7
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "sku": "WIDGET-2",
+        "subtotalCents": 12600,
+        "currency": "USD"
+      }
+    }
+  },
+  {
+    "id": "unknown",
+    "input": {
+      "sku": "MISSING-42",
+      "quantity": 3
+    },
+    "expected": {
+      "status": 404,
+      "body": {
+        "error": "unknown_sku"
+      }
+    }
+  }
+]

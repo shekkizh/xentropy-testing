@@ -52,7 +52,8 @@ separate; do not convert a subscription allowance directly into per-token cost.
 
 The scripts are in [experiments/vercel-sandbox](../experiments/vercel-sandbox/README.md).
 Account secrets were supplied only in process memory. Only the public synthetic
-pricing fixture was uploaded; no application deployment was made.
+pricing fixture was uploaded. The probes created disposable sandboxes; no Eve
+application was deployed and no production deployment was requested.
 
 | Check | Result |
 | --- | --- |

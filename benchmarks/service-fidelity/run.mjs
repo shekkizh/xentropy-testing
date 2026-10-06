@@ -191,6 +191,8 @@ export async function main(args = process.argv.slice(2)) {
   if (!tasks.length) throw new Error('No tasks');
   if (options.command === 'grade' && tasks.length !== 1) throw new Error('grade requires exactly one --tasks ID');
   const references = ['oracle', 'calibrate'].includes(options.command) ? await referenceEvidence(tasks, options) : [];
+  // Freeze imported artifacts once, so every seed observes the same candidate.
+  const importedBundle = options.command === 'grade' ? validateBundle(await filesIn(resolve(options.candidate))) : null;
   const output = resolve(options.out);
   await mkdir(output, { recursive: false, mode: 0o700 });
   const report = { schemaVersion: 1, suiteVersion: '0.1.0', startedAt: new Date().toISOString(), mode: options.command,
@@ -198,8 +200,10 @@ export async function main(args = process.argv.slice(2)) {
     tasks: tasks.map(({ directory, ...t }) => t), references,
     suiteHash: digest({ files: await filesIn(ROOT, ['node_modules', '.eve', '.vercel', '.output', 'dist', 'artifacts', 'output', '.cache', 'evidence']),
       dependencyLock: await readFile(join(ROOT, '../../package-lock.json'), 'utf8') }),
-    runtime: { image: 'vercel/sandbox/node:24', vcpus: 2, candidate: 'Node.js standard library', modelSeconds: 240, modelTokenCapEqual: false },
+    runtime: { image: 'vercel/sandbox/node:24', vcpus: 2, candidate: 'Node.js standard library', modelSeconds: 240, modelTokenCapEqual: false, reasoningEffort: 'adapter-default (not normalized)' },
+    ...(importedBundle ? { candidateHash: digest(importedBundle), candidateFile: 'candidate.json' } : {}),
     preparations: [], rows: [] };
+  if (importedBundle) await writeFile(join(output, 'candidate.json'), JSON.stringify(importedBundle));
   const save = async () => { report.summary = summarize(report.rows, { taskIds: tasks.map(t => t.id), seeds: options.seeds, attempts: options.attempts, finalized: Boolean(report.finishedAt) }); await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2)); };
   await save();
   for (const task of tasks) for (let attempt = 1; attempt <= options.attempts; attempt++) {
@@ -227,7 +231,7 @@ export async function main(args = process.argv.slice(2)) {
       } else if (options.command === 'run' && prepared.state !== 'completed') {
         evidence = { outcomes: failureOutcomes(task, preparationStatus(prepared.errorCode)) };
       } else {
-        const bundle = prepared?.bundle ?? validateBundle(await filesIn(resolve(options.candidate)));
+        const bundle = prepared?.bundle ?? importedBundle;
         evidence = await grade(task, seed, bundle);
       }
       report.rows.push({ task: task.id, attempt, seed, ...evidence });

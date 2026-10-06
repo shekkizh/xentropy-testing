@@ -105,6 +105,9 @@ export const scenarios = [
     const replacement = responder.subscribe(subject);
     await responder.flush();
     const recovered = requester.request(subject, 'recovered');
+    // The request may reject before the responder's receive finishes. Preserve
+    // that failure for the await below without an unhandled rejection.
+    recovered.catch(() => {});
     const message = await replacement.next();
     responder.publish(message.reply, message.payload);
     assert.equal((await recovered).text(), 'recovered');

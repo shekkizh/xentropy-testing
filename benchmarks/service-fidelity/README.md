@@ -22,6 +22,9 @@ controlled simulator track: installing the real reference service is not a
 solution. A future production-reuse track should permit dependencies and score
 its provisioning cost separately.
 
+See [development validation and retained attempts](evidence/2026-10-06/README.md)
+for oracle controls, live pilots, corrections and limitations.
+
 ## Run
 
 Requires Node 24+, the root `npm ci`, and pinned reference binaries for local
@@ -93,7 +96,8 @@ Each preparation has a 240-second agent deadline, plus separately measured VM
 provisioning/cleanup. Eve includes local app startup in its deadline and has its
 own step/token caps; Codex does not have identical token caps. Consequently this
 compares the configured setups under a common wall-time ceiling, not identical
-internal tools or token budgets. Both use 2-vCPU Node 24 preparation and grading
+internal tools, token budgets or reasoning defaults. Reasoning settings remain
+adapter defaults and are not normalized in v0.1. Both use 2-vCPU Node 24 preparation and grading
 VMs. The image tag is recorded but not an immutable image digest.
 
 Grading starts a fresh VM with no network egress or model credentials. Trusted

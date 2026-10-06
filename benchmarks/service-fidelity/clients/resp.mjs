@@ -114,6 +114,9 @@ export async function connect({ host = '127.0.0.1', port, timeoutMs = 2500 }) {
     async fragmented(args) {
       const bytes = encode(args);
       const result = receive();
+      // A server can reject an incomplete frame while fragments are still being
+      // sent. Keep the pending receive handled until this method returns it.
+      result.catch(() => {});
       // Split both headers and payload. A UTF-8 character can cross a boundary.
       for (let at = 0; at < bytes.length; at += 3) { socket.write(bytes.subarray(at, at + 3)); await delay(1); }
       return result;

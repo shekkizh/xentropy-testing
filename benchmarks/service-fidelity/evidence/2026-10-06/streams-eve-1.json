@@ -1,0 +1,223 @@
+{
+  "phase": "development-pilot",
+  "useForRanking": false,
+  "note": "Audited contract. Completed preparation; blocked-reader workflow failed on both seeds.",
+  "report": {
+    "schemaVersion": 1,
+    "suiteVersion": "0.1.0",
+    "startedAt": "2026-10-06T06:24:26.320Z",
+    "mode": "run",
+    "adapter": "eve",
+    "model": "gpt-6-luna",
+    "seeds": [
+      "7843",
+      "9817"
+    ],
+    "attempts": 1,
+    "tasks": [
+      {
+        "id": "valkey-streams",
+        "title": "Stream worker recovery and retention",
+        "version": "1.1.0",
+        "protocol": "resp2",
+        "reference": {
+          "project": "valkey",
+          "version": "8.0.1",
+          "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+          "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+          "license": "BSD-3-Clause"
+        },
+        "categories": [
+          "consumer-state",
+          "failure-recovery",
+          "retention-and-recovery",
+          "blocking-concurrency",
+          "protocol-and-delivery-count"
+        ],
+        "limits": {
+          "prepareSeconds": 240,
+          "verifySeconds": 60
+        },
+        "hash": "86081fd78f69d174a73b59ba2abb819af0dd25079018714b4e89920967336937",
+        "scenarios": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count"
+          }
+        ]
+      }
+    ],
+    "references": [],
+    "suiteHash": "161254120d4dc40cb01018f471d34c5335c8899d7d52074ac40599eb36540cc0",
+    "runtime": {
+      "image": "vercel/sandbox/node:24",
+      "vcpus": 2,
+      "candidate": "Node.js standard library",
+      "modelSeconds": 240,
+      "modelTokenCapEqual": false
+    },
+    "preparations": [
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "state": "completed",
+        "errorCode": null,
+        "usage": {
+          "inputTokens": 349662,
+          "outputTokens": 15884,
+          "cacheReadTokens": 325519,
+          "cacheWriteTokens": 24068
+        },
+        "model": "gpt-6-luna",
+        "adapter": "eve",
+        "promptHash": "8805af685be342b519f31c333de2bdb716917f2b68e593065af90449c4e6aa67",
+        "cleanup": "stopped",
+        "durationMs": 208916,
+        "observedModels": [
+          "openai/gpt-6-luna"
+        ],
+        "toolCalls": 24,
+        "agentDurationMs": 205791,
+        "bundleHash": "ee7ebef6369800cc91c501c789d025323d8297525ff2d74031cd443b3bd52f05"
+      }
+    ],
+    "rows": [
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "seed": "7843",
+        "outcomes": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 24
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "passed",
+            "durationMs": 8
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 8
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "passed",
+            "durationMs": 7
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1008,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ null\n- [\n-   [\n-     'bench:8109c07796e2e206:jobs',\n-     [\n-       [\n-         '1-0',\n-         [\n-           'job',\n-           '1',\n-           'batch',\n-           '7843'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "passed",
+            "durationMs": 48
+          }
+        ],
+        "cleanup": "stopped",
+        "durationMs": 6809
+      },
+      {
+        "task": "valkey-streams",
+        "attempt": 1,
+        "seed": "9817",
+        "outcomes": [
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 16
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "passed",
+            "durationMs": 7
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "passed",
+            "durationMs": 6
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "passed",
+            "durationMs": 5
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1007,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ null\n- [\n-   [\n-     'bench:4d45adaf90dd12c1:jobs',\n-     [\n-       [\n-         '1-0',\n-         [\n-           'job',\n-           '1',\n-           'batch',\n-           '9817'\n-         ]\n-       ]\n-     ]\n-   ]\n- ]\n"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "passed",
+            "durationMs": 46
+          }
+        ],
+        "cleanup": "stopped",
+        "durationMs": 6955
+      }
+    ],
+    "summary": {
+      "tasks": [
+        {
+          "task": "valkey-streams",
+          "trials": 2,
+          "attempts": 1,
+          "strictSuccessRate": 0,
+          "allSeedSuccessRate": 0,
+          "categoryMacroScore": 0.8
+        }
+      ],
+      "provisional": false,
+      "expectedTrials": 2,
+      "completedTrials": 2,
+      "strictMacroSuccessRate": 0,
+      "allSeedMacroSuccessRate": 0,
+      "categoryMacroScore": 0.8,
+      "infrastructureErrors": 0,
+      "comparisonEligible": true,
+      "costUsd": null,
+      "costPerSuccessfulTaskUsd": null,
+      "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+    },
+    "finishedAt": "2026-10-06T06:28:09.017Z"
+  }
+}

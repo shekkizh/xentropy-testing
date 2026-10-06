@@ -1,0 +1,173 @@
+{
+  "model": "gpt-6-luna",
+  "currencyCost": null,
+  "costReason": "Invoices unavailable; timed-out Codex usage unavailable; Eve timeout usage partial.",
+  "runs": [
+    {
+      "id": "initial-codex",
+      "task": "valkey-streams",
+      "adapter": "codex",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.0.0",
+      "state": "completed",
+      "errorCode": "prepare_timeout",
+      "agentDurationMs": 240009,
+      "usage": {
+        "input_tokens": 788400,
+        "cached_input_tokens": 745109,
+        "cache_write_input_tokens": 43213,
+        "output_tokens": 23480,
+        "reasoning_output_tokens": 9883
+      },
+      "workflowsPassedPerSeed": [
+        3,
+        3
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Invalid for capability comparison: public stream contract omitted bare history IDs; terminal-event/pipe anomaly also observed."
+    },
+    {
+      "id": "initial-eve",
+      "task": "valkey-streams",
+      "adapter": "eve",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.0.0",
+      "state": "completed",
+      "errorCode": null,
+      "agentDurationMs": 121203,
+      "usage": {
+        "inputTokens": 80982,
+        "outputTokens": 10862,
+        "cacheReadTokens": 67865,
+        "cacheWriteTokens": 13090
+      },
+      "workflowsPassedPerSeed": [
+        3,
+        3
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Invalid for capability comparison: public stream contract omitted bare history IDs."
+    },
+    {
+      "id": "streams-codex-1",
+      "task": "valkey-streams",
+      "adapter": "codex",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.1.0",
+      "state": "failed",
+      "errorCode": "prepare_timeout",
+      "agentDurationMs": 240042,
+      "usage": null,
+      "workflowsPassedPerSeed": [
+        0,
+        0
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract. Preparation deadline reached without a terminal completion event. Earlier worker revision."
+    },
+    {
+      "id": "streams-eve-1",
+      "task": "valkey-streams",
+      "adapter": "eve",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.1.0",
+      "state": "completed",
+      "errorCode": null,
+      "agentDurationMs": 205791,
+      "usage": {
+        "inputTokens": 349662,
+        "outputTokens": 15884,
+        "cacheReadTokens": 325519,
+        "cacheWriteTokens": 24068
+      },
+      "workflowsPassedPerSeed": [
+        5,
+        5
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract. Completed preparation; blocked-reader workflow failed on both seeds."
+    },
+    {
+      "id": "jetstream-codex-1",
+      "task": "nats-jetstream",
+      "adapter": "codex",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.0.1",
+      "state": "failed",
+      "errorCode": "prepare_timeout",
+      "agentDurationMs": 240018,
+      "usage": null,
+      "workflowsPassedPerSeed": [
+        0,
+        0
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract. Preparation deadline reached without a terminal completion event. Earlier worker revision."
+    },
+    {
+      "id": "jetstream-eve-1",
+      "task": "nats-jetstream",
+      "adapter": "eve",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.0.1",
+      "state": "failed",
+      "errorCode": "timeout",
+      "agentDurationMs": 240366,
+      "usage": {
+        "inputTokens": 249937,
+        "outputTokens": 18481,
+        "cacheReadTokens": 225363,
+        "cacheWriteTokens": 24523,
+        "partial": true
+      },
+      "workflowsPassedPerSeed": [
+        0,
+        0
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract. Preparation deadline reached; reported usage is partial."
+    },
+    {
+      "id": "streams-codex-2",
+      "task": "valkey-streams",
+      "adapter": "codex",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.1.0",
+      "state": "failed",
+      "errorCode": "prepare_timeout",
+      "agentDurationMs": 240034,
+      "usage": null,
+      "workflowsPassedPerSeed": [
+        0,
+        0
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract and fixed worker. Preparation deadline reached without a terminal completion event."
+    },
+    {
+      "id": "jetstream-codex-2",
+      "task": "nats-jetstream",
+      "adapter": "codex",
+      "model": "gpt-6-luna",
+      "taskVersion": "1.0.1",
+      "state": "failed",
+      "errorCode": "prepare_timeout",
+      "agentDurationMs": 240054,
+      "usage": null,
+      "workflowsPassedPerSeed": [
+        0,
+        0
+      ],
+      "cleanup": "stopped",
+      "useForRanking": false,
+      "note": "Audited contract and fixed worker. Preparation deadline reached without a terminal completion event."
+    }
+  ]
+}

@@ -106,6 +106,7 @@ export async function connectNats({ host, port, prefix = 'fidelity', echo = true
       }
     },
     async flush(timeout = 2000) {
+      if (this.failure) throw this.failure;
       if (this.pongs.length >= 64) throw new Error('NATS verifier PING limit exceeded');
       const pong = deferred();
       this.pongs.push(pong);

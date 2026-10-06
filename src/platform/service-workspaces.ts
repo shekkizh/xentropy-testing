@@ -1,11 +1,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, writeFile, lstat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile, lstat, realpath, stat } from 'node:fs/promises';
 import { join, isAbsolute } from 'node:path';
 
 export interface ServiceWorkspaceFile { path: string; content: string; encoding?: 'utf8' | 'base64'; executable?: boolean }
 export interface ServiceWorkspaceSpec { name: string; instructions: string; files: ServiceWorkspaceFile[]; command?: string[] }
+export interface LocalWorkspaceSpec { name: string; instructions: string; directory: string; paths?: string[]; command?: string[] }
 export interface ServiceRecord {
+  local?: { directory: string; paths: string[] };
   id: string; name: string; instructions: string; command: string[];
   state: 'draft' | 'preparing' | 'ready' | 'running' | 'passed' | 'failed' | 'cancelled';
   output: string; error?: string; startedAt?: string; finishedAt?: string;
@@ -33,6 +35,7 @@ function validateSpec(value: ServiceWorkspaceSpec): { spec: ServiceWorkspaceSpec
   if (!value || typeof value !== 'object' || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120
       || typeof value.instructions !== 'string' || Buffer.byteLength(value.instructions) > 256 * 1024
       || !Array.isArray(value.files) || value.files.length > MAX_FILES) throw new Error('Provide a name, instructions up to 256 KiB, and up to 500 workspace files.');
+  if (Object.keys(value).some(key => !['name', 'instructions', 'files', 'command'].includes(key))) throw new Error('Uploaded workspaces accept file contents, not local path references.');
   const command = value.command ?? DEFAULT_COMMAND;
   if (!Array.isArray(command) || !command.length || command.length > 128 || command.some(arg => typeof arg !== 'string' || /\0/.test(arg) || arg.length > 65536) || !command[0].trim()) {
     throw new Error('The launch command must be a nonempty array of executable and argument strings.');
@@ -99,10 +102,14 @@ export class ServiceWorkspaceManager {
   private readonly timeoutMs: number;
   private readonly prepareTimeoutMs: number;
   private readonly maxOutputBytes: number;
-  constructor(readonly root: string, options: { timeoutMs?: number; prepareTimeoutMs?: number; maxOutputBytes?: number } = {}) {
+  private readonly runtimeEnvironment: Record<string, string>;
+  constructor(readonly root: string, options: { timeoutMs?: number; prepareTimeoutMs?: number; maxOutputBytes?: number; runtimeEnvironment?: Record<string, string> } = {}) {
     this.timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
     this.prepareTimeoutMs = options.prepareTimeoutMs ?? 10 * 60 * 1000;
     this.maxOutputBytes = options.maxOutputBytes ?? 64 * 1024;
+    // Runtime-supplied transport configuration, never accepted from an imported
+    // workspace. Hosted execution uses this for the VM's public TLS trust paths.
+    this.runtimeEnvironment = { ...options.runtimeEnvironment };
     if ([this.timeoutMs, this.prepareTimeoutMs, this.maxOutputBytes].some(value => !Number.isSafeInteger(value) || value <= 0)) throw new Error('Service limits must be positive integers.');
   }
   async init() {
@@ -127,7 +134,15 @@ export class ServiceWorkspaceManager {
     if (!record) throw new Error('Service workspace not found.');
     return record;
   }
-  private directory(id: string) { return join(this.root, 'workspaces', id); }
+  private directory(id: string) { return this.records.get(id)?.local?.directory ?? join(this.root, 'workspaces', id); }
+  private async verifyLocal(record: ServiceRecord) {
+    if (!record.local) return;
+    for (const [index, path] of [record.local.directory, ...record.local.paths].entries()) {
+      const canonical = await realpath(path);
+      const info = await stat(canonical);
+      if (canonical !== path || (index === 0 ? !info.isDirectory() : !info.isDirectory() && !info.isFile())) throw new Error('A referenced local path changed or is unavailable. Create the workspace again with its current path.');
+    }
+  }
   private async persist(record: ServiceRecord) {
     const path = join(this.root, 'records', `${record.id}.json`);
     const temporary = `${path}.${randomUUID()}.tmp`;
@@ -143,7 +158,7 @@ export class ServiceWorkspaceManager {
   private available(id: string) {
     const record = this.record(id);
     if (this.closing) throw new Error('Service workspaces are shutting down.');
-    if (this.active.has(id)) throw new Error('This service workspace already has an active operation.');
+    if (this.active.has(id) || (record.local && [...this.active.keys()].some(other => this.record(other).local?.directory === record.local!.directory))) throw new Error('This workspace or its local directory already has an active operation.');
     return record;
   }
   async create(value: ServiceWorkspaceSpec): Promise<ServiceRecord> {
@@ -164,6 +179,31 @@ export class ServiceWorkspaceManager {
       return structuredClone(record);
     } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
   }
+  async createLocal(value: LocalWorkspaceSpec): Promise<ServiceRecord> {
+    if (!this.initialized || this.closing) throw new Error('Service workspaces are not available.');
+    if (!value || typeof value !== 'object' || Object.keys(value).some(key => !['name', 'instructions', 'command', 'directory', 'paths'].includes(key))) throw new Error('Local workspaces accept paths only; file uploads are for remote execution.');
+    const { spec } = validateSpec({ name: value.name, instructions: value.instructions, command: value.command, files: [] });
+    const paths = value.paths ?? [];
+    if (!Array.isArray(paths) || paths.length > 500) throw new Error('Provide up to 500 local file or folder references.');
+    const resolved: string[] = [];
+    for (const [index, path] of [value.directory, ...paths].entries()) {
+      if (typeof path !== 'string' || !isAbsolute(path) || path.length > 4096 || /[\x00-\x1f]/.test(path)) throw new Error('Provide absolute local filesystem paths.');
+      const canonical = await realpath(path);
+      const info = await stat(canonical);
+      if (index === 0 ? !info.isDirectory() : !info.isDirectory() && !info.isFile()) throw new Error('Choose an existing working directory and regular files or folders.');
+      resolved.push(canonical);
+    }
+    const record: ServiceRecord = { id: randomUUID(), name: spec.name, instructions: spec.instructions, command: spec.command!, state: 'draft', output: '',
+      local: { directory: resolved[0], paths: [...new Set(resolved.slice(1))] } };
+    // Only references are persisted. Never materialize, scan, copy, or remove the user's directory.
+    await this.persist(record); this.records.set(record.id, record);
+    return structuredClone(record);
+  }
+  async exportLocal(id: string): Promise<LocalWorkspaceSpec> {
+    const record = this.record(id);
+    if (!record.local) throw new Error('This workspace does not contain local path references.');
+    return { name: record.name, instructions: record.instructions, command: [...record.command], directory: record.local.directory, paths: [...record.local.paths] };
+  }
   async get(id: string): Promise<ServiceRecord> {
     const record = this.record(id);
     if (!['preparing', 'running'].includes(record.state)) await this.active.get(id)?.done;
@@ -172,6 +212,7 @@ export class ServiceWorkspaceManager {
   async list(): Promise<ServiceRecord[]> { return Promise.all([...this.records.keys()].map(id => this.get(id))); }
   async export(id: string): Promise<ServiceWorkspaceSpec> {
     const record = this.record(id);
+    if (record.local) throw new Error('Local workspaces export path references only. Select files explicitly for remote upload.');
     if (this.active.has(id)) throw new Error('Stop this workspace before exporting its files.');
     const files: ServiceWorkspaceFile[] = [];
     let bytes = 0;
@@ -230,7 +271,9 @@ export class ServiceWorkspaceManager {
   }
   async prepare(id: string, agent: WorkspaceAgent): Promise<ServiceRecord> {
     return this.begin(id, 'preparing', this.prepareTimeoutMs, async (record, signal) => {
-      const output = await agent.prepare(this.directory(id), `${record.instructions}\n\nConfigured launch command (argument array): ${JSON.stringify(record.command)}`, signal);
+      await this.verifyLocal(record);
+      const references = record.local ? `\n\nLOCAL EXECUTION: Work directly in ${JSON.stringify(record.local.directory)}. Use these original context paths in place, without copying or importing their contents into another workspace: ${JSON.stringify(record.local.paths)}. You may read the selected external context paths, but write generated software only in the working directory. Local changes affect the original files.` : '';
+      const output = await agent.prepare(this.directory(id), `${record.instructions}\n\nConfigured launch command (argument array): ${JSON.stringify(record.command)}${references}`, signal);
       this.append(record, output);
       if (JSON.stringify(record.command) === JSON.stringify(DEFAULT_COMMAND)) {
         const script = await lstat(join(this.directory(id), 'run.sh')).catch(() => undefined);
@@ -240,12 +283,13 @@ export class ServiceWorkspaceManager {
   }
   async start(id: string): Promise<ServiceRecord> {
     return this.begin(id, 'running', this.timeoutMs, async (record, signal) => {
+      await this.verifyLocal(record);
       const directory = this.directory(id);
       const runtimeHome = join(this.root, 'runtime-homes', id);
       await mkdir(runtimeHome, { recursive: true, mode: 0o700 });
       signal.throwIfAborted();
       const child = spawn(process.execPath, ['-e', SUPERVISOR, JSON.stringify(record.command)], {
-        cwd: directory, env: { ...serviceProcessEnvironment(), HOME: runtimeHome, USERPROFILE: runtimeHome }, stdio: ['pipe', 'pipe', 'pipe']
+        cwd: directory, env: { ...serviceProcessEnvironment(), ...this.runtimeEnvironment, HOME: runtimeHome, USERPROFILE: runtimeHome }, stdio: ['pipe', 'pipe', 'pipe']
       });
       await this.trackProcess(child, record, signal);
     });

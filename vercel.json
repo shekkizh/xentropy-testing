@@ -14,18 +14,26 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/((?!services(?:/|$)).*)",
+      "headers": [
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
         }
       ]
+    },
+    {
+      "source": "/services/:path*",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'none'"
+        }
+      ]
     }
-  ],
-  "functions": {
-    "api/hosted.ts": {
-      "maxDuration": 300,
-      "includeFiles": "{dist-core/**,src/hosting/worker.mjs}"
-    }
-  }
+  ]
 }

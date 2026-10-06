@@ -11,25 +11,25 @@
   <script src="/site-footer.js" defer></script>
 </head>
 <body class="legal-page">
-  <header class="legal-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/builder">Flow builder</a><a href="/agents">For agents</a><a href="/">Overview</a></nav></header>
+  <header class="legal-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services">Service workspaces</a><a href="/agents">For agents</a><a href="/">Overview</a></nav></header>
   <main class="legal-main">
     <nav class="legal-nav" aria-label="Legal navigation"><a href="/terms">Terms of Service</a><a href="/privacy" aria-current="page">Privacy Policy</a></nav>
     <article>
       <h1>Privacy Policy</h1>
-      <p class="legal-updated">Last updated: October 4, 2026</p>
+      <p class="legal-updated">Last updated: October 5, 2026</p>
       <p>This policy describes the current Xentropy website and platform operated by Detextit. Where information goes depends on whether you edit a browser draft, use a runtime on your machine, or choose optional hosted execution.</p>
 
       <h2>Browser drafts and website visits</h2>
-      <p>The builder saves component contracts, context documents, workflow inputs, test cases, and your selected model in your browser’s local storage. Editing a browser-only draft does not submit that workspace for execution. Exports contain your contracts, documents, and workflow data; anyone you share the file with can read it.</p>
+      <p>Remote drafts save instructions, selected file bytes, and the launch command in browser local storage. Local drafts store instructions, the working directory, and path references only. Editing a browser draft does not upload it. Remote creation uploads selected files. Local creation sends only path references and task metadata, without reading or copying original files. Remote exports contain instructions and file bytes; local exports contain instructions and path references. Anyone you share an export with can read its contents.</p>
       <p>Website hosting processes technical request information such as IP addresses, request URLs, and browser information. The current application includes no advertising tracker or third-party analytics SDK. This does not replace the hosting provider’s own privacy practices.</p>
 
       <h2>Local runtime records and sign-in</h2>
-      <p>A local Xentropy platform runtime stores component documents, workflows, test cases, execution traces, and agent registration records in its configured data directory on your machine. Traces can include inputs, outputs, errors, model information, timings, and usage data.</p>
-      <p>When you use the ChatGPT connection, the runtime stores account identifiers, email addresses, authorization scopes, and access and refresh tokens locally. Signing out clears the local account tokens, but an account record and past runs may remain. Codex CLI mode uses the credentials managed by your local Codex installation. Your local ChatGPT or Codex login is not copied to the hosted execution service.</p>
+      <p>The local runtime stores instructions, directory/context paths, commands, output, timestamps, and agent registration records in its configured data directory. It does not copy local input files; generated code and changes are written directly in the original working directory.</p>
+      <p>Local preparation uses credentials managed by your Codex installation in a temporary private Codex home and preserves refreshed authentication locally. The platform has no separate browser account-login flow. Your local login is not copied to the hosted execution service.</p>
 
       <h2>What execution sends</h2>
-      <p>A simulated step sends its contract, selected context documents, resolved inputs, and relevant scenario information to OpenAI for inference. A real-service step sends its resolved request to the endpoint you configure. An eligible fallback may also send the component context and input to OpenAI.</p>
-      <p>If enabled and selected, hosted execution sends your workspace bundle to the Xentropy service and a disposable Vercel sandbox. The sandbox uses the deployment operator’s OpenAI access, runs the workflow, and returns its trace. Hosted operation logs include agent and run identifiers, model, result state, step modes, usage information when available, and sandbox cleanup status.</p>
+      <p>Preparation makes your instructions and workspace files available to Codex, which can send relevant content to OpenAI while generating and testing software. Running workspace code can send native requests to the services and endpoints that code accesses.</p>
+      <p>Hosted execution uploads instructions and files to the configured control plane and a disposable Vercel Sandbox. The control plane retains account-scoped workspace files, output, state, operation IDs, timing, admission counts, reserved credit charges and their price versions, and sandbox cleanup status. Hosted preparation, when enabled, uses the operator’s model access. Running supplied code receives no model authorization.</p>
       <p>Use only information you are authorized to process. Avoid personal information and secrets that are unnecessary for a test. The people and services operating your configured real endpoints may receive your requests under their own privacy practices.</p>
 
       <h2>Providers and use of information</h2>
@@ -37,18 +37,18 @@
       <p>Providers may process information outside your country. We do not promise a specific processing region, zero provider retention, or a particular model-training setting. Review <a href="https://openai.com/policies/privacy-policy/">OpenAI’s Privacy Policy</a>, <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI’s API data controls</a> for API execution, the controls and terms applicable to your OpenAI account, and <a href="https://vercel.com/legal/privacy-notice">Vercel’s Privacy Notice</a>.</p>
 
       <h2>Cookies and session storage</h2>
-      <p>The local platform uses an HTTP-only session cookie and a request token to protect its APIs. Browser drafts use local storage. A hosted private-alpha credential is kept in browser session storage after registration; the invitation itself is not saved by the builder. OpenAI’s sign-in page uses its own session mechanisms.</p>
+      <p>The local platform uses an HTTP-only session cookie and request token. Browser drafts use local storage. A hosted credential stays only in the current page’s memory and is cleared on disconnect or reload; it is not stored in drafts or browser storage. The Python helper saves its credential in an owner-only file outside the repository.</p>
 
       <h2>Retention and removal</h2>
-      <p>Browser drafts have no automatic expiry. Clear this site’s browser storage to remove them, after exporting anything you need. Starting an empty flow does not remove saved component documents, runtime history, or files you have downloaded.</p>
-      <p>The local platform normally retains the newest 100 workflow runs and 30 test-suite runs. These are count limits, not time-based expiry. Other runtime records remain until changed or removed locally. Stop the runtime before removing its data directory, and keep any backups you need. CLI exports, downloaded traces, and other copies must be managed separately.</p>
-      <p>The hosted application does not maintain a workspace or run-history database. It attempts to stop each execution sandbox; the returned trace reports whether cleanup was confirmed. Provider logs and records have separate retention practices. Ending a run or clearing local data does not remove records already processed by a provider.</p>
+      <p>Browser drafts have no automatic expiry. Clear this site’s browser storage to remove them after exporting anything you need. This does not remove saved runtime workspaces or downloaded files.</p>
+      <p>Local workspace and agent records remain until removed locally. Stop the runtime before removing its data directory and keep any backups you need. Exports, downloaded files, and other copies must be managed separately.</p>
+      <p>The managed control plane retains workspace artifacts and its durable account/operation ledger. Contact its operator about removing retained data. It attempts to stop every execution sandbox and reports whether cleanup was confirmed. Provider records have separate retention practices; ending a run does not remove those records.</p>
 
       <h2>Questions, requests, and updates</h2>
       <p>Contact Detextit at <a href="mailto:info.detextit@gmail.com">info.detextit@gmail.com</a> about information held by the Xentropy service or to make a privacy request. Include enough context to identify the relevant interaction, without sending passwords or tokens. Depending on applicable law and your circumstances, privacy rights may apply; we assess requests and may need to verify your identity. Detextit cannot directly remove data stored only on your device or in services you control.</p>
       <p>We update this policy when processing changes and communicate material changes where required.</p>
     </article>
   </main>
-  <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p></div><nav class="footer-nav" aria-label="Footer"><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>
+  <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p></div><nav class="footer-nav" aria-label="Footer"><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>
 </body>
 </html>

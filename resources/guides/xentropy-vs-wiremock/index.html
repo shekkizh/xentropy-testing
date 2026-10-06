@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs WireMock: two ways to simulate dependencies | Xentropy</title>
-<meta name="description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xentropy vs WireMock: generate the missing service and run your tests | Xentropy</title>
+<meta name="description" content="Use Xentropy alongside WireMock to prepare runnable dependencies from instructions, specs, and code. Run your existing clients and integration tests through native interfaces.">
 <link rel="canonical" href="https://xentropy.tech/resources/xentropy-vs-wiremock/">
-<meta property="og:title" content="Xentropy vs WireMock: two ways to simulate dependencies">
-<meta property="og:description" content="Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.">
+<meta property="og:title" content="Xentropy vs WireMock: generate the missing service and run your tests">
+<meta property="og:description" content="Use Xentropy alongside WireMock to prepare runnable dependencies from instructions, specs, and code. Run your existing clients and integration tests through native interfaces.">
 <meta property="og:url" content="https://xentropy.tech/resources/xentropy-vs-wiremock/">
 <meta property="og:type" content="article">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -13,49 +13,100 @@
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/resources.css">
 <script src="/site-footer.js" defer></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: two ways to simulate dependencies", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: two ways to simulate dependencies", "description": "Compare Xentropy with WireMock and WireMock Cloud: runtime behavior, AI-assisted authoring, stateful scenarios, fidelity, and reproducible testing.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script></head>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: generate the missing service and run your tests", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: generate the missing service and run your tests", "description": "Use Xentropy alongside WireMock to prepare runnable dependencies from instructions, specs, and code. Run your existing clients and integration tests through native interfaces.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script></head>
 
 <body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/services">Open the platform ↗</a></nav>
 </header>
 <main id="content"><article><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/resources/">Resources</a> / Guide</nav>
 <header class="article-header"><p class="eyebrow">XENTROPY RESOURCES</p>
-<h1>Xentropy vs WireMock: two ways to simulate dependencies</h1>
+
+<h1>Xentropy vs WireMock: generate the missing service and run your tests</h1>
 <p class="review-date">By Xentropy · Published and reviewed <time datetime="2026-10-05">October 5, 2026</time></p>
+
 </header>
-<p class="source-note"><strong>Scope:</strong> This comparison describes Xentropy’s existing JSON contract workflows. For the default setup, use <a href="/services">local service workspaces</a>: a coding agent prepares runnable software from instructions and files, and your clients use its native interfaces. That path requires no input/output schemas; protocol and state behavior depend on the supplied or generated code.</p>
-<p class="answer"><strong>Xentropy and WireMock solve the same broad dependency-testing problem with different response mechanisms.</strong> Xentropy’s contract workflow path generates service responses with an agent at invocation time. WireMock serves configured stub behavior; its open-source scenarios support state transitions. WireMock Cloud also offers AI-assisted simulation authoring.</p>
-<section><h2>Is AI-based service simulation unique to Xentropy?</h2>
-<p>No. WireMock Cloud describes agents building simulations from code, OpenAPI, and recorded traffic, then validating them with schemas and tests. Grounding a simulation in service evidence is shared territory. The distinction we are exploring is generating behavior during execution rather than preparing configured behavior ahead of the test. <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud’s AI testing approach</a>.</p>
+<p class="answer"><strong>Already using WireMock? Use Xentropy to build the missing dependency and run your integration tests.</strong> Bring its behavior instructions, specs, code, and fixtures. An agent prepares runnable service software that your existing clients call directly. Test the workflow without manually implementing the service double first.</p>
+
+<div class="article-actions"><a class="resource-button" href="/services">Start testing with Xentropy →</a><a href="#checkout-example">See how checkout works</a></div>
+
+<div class="value-flow" aria-label="From service knowledge to integration tests"><div><span>YOU BRING</span><h2>Instructions and service files</h2>
+<p>Selected specs, code, configuration, fixtures, and the clients or tests you already use.</p>
+</div>
+<div><span>XENTROPY PREPARES</span><h2>A runnable dependency</h2>
+<p>A coding agent prepares service files and a launch command. Inspect the implementation before running it.</p>
+</div>
+<div><span>YOU TEST</span><h2>Your existing workflow</h2>
+<p>Call the service through its native interfaces. Run your test scripts and check their results.</p>
+</div>
+</div>
+
+<section><h2>Stop implementing the service double before you can test the integration.</h2>
+
+<p>You have the dependency’s specification, selected source, or fixtures. Use that knowledge directly: ask Xentropy’s coding agent to prepare the missing service with the interface your client expects.</p>
+<p>The result is a runnable implementation with ordinary files and a launch command. Use your existing test harness, inspect the generated behavior, and refine it as cases change. You work on the service rules and workflow assertions instead of manually translating the whole dependency into mock configuration.</p>
+
 </section>
-<div class="table-scroll" role="region" aria-label="Capability comparison" tabindex="0"><table><caption>Published capabilities reviewed October 5, 2026</caption>
-<thead><tr><th scope="col">Question</th><th scope="col">Xentropy contract flows</th><th scope="col">WireMock / WireMock Cloud</th></tr>
-</thead>
-<tbody><tr><th scope="row">What produces the response?</th><td>An agent generates a JSON response from the request and supplied service rules.</td><td>Configured request matching and response behavior.</td></tr>
-<tr><th scope="row">Where does AI help?</th><td>During each simulated invocation.</td><td>WireMock Cloud describes AI-assisted creation and maintenance of simulations.</td></tr>
-<tr><th scope="row">What about state?</th><td>Stateless operations today. Sequential bindings pass data onward.</td><td>Open-source WireMock scenarios model state transitions.</td></tr>
-<tr><th scope="row">What about repeatability?</th><td>Generated responses can vary; assertions constrain accepted outcomes.</td><td>Configured behavior supports controlled, reproducible cases.</td></tr>
-<tr><th scope="row">What should you measure?</th><td>Rule fidelity, variation, authoring time, latency, and model usage.</td><td>Scenario correctness, coverage, and maintenance effort.</td></tr>
-</tbody>
-</table>
-</div><p class="source-note">Sources: <a href="https://wiremock.org/docs/stubbing/">WireMock stubbing</a>, <a href="https://www.wiremock.io/solutions/ai-testing">WireMock Cloud AI testing</a> and <a href="https://wiremock.org/docs/stateful-behaviour/">open-source WireMock stateful scenarios</a>. Cloud AI features and open-source capabilities are distinguished here; availability depends on the product and configuration.</p>
-<section><h2>When would you choose each?</h2>
-<p><strong>Choose WireMock</strong> for explicitly controlled dependency responses, state transitions, and reproducible regression tests. <strong>Evaluate Xentropy</strong> for exploring stateless service rules across changing inputs when writing and maintaining mock behavior is the bottleneck.</p>
-<p>WireMock’s AI-assisted authoring narrows that advantage. Xentropy needs to demonstrate that inference during execution saves enough work to justify variation and inference cost. We have not established a general accuracy or cost advantage.</p>
+
+<section id="checkout-example"><h2>Example: shipping is missing. Your checkout tests do not have to wait.</h2>
+
+<p>Your checkout client and integration tests are ready, but the shipping integration is still being built. You have its routes, pricing rules, and error conditions in specs or selected code.</p>
+<div class="workflow-strip" aria-label="Example workflow"><span>Inventory</span><span aria-hidden="true">→</span><span>Pricing</span><span aria-hidden="true">→</span><span>Simulated shipping</span><span aria-hidden="true">→</span><strong>Your checkout tests</strong></div>
+<p>Create a service workspace with those files and your existing client. Ask the agent to implement shipping with the same interface and preserve the client. Inspect the files, run the workspace, and point your tests at the local service.</p>
+<ul class="case-questions"><li><strong>Normal order:</strong> does checkout combine price and shipping into the expected quote?</li>
+<li><strong>Insufficient stock:</strong> does your application reject the order correctly?</li>
+<li><strong>Carrier unavailable:</strong> does your application handle the shipping failure correctly?</li>
+</ul><p>Your test assertions decide whether the workflow is correct. When a rule changes, update the workspace instructions or files, prepare again, and rerun the same tests.</p>
+<p class="source-note">This is a setup example. Test results come from running your own client and assertions against the prepared service.</p>
+
 </section>
-<section><h2>What the contract workflow path supports</h2>
-<p>Define a stateless JSON operation with input and response schemas and selected service context. The core calls a Codex agent to produce a response for each simulated invocation. A sequential workflow can mix real APIs and simulated steps, bind earlier outputs to later inputs, and check status, schemas, response fields, and execution source.</p>
-<p>Persistent service state, concurrent execution, and transport-level retry testing need additional infrastructure. Schema validity does not prove business correctness. See the <a href="https://github.com/shekkizh/xentropy-core/tree/v0.1.0">published open-source core</a> and <a href="/#experiment">recorded workflow examples</a>.</p>
+
+<div class="table-scroll" role="region" aria-label="Choosing a testing approach" tabindex="0"><table><caption>Choose by the work you need to do</caption><thead><tr><th scope="col">Your situation</th><th scope="col">How Xentropy helps</th><th scope="col">Where WireMock fits</th></tr>
+</thead><tbody><tr><th scope="row">You have specs, code, and fixtures, but no usable dependency.</th><td>Give them to a coding agent to prepare runnable service files.</td><td>Use WireMock to prepare behavior in its mock runtime.</td></tr>
+
+<tr><th scope="row">You already have clients and integration tests.</th><td>Run them against the prepared service through its native interfaces.</td><td>Keep using your existing WireMock tests and configured mocks.</td></tr>
+
+<tr><th scope="row">You need behavior across calls or a specific protocol.</th><td>Describe it and inspect the implementation. State and protocol behavior come from the service code.</td><td>Use supported mock-runtime features and extensions.</td></tr>
+
+<tr><th scope="row">You need a test artifact you can inspect and reuse.</th><td>Export the generated code, supplied files, instructions, and launch command.</td><td>Keep configured mock definitions for controlled regression coverage.</td></tr>
+
+</tbody></table></div>
+
+<section><h2>Use Xentropy when the test needs a runnable service implementation.</h2>
+
+<p>WireMock serves configured matching and response behavior and supports stateful scenarios. WireMock Cloud also uses AI to build simulations from service evidence. <a href="https://wiremock.org/docs/stubbing/">Stubbing documentation</a> · <a href="https://wiremock.org/docs/stateful-behaviour/">Stateful scenarios</a> · <a href="https://www.wiremock.io/solutions/ai-testing">Cloud AI authoring</a>.</p>
+<p>Xentropy’s service workspace prepares ordinary software from your instructions and files, then runs it outside a specialized mock runtime. This is the reason to add it: use the same clients, native payloads, and test commands with an implementation you can inspect and export. Keep your WireMock scenarios for regression coverage you already control.</p>
+
 </section>
-<section><h2>Does the contract path simulate the whole software system?</h2>
-<p>No. It models selected service behavior at a JSON API boundary. It does not execute the original implementation or reproduce its database, concurrency, or network stack. A connected workflow gives you a useful place to test outcomes, but every simulated dependency remains an assumption to validate.</p>
+
+<section><h2>Put Xentropy to work on your blocked integration</h2>
+
+<ol><li><strong>Bring the missing service’s behavior.</strong> Add instructions and selected files: specs, code, configuration, fixtures, clients, or tests. Describe its interfaces, ports, dependency expectations, and the outcome you need to check.</li>
+<li><strong>Prepare the service.</strong> On your local platform, select a model and choose “Prepare with Codex.” Inspect the generated implementation and launch command.</li>
+<li><strong>Run your existing tests.</strong> Choose “Run workspace.” Connect your clients to the service’s native interface or execute the test command in the workspace. Inspect output, refine the behavior, and export the files for reuse.</li>
+</ol>
+<div class="article-actions"><a class="resource-button" href="/services">Create a service workspace →</a><a href="/resources/service-workspaces.md">Local setup and execution guide</a></div>
+<p class="source-note">The public page saves and exports a draft. Preparation and execution run on your local platform with your Codex account.</p>
+
 </section>
-<aside class="next-step"><h2>Start with one blocked workflow.</h2>
-<p>Describe the missing service, connect the steps, and check the outcome.</p>
-<a href="/services">Start a service workspace →</a> · <a href="/builder">JSON flow builder</a> · <a href="/resources/">All resources</a></aside>
+
+<section><h2>What runs, and what your tests prove</h2>
+
+<p>Service workspaces prepare and run ordinary code locally. Clients communicate directly with that code; Xentropy does not require input/output schemas or convert native payloads to JSON. Protocols, state, and error behavior depend on the implementation you supply or generate. Keep the application under test real and use your assertions to verify behavior.</p>
+
+<p>Inspect generated code and run trusted workspaces. A successful preparation or process exit is not proof that the service matches production; your behavioral tests establish that evidence.</p>
+
+</section>
+
+<aside class="next-step"><h2>You have the service knowledge. Run the integration.</h2>
+<p>Start with the missing dependency that is holding up your tests. Bring its rules and files, prepare the implementation, and run your existing client.</p>
+<div class="article-actions"><a class="resource-button" href="/services">Use Xentropy →</a><a href="/resources/service-workspaces.md">Get running locally</a></div>
+</aside>
 </article>
 </main>
 <footer class="site-footer"><div class="footer-owner"><a class="site-brand" href="/"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><p>© <span data-copyright-year>2026</span> Detextit. All rights reserved.</p>
-</div><nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="https://github.com/shekkizh/xentropy-core">Open-source core</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
+
+</div>
+
+<nav class="footer-nav" aria-label="Footer"><a href="/resources/">Resources</a><a href="/agents">For agents</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a></nav>
 </footer>
 </body>
 </html>

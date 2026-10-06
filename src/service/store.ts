@@ -2,28 +2,68 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, saveJson } from '../platform/storage.js';
-import type { ComponentPackage } from '@xentropy/service-core';
 import { servicePlan, type PlanId } from './plans.js';
-import type { HostedComponentRecord } from '../hosting/vercel.js';
+import type { ServiceRecord, ServiceWorkspaceSpec } from '../platform/service-workspaces.js';
+import type { HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
 
 export const credentialHash = (value: string) => createHash('sha256').update(value).digest('hex');
-export interface PublishedComponent { latest: string; revisions: Record<string, ComponentPackage> }
+export interface StoredServiceWorkspace { record: ServiceRecord; spec: ServiceWorkspaceSpec }
 export interface ServiceAccount {
   id: string; name: string; credentialHash: string; plan: PlanId; createdAt: string;
-  components: Record<string, PublishedComponent>;
+  workspaces: Record<string, StoredServiceWorkspace>;
+  // Historical unpriced calls conservatively consume this period's allocation.
+  legacyCreditPeriods?: string[];
 }
 export interface ServiceCall {
   id: string; accountId: string; key: string; fingerprint: string;
-  componentId: string; revision: string; model: string;
+  model?: string;
+  charge: { amountMicroUsd: number; rateVersion: string; period: string } | null;
+  workspaceId: string; operation: 'prepare' | 'run';
+  durationMs?: number; workspaceResult?: HostedServiceWorkspaceResult; failureHosting?: HostedServiceWorkspaceResult['hosting']; error?: { code: string; message: string; status: number };
   startedAt: string; finishedAt?: string; state: 'running' | 'completed' | 'failed' | 'indeterminate';
-  durationMs?: number; record?: HostedComponentRecord; error?: { code: string; message: string; status: number };
 }
-interface ServiceData { version: 1; accounts: ServiceAccount[]; calls: ServiceCall[] }
+export interface ServiceData { version: 3; accounts: ServiceAccount[]; calls: ServiceCall[] }
+
+function validateCreditLedger(data: ServiceData) {
+  const periods = /^\d{4}-(0[1-9]|1[0-2])$/;
+  for (const account of data.accounts) {
+    servicePlan(account.plan);
+    if (!account.workspaces || typeof account.workspaces !== 'object' || Array.isArray(account.workspaces)
+        || (account.legacyCreditPeriods !== undefined && (!Array.isArray(account.legacyCreditPeriods) || account.legacyCreditPeriods.some(period => !periods.test(period))))) throw new Error('Invalid service credit ledger. Existing data has not been changed.');
+  }
+  const accountIds = new Set(data.accounts.map(account => account.id));
+  const totals = new Map<string, number>();
+  for (const call of data.calls) {
+    const account = data.accounts.find(account => account.id === call.accountId);
+    const month = typeof call.startedAt === 'string' ? call.startedAt.slice(0, 7) : '';
+    if (!accountIds.has(call.accountId) || !periods.test(month) || !Number.isFinite(Date.parse(call.startedAt))) throw new Error('Invalid service credit ledger. Existing data has not been changed.');
+    if (call.charge === null) {
+      if (!account?.legacyCreditPeriods?.includes(month)) throw new Error('Unpriced service calls require a preserved legacy credit period.');
+      continue;
+    }
+    const charge = call.charge;
+    if (!charge || !Number.isSafeInteger(charge.amountMicroUsd) || charge.amountMicroUsd <= 0 || charge.period !== month
+        || typeof charge.rateVersion !== 'string' || !/^[a-f0-9]{64}$/.test(charge.rateVersion)) throw new Error('Invalid service credit charge. Existing data has not been changed.');
+    const key = `${call.accountId}:${month}`;
+    const total = (totals.get(key) ?? 0) + charge.amountMicroUsd;
+    if (!Number.isSafeInteger(total) || total > servicePlan(account!.plan).monthlyCreditMicroUsd) throw new Error('Invalid service credit balance. Existing data has not been changed.');
+    totals.set(key, total);
+  }
+}
+export function creditBalance(data: ServiceData, account: ServiceAccount, month: string) {
+  const includedMicroUsd = servicePlan(account.plan).monthlyCreditMicroUsd;
+  const legacyPeriod = account.legacyCreditPeriods?.includes(month) ?? false;
+  const usedMicroUsd = legacyPeriod ? includedMicroUsd : data.calls.filter(call => call.accountId === account.id && call.charge?.period === month).reduce((sum, call) => sum + call.charge!.amountMicroUsd, 0);
+  const [year, calendarMonth] = month.split('-').map(Number);
+  return { unit: 'micro-USD', includedMicroUsd, usedMicroUsd, remainingMicroUsd: Math.max(0, includedMicroUsd - usedMicroUsd),
+    resetsAt: new Date(Date.UTC(year, calendarMonth, 1)).toISOString(), rollover: false,
+    ...(legacyPeriod ? { migration: 'legacy-unpriced-period-exhausted' } : {}) };
+}
 
 /** One long-lived control plane owns this persistent directory. Never use this
  * file store on an ephemeral serverless filesystem or across multiple replicas. */
 export class ServiceStore {
-  private data: ServiceData = { version: 1, accounts: [], calls: [] };
+  private data: ServiceData = { version: 3, accounts: [], calls: [] };
   private queue: Promise<unknown> = Promise.resolve();
   private readonly lockId = randomUUID();
   private constructor(readonly directory: string) {}
@@ -42,11 +82,28 @@ export class ServiceStore {
       throw new Error('The service data directory is locked. Stop its owner; after a crash, confirm no process uses this directory before removing service.lock.');
     }
     try {
-      store.data = await readJson(join(directory, 'service.json'), store.data);
-      if (store.data.version !== 1 || !Array.isArray(store.data.accounts) || !Array.isArray(store.data.calls)) throw new Error('Unsupported service store.');
+      const persisted = await readJson<Record<string, unknown>>(join(directory, 'service.json'), store.data as unknown as Record<string, unknown>);
+      if (![2, 3].includes(persisted.version as number) || !Array.isArray(persisted.accounts) || !Array.isArray(persisted.calls)) throw new Error('Unsupported service store. Use a new data directory for the generic workspace platform; existing data has not been changed.');
+      // A v2 call has no historical credit price. Do not retroactively invent one
+      // or grant fresh credits for a month with unpriced execution evidence.
+      if (persisted.version === 2) {
+        const legacy = persisted as unknown as Omit<ServiceData, 'version'>;
+        for (const account of legacy.accounts) account.legacyCreditPeriods = [...new Set(legacy.calls.filter(call => call.accountId === account.id).map(call => call.startedAt.slice(0, 7)))];
+        for (const call of legacy.calls) call.charge = null;
+        persisted.version = 3;
+      }
+      store.data = persisted as unknown as ServiceData;
+      validateCreditLedger(store.data);
       // A worker may have executed before the control plane died. Preserve its
       // admission and prohibit a replay from allocating another billable worker.
       await store.update(data => {
+        for (const account of data.accounts) {
+          for (const workspace of Object.values(account.workspaces)) if (['preparing', 'running'].includes(workspace.record.state)) {
+            workspace.record.state = 'failed';
+            workspace.record.error = 'The service stopped before this workspace operation completed. Inspect provider evidence before submitting a new request.';
+            workspace.record.finishedAt = new Date().toISOString();
+          }
+        }
         for (const call of data.calls) if (call.state === 'running') {
           call.state = 'indeterminate'; call.finishedAt = new Date().toISOString();
           call.error = { status: 409, code: 'execution_indeterminate', message: 'Execution was interrupted. Inspect provider evidence before submitting a new request.' };
@@ -73,7 +130,7 @@ export class ServiceStore {
     const token = `xent_s_${randomBytes(32).toString('base64url')}`;
     const account = await this.update(data => {
       if (data.accounts.some(account => account.name === name)) throw new Error('Account name already exists.');
-      const account: ServiceAccount = { id: randomUUID(), name, plan, credentialHash: credentialHash(token), createdAt: new Date().toISOString(), components: {} };
+      const account: ServiceAccount = { id: randomUUID(), name, plan, credentialHash: credentialHash(token), createdAt: new Date().toISOString(), workspaces: {} };
       data.accounts.push(account);
       return { id: account.id, name, plan };
     });

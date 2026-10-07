@@ -2,6 +2,19 @@ import net from 'node:net';
 import { createHash } from 'node:crypto';
 
 export class RespError extends Error {}
+// Distinct sentinels survive text conversion: RESP2 null bulk and null array
+// are different contract values, even though both often decode to JS null.
+export const nullBulk = Object.freeze({ respType: 'null-bulk' });
+export const nullArray = Object.freeze({ respType: 'null-array' });
+export function wireType(value) {
+  if (value === nullBulk || value === nullArray) return value.respType;
+  if (value instanceof RespError) return 'error';
+  if (Buffer.isBuffer(value)) return 'bulk';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'string') return 'simple';
+  if (Number.isSafeInteger(value)) return 'integer';
+  return 'invalid';
+}
 const INCOMPLETE = Symbol('incomplete');
 
 // The verifier uses real RESP framing, including byte lengths and partial frames.
@@ -14,18 +27,23 @@ function parse(buffer, offset = 0) {
   let cursor = end + 2;
   if (kind === '+') return [line, cursor];
   if (kind === '-') return [new RespError(line), cursor];
-  if (kind === ':') return [Number(line), cursor];
+  if (kind === ':') {
+    if (!/^-?\d+$/.test(line) || !Number.isSafeInteger(Number(line))) throw new Error('Invalid RESP integer');
+    return [Number(line), cursor];
+  }
   if (kind === '$') {
+    if (!/^-?\d+$/.test(line)) throw new Error('Invalid bulk length');
     const length = Number(line);
-    if (length === -1) return [null, cursor];
+    if (length === -1) return [nullBulk, cursor];
     if (!Number.isSafeInteger(length) || length < 0) throw new Error('Invalid bulk length');
     if (buffer.length < cursor + length + 2) return INCOMPLETE;
     if (buffer.toString('ascii', cursor + length, cursor + length + 2) !== '\r\n') throw new Error('Invalid bulk terminator');
     return [Buffer.from(buffer.subarray(cursor, cursor + length)), cursor + length + 2];
   }
   if (kind === '*') {
+    if (!/^-?\d+$/.test(line)) throw new Error('Invalid array length');
     const count = Number(line);
-    if (count === -1) return [null, cursor];
+    if (count === -1) return [nullArray, cursor];
     if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid array length');
     const values = [];
     for (let i = 0; i < count; i++) {
@@ -122,6 +140,14 @@ export async function connect({ host = '127.0.0.1', port, timeoutMs = 2500 }) {
       return result;
     },
     close() { socket.destroy(); },
+    async closed(waitMs = timeoutMs) {
+      if (socket.destroyed && stopped) return;
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { socket.off('close', onClose); reject(new Error('RESP connection did not close')); }, waitMs);
+        function onClose() { clearTimeout(timer); resolve(); }
+        socket.once('close', onClose);
+      });
+    },
   };
   return client;
 }

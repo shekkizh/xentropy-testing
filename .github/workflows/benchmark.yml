@@ -3,12 +3,14 @@ on:
   pull_request:
     paths:
       - 'benchmarks/**'
+      - 'src/platform/service-agent.ts'
       - 'package*.json'
       - '.github/workflows/benchmark.yml'
   push:
     branches: [main]
     paths:
       - 'benchmarks/**'
+      - 'src/platform/service-agent.ts'
       - 'package*.json'
       - '.github/workflows/benchmark.yml'
 permissions:
@@ -34,6 +36,10 @@ jobs:
       - run: npm run check --prefix benchmarks/service-fidelity/adapters/eve
       - run: npm run build --prefix benchmarks/service-fidelity/adapters/eve
       - run: bash benchmarks/service-fidelity/build-references.sh "$RUNNER_TEMP/references"
+      - name: Check pinned Valkey verifier regressions
+        env:
+          FIDELITY_VALKEY_BINARY: ${{ runner.temp }}/references/bin/valkey-server
+        run: node --test benchmarks/service-fidelity/test/verifier-oracle.test.mjs
       - run: >-
           npm run benchmark -- calibrate
           --valkey "$RUNNER_TEMP/references/bin/valkey-server"

@@ -1,0 +1,22 @@
+[
+  {
+    "type": "model_call",
+    "call": 1,
+    "model": "gpt-6.1-sol",
+    "maxOutputTokens": 32000,
+    "elapsedMs": 1
+  },
+  {
+    "type": "model_result",
+    "call": 1,
+    "model": "gpt-6.1-sol",
+    "status": "completed",
+    "serviceTier": "default",
+    "usage": {
+      "input_tokens": 2292,
+      "output_tokens": 5844,
+      "reasoning_tokens": 2588
+    },
+    "elapsedMs": 112979
+  }
+]

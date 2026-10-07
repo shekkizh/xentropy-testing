@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 2,
+  "protocolVersion": "2.0.0",
+  "purpose": "decision",
+  "model": "gpt-6.1-sol",
+  "reasoningEffort": "high",
+  "suiteHash": "c68718af0363511a3025ea6ff23bd6a92acb601cbbf088923ccd915ef1ec7c4f",
+  "arms": [
+    "one-shot",
+    "edit-only",
+    "agent"
+  ],
+  "seeds": [
+    "1",
+    "29",
+    "108"
+  ],
+  "attempts": 3,
+  "calibration": {
+    "reportHash": "4930e8daee69cced7ae7583fd940a7cbdb6b59f21688f9c0af54ef0c711cc57f",
+    "suiteHash": "c68718af0363511a3025ea6ff23bd6a92acb601cbbf088923ccd915ef1ec7c4f",
+    "seeds": [
+      "1",
+      "29",
+      "108"
+    ],
+    "taskHashes": [
+      {
+        "id": "nats-jetstream",
+        "hash": "366ab1003c21efc6fa4b81029017f1c641c7a04563918733c709737d261fb317"
+      },
+      {
+        "id": "nats-routing",
+        "hash": "6c7b04d944199d62630cd4193eb2da55b3de41edd18f57ce7a50797946f5e7a7"
+      },
+      {
+        "id": "valkey-expiry-pubsub",
+        "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a"
+      },
+      {
+        "id": "valkey-streams",
+        "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e"
+      },
+      {
+        "id": "valkey-transactions",
+        "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5"
+      }
+    ]
+  },
+  "budget": {
+    "prepareSeconds": 240,
+    "maxOutputTokens": 32000,
+    "maxModelCalls": 80,
+    "serviceTier": "default"
+  },
+  "tasks": [
+    {
+      "id": "nats-jetstream",
+      "hash": "366ab1003c21efc6fa4b81029017f1c641c7a04563918733c709737d261fb317",
+      "promptHash": "4c7b1c662d154b6b029e9904f47a6aa49c96b2eed72f06bda53bf6546613957a",
+      "scenarios": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention"
+        }
+      ]
+    },
+    {
+      "id": "nats-routing",
+      "hash": "6c7b04d944199d62630cd4193eb2da55b3de41edd18f57ce7a50797946f5e7a7",
+      "promptHash": "9f976952237d818d3dd0d815060f3bb77c8a1b6446ec064e9dcc5ad5f9c1baad",
+      "scenarios": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing"
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery"
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply"
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing"
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle"
+        }
+      ]
+    },
+    {
+      "id": "valkey-expiry-pubsub",
+      "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a",
+      "promptHash": "faf133c69be4f9af1edd80964d49e1ccefce002aa5221a2d5746f9bea8474e1a",
+      "scenarios": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state"
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency"
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing"
+        }
+      ]
+    },
+    {
+      "id": "valkey-streams",
+      "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e",
+      "promptHash": "cb9fb004e99e4c763b9fb359d7da56407fe93c8c6b5292b8171491d90b0cf30e",
+      "scenarios": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count"
+        }
+      ]
+    },
+    {
+      "id": "valkey-transactions",
+      "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5",
+      "promptHash": "08d8b7034f75a086abc8567ae1d41447bf4952d593a7d137df80aaf702e4d2cd",
+      "scenarios": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency"
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation"
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation"
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "arm": "agent"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "arm": "agent"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "arm": "agent"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "arm": "agent"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 3,
+      "arm": "agent"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 3,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 3,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 3,
+      "arm": "one-shot"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 3,
+      "arm": "edit-only"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 3,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 3,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 3,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 3,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 3,
+      "arm": "agent"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 3,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 3,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 3,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 3,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 3,
+      "arm": "agent"
+    }
+  ],
+  "id": "db6b513b944067842f7e52df607c580d19d3a7c272e526f2c7cf0643bca5940d"
+}

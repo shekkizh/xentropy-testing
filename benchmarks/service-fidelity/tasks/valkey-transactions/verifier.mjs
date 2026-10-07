@@ -1,8 +1,40 @@
 import assert from 'node:assert/strict';
-import { clients, keyPrefix, RespError, text } from '../../clients/resp.mjs';
+import { keyPrefix, RespError, text, nullBulk, nullArray } from '../../clients/resp.mjs';
+import { clients } from '../../clients/resp-contract.mjs';
 
 const scenario = (id, category, run) => ({ id, category, run });
 export const scenarios = [
+  scenario('transaction-lifecycle-errors-and-successful-watch-cleanup', 'transaction-errors', async context => {
+    const p = keyPrefix(context.seed, 'tx-lifecycle');
+    await clients(context, 2, async (a, b) => {
+      assert.equal(await a.call('sEt', p + 'a', 1), 'OK');
+      // Exercise each lifecycle error in its own transaction so one dirty flag
+      // cannot hide an implementation that fails to invalidate the other.
+      for (const forbidden of [['MULTI'], ['WATCH', p + 'b']]) {
+        assert.equal(await a.call('WaTcH', p + 'a', p + 'b'), 'OK');
+        assert.equal(await a.call('mUlTi'), 'OK');
+        const rejected = await a.error(...forbidden); assert.ok(rejected instanceof RespError); assert.match(rejected.message, /^ERR/);
+        assert.equal(await a.call('iNcR', p + 'a'), 'QUEUED');
+        const invalid = await a.error('eXeC'); assert.ok(invalid instanceof RespError); assert.match(invalid.message, /^EXECABORT/);
+        assert.equal(await a.call('GET', p + 'a'), '1');
+      }
+      await a.call('WATCH', p + 'a', p + 'b'); await a.call('MULTI'); await a.call('INCR', p + 'a');
+      assert.deepEqual(await a.call('EXEC'), [2]);
+      // Successful EXEC clears watches too, even when a second key was watched.
+      assert.equal(await b.call('SET', p + 'b', 'changed'), 'OK');
+      await a.call('MULTI'); await a.call('GET', p + 'a');
+      assert.deepEqual(await a.call('EXEC'), ['2']);
+      const discard = await a.error('DISCARD'); assert.ok(discard instanceof RespError); assert.match(discard.message, /^ERR/);
+      await a.call('WATCH', p + 'a', p + 'b');
+      assert.equal(await b.call('DEL', p + 'b', p + 'b', p + 'missing'), 1);
+      await a.call('MULTI'); await a.call('SET', p + 'a', 99);
+      assert.equal(await a.call('EXEC'), nullArray);
+      assert.equal(await a.call('GET', p + 'a'), '2');
+      assert.equal(await a.call('GET', p + 'missing'), nullBulk);
+      assert.equal(await a.call('pInG'), 'PONG');
+      assert.deepEqual(await a.command('PiNg', Buffer.from([0, 255, 13, 10])), Buffer.from([0, 255, 13, 10]));
+    });
+  }),
   scenario('watched-write-conflict-and-retry', 'optimistic-concurrency', async context => {
     const key = keyPrefix(context.seed, 'tx-conflict') + 'stock';
     const initial = 40 + Number.parseInt(key.slice(6, 12), 16) % 1000;
@@ -14,7 +46,7 @@ export const scenarios = [
       assert.equal(await a.call('MULTI'), 'OK');
       assert.equal(await a.call('INCR', key), 'QUEUED');
       assert.equal(await a.call('GET', key), 'QUEUED');
-      assert.equal(await a.call('EXEC'), null);
+      assert.equal(await a.call('EXEC'), nullArray);
       assert.equal(await b.call('GET', key), String(initial + 1));
       // A failed EXEC clears watches and transaction state, enabling a fresh retry.
       assert.equal(await a.call('MULTI'), 'OK');
@@ -36,7 +68,7 @@ export const scenarios = [
       assert.equal(await b.call('GET', p + 'credit'), '0');
       assert.deepEqual(await a.call('EXEC'), ['OK', 'OK', '6', '4']);
       assert.deepEqual(text(await b.pipeline([['GET', p + 'debit'], ['GET', p + 'credit']])), ['6', '4']);
-      assert.match((await a.call('EXEC')).message, /^ERR/);
+      assert.match((await a.error('EXEC')).message, /^ERR/);
     });
   }),
   scenario('queue-error-aborts-all-writes', 'transaction-errors', async context => {
@@ -44,10 +76,10 @@ export const scenarios = [
     await clients(context, 1, async a => {
       await a.call('SET', key, 7); await a.call('MULTI');
       assert.equal(await a.call('SET', key, 99), 'QUEUED');
-      const bad = await a.call('SET', key);
+      const bad = await a.error('SET', key);
       assert.ok(bad instanceof RespError); assert.match(bad.message, /^ERR/);
       assert.equal(await a.call('INCR', key), 'QUEUED');
-      const exec = await a.call('EXEC');
+      const exec = await a.error('EXEC');
       assert.ok(exec instanceof RespError); assert.match(exec.message, /^EXECABORT/);
       assert.equal(await a.call('GET', key), '7');
       assert.equal(await a.call('INCR', key), 8);
@@ -80,7 +112,7 @@ export const scenarios = [
       assert.equal(await a.call('GET', key), '1');
       await a.call('SET', key, 2);
       await b.call('MULTI'); await b.call('INCR', key);
-      assert.equal(await b.call('EXEC'), null);
+      assert.equal(await b.call('EXEC'), nullArray);
       await a.call('WATCH', key); await b.call('INCR', key);
       assert.equal(await a.call('UNWATCH'), 'OK');
       await a.call('MULTI'); await a.call('INCR', key);

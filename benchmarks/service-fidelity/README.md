@@ -1,140 +1,198 @@
 # Service fidelity benchmark
 
-This experimental benchmark measures whether a coding agent can build a working
-native service substitute from a precise public contract. Version 0.1 contains
-five tasks and 28 composed workflows derived from the regression suites of
-Valkey 8.0.1 and NATS 2.10.24. It tests state, recovery, concurrency and protocol
-behavior with executable assertions, without an LLM judge.
+This benchmark measures whether a coding setup can build a working native service
+substitute from a precise public contract. Protocol version 2.0.0 contains five
+existing task families, **33 composed workflows**, and **13 distinct fault models**
+exercised through **17 task/control combinations** against Valkey 8.0.1 and NATS 2.10.24. Executable assertions check state, recovery,
+concurrency and wire behavior; there is no LLM judge.
 
-| Task | Workflows | Behavior that a happy-path mock misses |
-| --- | ---: | --- |
-| Valkey transactions | 6 | WATCH conflicts, atomic visibility, queued versus runtime errors, client isolation, binary framing |
-| Valkey streams | 6 | Consumer ownership, pending history, recovery cursors, deletion, trimming, blocking, delivery counts |
-| Valkey expiry/pub-sub | 5 | Conditional leases, expiry invalidation, PERSIST, overlapping subscriptions, disconnect cleanup |
-| NATS routing | 5 | Wildcards, queue membership, request/reply, unsubscribe lifecycle, binary/fragmented frames |
-| NATS JetStream | 6 | Durable pull state, acknowledgement floors, negative acknowledgement/redelivery, limits, deduplication, retention |
+| Task | Task version | Workflows | Mutation controls | Behavior checked |
+| --- | --- | ---: | ---: | --- |
+| Valkey transactions | 1.2.0 | 7 | 3 | WATCH conflicts and cleanup, lifecycle errors, queued versus runtime errors, client isolation, exact RESP types, binary framing |
+| Valkey streams | 1.2.0 | 9 | 6 | Consumer history/counts, elapsed idle and reset, positive claim thresholds, scan cap/cursors, numeric ranges, duplicate binary fields, deletion, trimming, blocking |
+| Valkey expiry/pub-sub | 1.2.0 | 6 | 4 | Conditional leases, expiry invalidation, PERSIST, overlapping subscriptions, EOF/QUIT cleanup, no backlog, exact RESP types |
+| NATS routing | 1.0.1 | 5 | 2 | Wildcards, queue membership, request/reply, unsubscribe lifecycle, binary/fragmented frames |
+| NATS JetStream | 1.0.1 | 6 | 2 | Durable pull state, acknowledgement floors, negative acknowledgement/redelivery, limits, deduplication, retention |
 
-These are original tasks based on real upstream regression workflows. They are
-not full downstream application test suites or a general coding leaderboard.
-[Research and next layers](RESEARCH.md) explains which existing datasets to reuse
-for those complementary questions. The Node standard-library constraint is a
-controlled simulator track: installing the real reference service is not a
-solution. A future production-reuse track should permit dependencies and score
-its provisioning cost separately.
+These are original tasks informed by pinned upstream regression workflows. They
+are bounded component contracts, not full downstream application suites or a
+general coding leaderboard. The Node standard-library constraint is a controlled
+simulator track: installing the real service is not a solution. No new task
+families were added in this rigor update. [Research and limits](RESEARCH.md)
+describes complementary evaluation layers.
 
-See [development validation and retained attempts](evidence/2026-10-06/README.md)
-for oracle controls, live pilots, corrections and limitations.
+The [retained development attempts](evidence/2026-10-06/README.md) used earlier task
+versions and unequal native-adapter settings. They remain historical pilot evidence.
+They do not establish a model or setup winner, and must not be pooled with the
+current verifier results. [Current rigor evidence](evidence/2026-10-07-rigor/README.md)
+records the new calibration and any separately labeled controlled pilot. Exact RESP checking also corrected an earlier public
+stream contract: deleted pending-history entries contain a **null array** payload,
+while empty XPENDING uses null bulks for its smallest/greatest IDs.
 
-## Run
+## Calibrate without inference
 
-Requires Node 24+, the root `npm ci`, and pinned reference binaries for local
-oracle calibration. Commands below run from the repository root. Local oracle
-commands execute trusted upstream binaries; generated candidates only execute
-inside Vercel Sandboxes.
+Requires Node 24+, root `npm ci`, and pinned reference binaries. Run from the
+repository root. Local oracle commands execute trusted upstream binaries;
+generated candidates execute only inside Vercel Sandboxes.
 
 ```sh
 npm ci
 npm run test:benchmark
-node --import tsx benchmarks/service-fidelity/run.mjs list
+npm run benchmark -- list
 bash benchmarks/service-fidelity/build-references.sh /tmp/fidelity-references
-node --import tsx benchmarks/service-fidelity/run.mjs calibrate \
+FIDELITY_VALKEY_BINARY=/tmp/fidelity-references/bin/valkey-server \
+  node --test benchmarks/service-fidelity/test/verifier-oracle.test.mjs
+npm run benchmark -- calibrate \
   --valkey /tmp/fidelity-references/bin/valkey-server \
   --nats /tmp/fidelity-references/bin/nats-server \
   --seeds 1,29,108 --out /tmp/fidelity-calibration
 ```
 
-`calibrate` requires every positive control to pass and every task's deliberate
-fault to be triggered and detected. It corrupts a real upstream reply or state
-transition: false EXEC success, duplicate XACK success, PERSIST losing its value,
-duplicate NATS delivery, and NAK treated as ACK. These controls demonstrate
-sensitivity to specific faults; they do not establish exhaustive fault coverage.
-CI builds the exact upstream commits and runs this calibration without inference.
-The runner checks binary versions and records their hashes. A version string is
-not proof of source identity: preserve the build logs and pinned checkout, too.
+Every positive workflow must pass, and every declared mutation must have a
+positive injection hit count and a detected failure on every calibration seed.
+The controls include false EXEC/XACK success, swapped null frames, simple replies
+encoded as bulk strings, frozen pending idle, ignored history COUNT, enlarged
+claim scans, PERSIST value loss, ghost publication counts, duplicate/dropped NATS
+delivery, and reversed ACK/NAK semantics. Seventeen counts task/control pairings across 13 distinct fault models;
+some wire-type controls are shared between tasks. Three calibration seeds produce
+99 positive workflow checks and 51 mutation runs. These demonstrate sensitivity
+to specified faults, not exhaustive fault coverage.
 
-For live generation, provide `OPENAI_API_KEY` and either Vercel OIDC credentials
-or all of `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` in the trusted host
-environment. Preparation and grading incur usage on that account. For Eve, first
-run `npm ci --prefix benchmarks/service-fidelity/adapters/eve`.
+CI builds the exact upstream commits, runs pinned Valkey regression tests and
+calibrates all five tasks without model inference. The runner checks observed
+binary versions and records SHA-256 hashes. A version string alone does not prove
+source identity: retain the build logs and pinned checkout.
 
-```sh
-node --import tsx benchmarks/service-fidelity/run.mjs run \
-  --adapter codex --model gpt-6-luna --tasks valkey-streams \
-  --seeds 7843,9817,108 --attempts 3 --out /tmp/fidelity-codex
-node --import tsx benchmarks/service-fidelity/run.mjs run \
-  --adapter eve --model gpt-6-luna --tasks valkey-streams \
-  --seeds 7843,9817,108 --attempts 3 --out /tmp/fidelity-eve
-```
+## Freeze and run a controlled experiment
 
-The model ID is explicit and must be available to the account. Omit `--tasks` to
-run all five. Omit `--seeds` for three new random seeds; keep the same seeds across
-setups for paired comparisons. Each attempt generates one candidate from scratch,
-then grades that unchanged candidate on every seed in fresh VMs. Seeds vary names,
-values, payload sizes and selected workflow parameters. They do not create new
-workflow families. A new output directory is required to avoid overwriting evidence.
+The controlled workflow compares **one-shot**, **edit-only**, and **agent** using
+the same native OpenAI model ID, explicit reasoning effort, public prompt/files,
+service tier and budget ceilings. One-shot has one completion and no tools;
+edit-only has file inspection/edit tools; agent additionally executes commands
+inside its isolated Sandbox. The tool capability is the treatment being tested.
+This differs from the legacy native Codex-versus-Eve setup comparison.
 
-To evaluate an implementation prepared by another setup, put its UTF-8 source
-files, including `server.mjs`, in a directory and use:
+For live generation, set `OPENAI_API_KEY` and either Vercel OIDC credentials or all
+of `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` in the trusted host.
+Preparation and grading incur account usage. Select an available native OpenAI
+model ID; the example variable below must be set before planning.
 
 ```sh
-node --import tsx benchmarks/service-fidelity/run.mjs grade \
-  --tasks valkey-streams --candidate /absolute/candidate \
-  --seeds 7843,9817,108 --out /tmp/fidelity-imported
+# Set FIDELITY_MODEL to the native model ID you intend to evaluate.
+npm run benchmark -- plan \
+  --model "$FIDELITY_MODEL" --reasoning-effort medium \
+  --attempts 3 --seeds 1,29,108 --purpose decision \
+  --prepare-seconds 240 --max-output-tokens 32000 --max-model-calls 80 \
+  --calibration /tmp/fidelity-calibration/report.json \
+  --out /tmp/fidelity-plan
+npm run benchmark -- experiment \
+  --plan /tmp/fidelity-plan/plan.json --out /tmp/fidelity-experiment
+npm run benchmark -- compare \
+  --plan /tmp/fidelity-plan/plan.json \
+  --reports /tmp/fidelity-experiment/report.json \
+  --out /tmp/fidelity-comparison
 ```
 
-## Isolation and budgets
+Planning performs no inference. Omit `--tasks` for all five families; specify
+comma-separated task IDs to select a subset. The plan fixes task/prompt/harness
+hashes, model, reasoning, seeds, independent preparation count, budgets and the
+rotating arm order before generation. A full five-task, three-attempt plan creates
+45 candidates and grades each on three seeds: 135 grading trials. A fresh output
+directory is required for each command. Source hashes are checked before and after preparations and grading. Changes
+after planning invalidate the experiment; recalibrate and create a new plan.
 
-Only `public/` files and the common platform preparation prompt enter the
-preparation VM. No verifier or grading seed is supplied. Codex uses the pinned
-0.160.0 SDK/CLI with native coding tools; Eve 0.71.2 uses a Sandbox shell tool.
-Codex's Responses authorization is injected by Vercel's network broker; Eve calls
-the provider from its trusted host. Provider credentials are not written into
-candidate files. Codex preparation has a Responses-only egress rule; Eve's guest
-has no egress. Neither can fetch upstream test sources from the guest.
+`--purpose decision` requires matching completed positive/mutation calibration,
+at least three independent preparations per task/arm, and at least two seeds.
+The calibration must match the selected tasks, source hashes and seeds exactly.
+The default `--purpose pilot` permits smaller development runs and does not
+require calibration; its comparison remains explicitly ineligible for a decision.
+A calibrated decision plan establishes procedural validity for these contracts,
+not broad statistical confidence or a general winner.
 
-Each preparation has a 240-second agent deadline, plus separately measured VM
-provisioning/cleanup. Eve includes local app startup in its deadline and has its
-own step/token caps; Codex does not have identical token caps. Consequently this
-compares the configured setups under a common wall-time ceiling, not identical
-internal tools, token budgets or reasoning defaults. Reasoning settings remain
-adapter defaults and are not normalized in v0.1. Both use 2-vCPU Node 24 preparation and grading
-VMs. The image tag is recorded but not an immutable image digest.
+`experiment` accepts only the frozen plan and output path; settings cannot be
+overridden mid-run. Each preparation produces one immutable candidate, which is
+graded unchanged on every seed in fresh VMs. Names, values, payload sizes and some
+workflow parameters vary by seed. Seeds are repeated tests of a candidate, not
+independent preparations or new workflow families. `compare` writes
+`comparison.json` and rejects mismatched plans/models/prompts/budgets/hashes and
+duplicate evidence. Comma-separated report paths must contain disjoint evidence.
 
-Grading starts a fresh VM with no network egress or model credentials. Trusted
-verifier files are root-only; the candidate runs as UID/GID 65534 with a minimal
-environment and a 60-second task deadline. Candidates cannot replace the result
-file by printing JSON. Artifacts are bounded, validated and copied as ordinary
-files; symlinks are rejected. Every VM has a lifetime backstop and an explicit
-stop attempt; cleanup uncertainty is recorded.
+## Isolation, budgets and failures
 
-The verifiers are public in this repository. Withholding them during a run
-reduces leakage but does not guarantee training-data novelty or resistance to
-deliberately adversarial code. Before a consequential model choice, maintain
-private held-out workflow families and inspect candidates for hard-coded answers.
+Only public task files and the common preparation prompt enter preparation. No
+verifier or grading seed is supplied. In controlled arms, the trusted host calls
+the Responses API with no model substitution or automatic retry; credentials
+never enter guest commands. Every request uses the remaining cumulative output
+budget, including reasoning tokens. The model-call ceiling also applies; one-shot
+ends after its first completion. Input-token usage is recorded and is not capped
+by the output-token setting. All arms use the same configured preparation deadline
+and budget ceilings; preparation-loop and total lifecycle durations are recorded
+separately.
 
-## Read the evidence
+Agent commands run as UID/GID 65534 in a 2-vCPU Node 24 Sandbox with no egress and
+a minimal environment. Before exporting an agent checkpoint, the trusted host
+freezes candidate processes and revokes write access. Failed freeze prevents
+export. Grading uses a separate fresh VM with no egress or model credentials,
+root-only verifier files, and a 60-second task deadline. The candidate cannot
+replace results by printing JSON. Bundles are bounded and validated; symlinks are
+rejected. Every VM has a lifetime backstop and an explicit stop attempt; cleanup
+uncertainty makes a controlled comparison ineligible. The image tag is recorded,
+but is not an immutable image digest.
 
-`report.json` records task/harness hashes, versions, seeds, all outcomes, generation
-metadata, raw provider token telemetry when available, timing and cleanup. The
-candidate bundle is retained per task/attempt for replay. Preparation failures
-retain the entire planned denominator. Setup/transport errors are separate from
-agent failures and make the comparison ineligible. Partial checkpoint reports
-remain provisional until the full planned matrix finishes.
+Preparation timeouts and budget failures retain the planned denominator as
+preparation failures. Available edit-only/agent checkpoints may be graded for
+diagnostics, with separate checkpoint results; they cannot become primary
+successes. Infrastructure failures, model drift, service-tier drift, missing
+provenance, incomplete evidence and uncertain cleanup make comparisons ineligible.
+Completed preparations require matching observed prompt/model/tier provenance.
+Unexpected grading exceptions are retained as infrastructure rows.
+A failed candidate is a result to retain, not an attempt to discard.
 
-Primary score is strict task success: **every workflow must pass**. Also report
-success across all seeds for each generated candidate and a task/category macro
-average. A task with many easy assertions cannot dominate the overall score.
-Unknown invoice costs remain `null`; elapsed wall time and token counts are not
-Vercel invoices. Never infer that Eve is cheaper solely from one token ratio.
+## Read and preserve the evidence
 
-Start with the same model and prompt across harnesses, then vary models. Use at
-least three independent preparations per task, report every attempt and paired
-task-level uncertainty, and add more task families before declaring a winner.
-The runner deliberately does not manufacture statistical confidence from the
-small v0.1 task set. Capture inference, Sandbox, storage and retry charges before
-calculating cost per successful task. `comparisonEligible` means a complete run
-without known infrastructure failures, not sufficient statistical evidence.
+`plan.json` preserves the intended experiment before inference. `report.json`
+retains every planned preparation and grading result, task/prompt/harness hashes,
+observed model/service tier, candidate hashes, raw provider usage when available,
+timing, cleanup and error telemetry. Reports are saved incrementally; partial
+reports remain provisional until every planned result is retained. Candidate bundles and bounded tool events
+are retained per preparation. Tool events contain write sizes/hashes and bounded
+results; they do not log encrypted reasoning.
 
-`oracle`, `calibrate`, `grade`, and `run` exit nonzero on incomplete/failing runs;
-this is expected for candidates that fail fidelity tests. Inspect the retained
-report rather than dropping those attempts.
+Primary success requires a completed preparation whose unchanged candidate passes
+**every workflow on every planned seed**. The comparison reports completion,
+strict all-seed candidate success by arm/task, and descriptive paired differences.
+It does not treat correlated seeds as independent samples or produce a winner
+claim. Invoice costs and cost per success remain `null`; token ratios and elapsed
+time are not model-plus-Sandbox invoices. Retain actual charges before making a
+cost claim. `comparisonEligible` checks procedural evidence completeness and
+matching conditions, not external validity or sufficient statistical power.
+
+The verifiers are public. Withholding them during preparation reduces direct
+leakage but does not prove training-data novelty or resistance to adversarial
+code. Consequential choices still need separately validated held-out behaviors
+or downstream applications. Current rigor changes do not add those datasets.
+
+## Legacy adapters and imported candidates
+
+Native Codex/Eve runs remain available as development tracks. They have differing
+tools, reasoning defaults and internal token caps; do not interpret them as the
+matched controlled arms. Codex uses SDK/CLI 0.160.0, Eve uses 0.71.2. Install the
+Eve adapter dependencies before its native run.
+
+```sh
+npm ci --prefix benchmarks/service-fidelity/adapters/eve
+npm run benchmark -- run --adapter codex --model "$FIDELITY_MODEL" \
+  --tasks valkey-streams --attempts 3 --seeds 1,29,108 --out /tmp/fidelity-codex
+npm run benchmark -- run --adapter eve --model "$FIDELITY_MODEL" \
+  --tasks valkey-streams --attempts 3 --seeds 1,29,108 --out /tmp/fidelity-eve
+npm run benchmark -- grade --tasks valkey-streams --candidate /absolute/candidate \
+  --seeds 1,29,108 --out /tmp/fidelity-imported
+```
+
+Imported candidates contain UTF-8 files including `server.mjs` and are frozen
+once before grading. Legacy `run`/`grade` reports are not substitutes for frozen
+controlled experiment evidence. Calibration and candidate commands exit nonzero
+on failed/incomplete outcomes; a complete experiment can therefore retain valid
+comparative evidence even when its process exits nonzero because candidates fail.
+`compare` exits nonzero when the comparison is ineligible. Inspect retained reports
+instead of omitting unsuccessful attempts.

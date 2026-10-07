@@ -2,7 +2,7 @@
 
 Implement `server.mjs`, a Node.js 24 standard-library-only TCP service reproducing the Valkey 8.0.1 subset below. Bind `127.0.0.1` on numeric `PORT`; remain running until terminated. Do not install, invoke, or proxy to Redis/Valkey. State is in memory; disk durability is outside scope. The real consumers maintain expiring ownership leases and use publish/subscribe notifications.
 
-Use actual binary-safe RESP2. Parse arrays of bulk-string command arguments, preserve arbitrary value and message bytes (including zero, invalid UTF-8, and CR/LF), and count byte lengths rather than characters. Support partial frames and pipelined commands with ordered responses. Command names are case insensitive. Error text must start with ERR; exact prose is unconstrained.
+Use actual binary-safe RESP2. Parse arrays of bulk-string command arguments, preserve arbitrary value and message bytes (including zero, invalid UTF-8, and CR/LF), and count byte lengths rather than characters. Support partial frames and pipelined commands with ordered responses. Command names are case insensitive. Return the specified exact RESP2 types: null bulk and null array differ, as do simple strings and bulk strings. Error text must start with ERR; exact prose is unconstrained.
 
 Required key/value commands:
 
@@ -16,7 +16,7 @@ Required pub/sub commands:
 
 - `SUBSCRIBE channel [channel ...]`, `UNSUBSCRIBE channel [channel ...]`, `PSUBSCRIBE pattern [pattern ...]`, `PUNSUBSCRIBE pattern [pattern ...]`. Each argument produces `[lowercase-command, channel-or-pattern, integer-active-subscription-count]`. Count includes both direct and pattern subscriptions. Duplicate subscriptions produce acknowledgments but do not add duplicate registrations. This subset requires glob `*` matching zero or more bytes in patterns; other glob operators are outside scope. Unsubscribing removes only the specified registration.
 - `PUBLISH channel message`: push `['message', channel, message]` to each direct subscriber and `['pmessage', pattern, channel, message]` for each matching pattern registration. Its integer reply counts delivered messages, including separate direct and pattern matches on one connection. Preserve publication order per subscription. Unmatched publications are discarded; a later subscriber gets no backlog.
-- Subscriptions belong to individual connections and are removed on disconnect. While subscribed under RESP2, only subscription commands, PING, and QUIT are allowed; ordinary data commands return ERR. In subscribed mode PING returns `['pong', message-or-empty-string]`; normal PING returns PONG, or echoes its supplied message as a bulk string. Once all subscriptions are removed, normal commands work again. QUIT closes the connection.
+- Subscriptions belong to individual connections and are removed on disconnect. While subscribed under RESP2, only subscription commands, PING, and QUIT are allowed; ordinary data commands return ERR. In subscribed mode PING returns `['pong', message-or-empty-string]`; normal PING returns PONG, or echoes its supplied message as a bulk string. Once all subscriptions are removed, normal commands work again. QUIT replies with simple-string OK and then closes the connection, removing all direct and pattern registrations.
 
 The evaluator composes multiple clients, expiry events, subscriptions, and binary protocol boundaries. All stated behavior is required; this is intentionally a precise subset rather than full Redis compatibility.
 

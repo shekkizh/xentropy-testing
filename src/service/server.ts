@@ -49,7 +49,7 @@ function usageView(call: ServiceCall) {
     workspaceId: call.workspaceId, operation: call.operation,
     startedAt: call.startedAt, finishedAt: call.finishedAt ?? null, state: call.state,
     durationMs: call.durationMs ?? null, admittedCalls: 1,
-    inferenceUsage: null, charge: call.charge,
+    inferenceUsage: call.workspaceResult?.preparation?.usage ?? null, preparation: call.workspaceResult?.preparation ?? null, charge: call.charge,
     cleanup: (call.workspaceResult?.hosting ?? call.failureHosting)?.cleanup ?? null,
     sandboxName: (call.workspaceResult?.hosting ?? call.failureHosting)?.sandboxName ?? null, errorCode: call.error?.code ?? null };
 }
@@ -58,6 +58,8 @@ export async function createService(options: ServiceOptions) {
   const tariffs = modelCreditTariffs(options.modelCreditRates);
   const runRate = runCreditTariff(options.runCreditMicroUsd);
   const allowedModels = new Set(options.allowedModels ?? []);
+  const preparationKey = options.workspaces.preparationProvider === 'eve' ? options.workspaces.gatewayApiKey : options.workspaces.apiKey;
+  const provider = options.workspaces.preparationProvider === 'eve' ? 'eve' : 'codex-cli';
   const prepareRates = tariffs.filter(rate => allowedModels.has(rate.model));
   const pricing = creditPricing(prepareRates, runRate);
   const store = await ServiceStore.open(options.directory);
@@ -104,12 +106,12 @@ export async function createService(options: ServiceOptions) {
   });
   for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage']) app.options(path, async (_request, reply) => reply.code(204).send());
   app.get('/v1/plans', async () => planCatalog(prepareRates, runRate));
-  app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && options.workspaces.apiKey?.trim() && prepareRates.length)),
-    service: 'native-workspaces', auth: 'operator-issued-bearer', provider: 'codex-cli', sandboxProvider: 'vercel',
+  app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && preparationKey?.trim() && prepareRates.length)),
+    service: 'native-workspaces', auth: 'operator-issued-bearer', provider, sandboxProvider: 'vercel',
     isolation: 'per-workspace-microvm', persistentProcesses: false, billingActive: false,
     subscriptions: { free: 'available', paid: 'coming-soon' }, models: [...allowedModels], pricing, chargePolicy: CREDIT_CHARGE_POLICY, configurationOnly: true,
     storage: 'single-process-persistent-volume', limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
-    serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled && runRate), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && options.workspaces.apiKey?.trim()) && prepareRates.length > 0,
+    serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled && runRate), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && preparationKey?.trim()) && prepareRates.length > 0,
       execution: 'bounded-native-workflow', path: '/v1/workspaces', seconds: WORKSPACE_TIMEOUT_MS / 1000, cleanupSeconds: 30, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024,
       maxInstructionsBytes: 256 * 1024, requestBytes: WORKSPACE_BODY_BYTES, schemasRequired: false, publicPorts: false, persistentProcesses: false,
       persistentArtifacts: true, configurationOnly: true, modelRequiredFor: 'prepare', browserOrigins: [...browserOrigins] } }));
@@ -221,7 +223,7 @@ export async function createService(options: ServiceOptions) {
       if (!options.workspaces?.enabled) throw new ServiceError(503, 'hosting_disabled', 'Hosted service workspaces are not configured.');
       if (operation === 'prepare') {
         if (!options.workspaces.trustedPreparation) throw new ServiceError(503, 'preparation_disabled', 'The operator must enable trusted-code workspace preparation.');
-        if (!options.workspaces.apiKey?.trim()) throw new ServiceError(503, 'hosting_disabled', 'Hosted workspace model access is not configured.');
+        if (!preparationKey?.trim()) throw new ServiceError(503, 'hosting_disabled', 'Hosted workspace model access is not configured.');
         approvedModel(model!);
       }
       const workspace = workspaceFor(data.accounts.find(value => value.id === account.id)!, id);
@@ -246,7 +248,7 @@ export async function createService(options: ServiceOptions) {
       const spec = workspaceFor(store.snapshot().accounts.find(value => value.id === account.id)!, id).spec;
       controller.signal.throwIfAborted();
       const completed = await workspaceExecutor({ spec, operation, model, signal: controller.signal }, { ...options.workspaces!, timeoutMs: Math.min(options.workspaces?.timeoutMs ?? WORKSPACE_TIMEOUT_MS, WORKSPACE_TIMEOUT_MS) });
-      const scrub = (text: string) => options.workspaces?.apiKey ? text.replaceAll(options.workspaces.apiKey, '[redacted]') : text;
+      const scrub = (text: string) => [options.workspaces.apiKey, options.workspaces.gatewayApiKey, options.workspaces.sandboxCredentials?.token].reduce<string>((value, key) => key ? value.replaceAll(key, '[redacted]') : value, text);
       // The provider may finish cleanup after this request was cancelled. Retain
       // its terminal hosting evidence before checking the request outcome.
       failureHosting = { ...completed.hosting, sandboxName: scrub(completed.hosting.sandboxName) };
@@ -259,10 +261,10 @@ export async function createService(options: ServiceOptions) {
       const record: ServiceRecord = { id, name: savedSpec.name, instructions: savedSpec.instructions, command: [...savedSpec.command!],
         state: completed.record.state, output: scrub(completed.record.output), startedAt: call.call.startedAt, finishedAt: now().toISOString(),
         ...(typeof completed.record.error === 'string' ? { error: scrub(completed.record.error) } : {}) };
-      result = { record, spec: savedSpec, hosting: failureHosting };
+      result = { record, spec: savedSpec, hosting: failureHosting, ...(completed.preparation ? { preparation: completed.preparation } : {}) };
     } catch (error) {
       if (error instanceof HostedExecutionError && error.hosting) {
-        failureHosting = { ...error.hosting, sandboxName: options.workspaces.apiKey ? error.hosting.sandboxName.replaceAll(options.workspaces.apiKey, '[redacted]') : error.hosting.sandboxName };
+        failureHosting = { ...error.hosting, sandboxName: [options.workspaces.apiKey, options.workspaces.gatewayApiKey].reduce<string>((value, key) => key ? value.replaceAll(key, '[redacted]') : value, error.hosting.sandboxName) };
       }
       failure = controller.signal.aborted
         ? { status: 504, code: 'hosted_workspace_aborted', message: 'Hosted workspace execution was cancelled or reached its deadline.' }
@@ -298,7 +300,7 @@ export async function createService(options: ServiceOptions) {
     const creditRateVersion = request.body.creditRateVersion;
     if (creditRateVersion !== undefined && (typeof creditRateVersion !== 'string' || !/^[a-f0-9]{64}$/.test(creditRateVersion))) throw new ServiceError(400, 'invalid_credit_rate_version', 'Use the published 64-character credit rate version.');
     const selected = request.body.model;
-    if (operation === 'prepare' && (typeof selected !== 'string' || !selected.trim() || selected.length > 128 || /[\x00-\x1f]/.test(selected))) throw new ServiceError(400, 'invalid_model', 'Select a Codex-compatible model for preparation.');
+    if (operation === 'prepare' && (typeof selected !== 'string' || !selected.trim() || selected.length > 128 || /[\x00-\x1f]/.test(selected))) throw new ServiceError(400, 'invalid_model', 'Select an approved model for preparation.');
     const result = await tracked(request, tracking => executeWorkspace(request, request.params.id, operation, typeof selected === 'string' ? selected.trim() : undefined, tracking, creditRateVersion as string | undefined), WORKSPACE_TIMEOUT_MS);
     return reply.header('x-xentropy-call-id', result.callId).header('x-xentropy-replayed', String(result.replayed)).send(result);
   });

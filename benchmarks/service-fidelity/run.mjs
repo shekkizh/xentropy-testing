@@ -3,7 +3,7 @@ import { Sandbox } from '@vercel/sandbox';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, relative } from 'node:path';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ export function parseArgs(args) {
   if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) throw new Error('Attempts must be 1–10');
   const seeds = options.seeds?.split(',') ?? Array.from({ length: 3 }, () => randomBytes(8).toString('hex'));
   if (!seeds.length || seeds.length > 20 || new Set(seeds).size !== seeds.length || seeds.some(s => !/^[a-zA-Z0-9_-]{1,64}$/.test(s))) throw new Error('Use 1–20 unique alphanumeric seeds');
-  if (command === 'run' && (!['codex', 'eve', 'controlled'].includes(options.adapter) || !/^[a-zA-Z0-9_.:-]{1,128}$/.test(options.model ?? ''))) throw new Error('run requires --adapter codex|eve|controlled and an explicit native OpenAI --model ID');
+  if (command === 'run' && (!['codex', 'eve', 'controlled'].includes(options.adapter) || !validModel(options.adapter, options.model))) throw new Error('run requires --adapter codex|eve|controlled and an explicit model ID; only Eve supports Gateway provider/model IDs');
   if (command === 'run' && options.adapter === 'controlled' && (!ARMS.includes(options.arm) || !options['reasoning-effort'])) throw new Error('Controlled runs require --arm and --reasoning-effort');
   if (command === 'run' && options.adapter === 'controlled') {
     const ranges = [['prepare-seconds', 240, 30, 1800], ['max-output-tokens', 32000, 1024, 128000], ['max-model-calls', 80, 2, 100]];
@@ -40,6 +40,14 @@ export function parseArgs(args) {
   if (command === 'grade' && !options.candidate) throw new Error('grade requires --candidate directory');
   if (command !== 'list' && !options.out) throw new Error('Provide a new --out directory to preserve run evidence');
   return { command, ...options, attempts, seeds, taskIds: options.tasks?.split(',') };
+}
+
+export function validModel(adapter, model) {
+  if (typeof model !== 'string' || model.length > 128) return false;
+  return /^[a-zA-Z0-9_.:-]+$/.test(model) || (adapter === 'eve' && /^[a-zA-Z0-9_.:-]+\/[a-zA-Z0-9_.:-]+$/.test(model));
+}
+export function preparationCredential(adapter, model) {
+  return adapter === 'eve' && model.includes('/') ? 'AI_GATEWAY_API_KEY' : 'OPENAI_API_KEY';
 }
 
 export async function suiteFingerprint() {
@@ -239,7 +247,8 @@ export async function prepare(task, adapter, model, outDirectory, settings = {})
   const taskText = await readFile(join(task.directory, 'public/task.md'), 'utf8');
   const { workspacePreparationPrompt } = await import('../../src/platform/service-agent.ts');
   const prompt = workspacePreparationPrompt(taskText);
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY required');
+  const credential = preparationCredential(adapter, model);
+  if (!process.env[credential]) throw new Error(`${credential} required`);
   if (adapter === 'eve') await readFile(join(ROOT, 'adapters/eve/node_modules/eve/package.json'));
   let sandbox; const started = Date.now();
   const result = { state: 'failed', errorCode: 'preparation_infrastructure_failed', usage: null, model, adapter,
@@ -252,6 +261,7 @@ export async function prepare(task, adapter, model, outDirectory, settings = {})
     await sandboxCommand(sandbox.asUser('root'), 'mkdir', ['-p', '/candidate', '/agent'], '/', 30000);
     await sandboxCommand(sandbox.asUser('root'), 'chown', ['-R', '1000:1000', '/candidate', '/agent'], '/');
     await upload(sandbox, publicFiles, '/candidate');
+    if (adapter === 'eve') await sandboxCommand(sandbox.asUser('root'), 'chown', ['-R', '65534:65534', '/candidate'], '/');
     let evidence;
     if (adapter === 'codex') {
       await upload(sandbox, [
@@ -275,8 +285,24 @@ export async function prepare(task, adapter, model, outDirectory, settings = {})
     }
     if (!['completed', 'failed'].includes(evidence?.state) || evidence.model !== model) throw new Error('Invalid preparation evidence');
     Object.assign(result, { state: evidence.state, errorCode: evidence.errorCode ?? null, usage: evidence.usage ?? null,
-      observedModels: evidence.observedModels ?? null, toolCalls: evidence.toolCalls ?? null, agentDurationMs: evidence.durationMs });
-    if (result.state === 'completed') {
+      observedModels: evidence.observedModels ?? null, toolCalls: evidence.toolCalls ?? null, agentDurationMs: evidence.durationMs,
+      ...(evidence.traceArtifacts ? { traceArtifacts: { ...evidence.traceArtifacts, directory: relative(outDirectory, evidence.traceArtifacts.directory) } } : {}) });
+    if (adapter === 'eve') {
+      const root = sandbox.asUser('root');
+      await sandboxCommand(root, 'node', ['-e', freezeProgram], '/', 10000);
+      // Failed preparations retain a frozen diagnostic checkpoint without
+      // promoting its later fidelity result into primary completed-run success.
+      try {
+        await upload(root, [{ path: 'export.mjs', content: await readFile(join(ROOT, 'runtime/export.mjs'), 'utf8') }], '/root');
+        await sandboxCommand(root, 'node', ['/root/export.mjs'], '/', 10000);
+        result.bundle = validateBundle(await jsonFrom(root, '/tmp/candidate.json'));
+        result.bundleHash = digest(result.bundle);
+        result.artifactKind = result.state === 'completed' ? 'completed' : 'failed-preparation-checkpoint';
+      } catch {
+        result.artifactError = 'candidate_export_failed';
+        if (result.state === 'completed') { result.state = 'failed'; result.errorCode = 'candidate_export_failed'; }
+      }
+    } else if (result.state === 'completed') {
       await sandbox.writeFiles([{ path: '/tmp/export.mjs', content: Buffer.from(await readFile(join(ROOT, 'runtime/export.mjs'), 'utf8')) }]);
       await sandboxCommand(sandbox, 'node', ['/tmp/export.mjs'], '/candidate', 10000);
       result.bundle = validateBundle(await jsonFrom(sandbox, '/tmp/candidate.json'));

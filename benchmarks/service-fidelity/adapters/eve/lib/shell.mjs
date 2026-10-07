@@ -37,7 +37,7 @@ export async function executeShell(command, { env = process.env, connect, now = 
     const sandbox = await get({ name: env.FIDELITY_EVE_SANDBOX_NAME, ...credentials, signal });
     const commandRemaining = Number(env.FIDELITY_EVE_DEADLINE) - now();
     if (commandRemaining <= 0) throw new Error('timeout');
-    const result = await sandbox.runCommand({
+    const result = await sandbox.asUser('nobody').runCommand({
       cmd: 'sh', args: ['-lc', command], cwd: '/candidate',
       // Never copy process.env: the guest must not receive model or Vercel credentials.
       timeoutMs: Math.max(1, Math.min(60_000, Math.floor(commandRemaining))), signal,

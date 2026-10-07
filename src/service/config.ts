@@ -12,3 +12,12 @@ export function serviceSandboxAuthentication(env: NodeJS.ProcessEnv = process.en
   const sandboxAvailable = env.XENTROPY_HOSTED_SANDBOX === 'vercel' && Boolean(sandboxCredentials || oidc);
   return { sandboxCredentials, sandboxAvailable };
 }
+
+/** The service defaults to the benchmarked Eve/Gateway path; Codex remains explicit. */
+export function servicePreparationConfiguration(env: NodeJS.ProcessEnv = process.env) {
+  const preparationProvider = env.XENTROPY_SERVICE_AGENT ?? 'eve';
+  if (preparationProvider !== 'eve' && preparationProvider !== 'codex') throw new Error('XENTROPY_SERVICE_AGENT must be eve or codex.');
+  const model = preparationProvider === 'eve' ? (env.XENTROPY_EVE_MODEL ?? 'zai/glm-5.3-flash') : (env.CODEX_MODEL ?? '');
+  const allowedModels = (env.XENTROPY_SERVICE_MODELS ?? model).split(',').map(value => value.trim()).filter(Boolean);
+  return { preparationProvider: preparationProvider as 'eve' | 'codex', allowedModels, gatewayApiKey: env.AI_GATEWAY_API_KEY, apiKey: env.CODEX_API_KEY };
+}

@@ -12,18 +12,18 @@ npm run build
 node run.mjs /absolute/request.json /absolute/result.json
 ```
 
-The request contains exactly `prompt`, `model` (native OpenAI model ID, such as
-`gpt-6-luna`), `sandboxName`, and `timeoutMs`. Use the shared preparation prompt
-and task instructions as `prompt`. The launcher reads `OPENAI_API_KEY` and either
+The request contains exactly `prompt`, `model` (AI Gateway provider/model ID, such as
+`zai/glm-5.3-flash`, or native OpenAI ID such as `gpt-6-luna`), `sandboxName`, and `timeoutMs`. Use the shared preparation prompt
+and task instructions as `prompt`. The launcher reads `AI_GATEWAY_API_KEY` for provider/model IDs or `OPENAI_API_KEY` for native OpenAI IDs, and either
 `VERCEL_TOKEN` / `VERCEL_TEAM_ID` / `VERCEL_PROJECT_ID` or `VERCEL_OIDC_TOKEN` from
 its trusted process environment. Never put credentials in the request or guest.
 
-The agent uses `eve/models/openai`, `defaultTools: false`, and `tool: false`.
-`agent/tools/shell.ts` is its only tool. Each command executes `sh -lc` in
+Provider/model IDs use Eve's built-in AI Gateway integration; native OpenAI IDs use `eve/models/openai`. Gateway models use `reasoning: 'low'` to leave the bounded preparation budget available for implementation and real tests. General instructions describe the Node 24 environment and prioritize a running service and tiny smoke test before expanding tests. The agent sets `defaultTools: false`, and `tool: false`.
+`agent/tools/shell.ts` is its only tool. Each command executes `sh -lc` as the unprivileged `nobody` user in
 `/candidate`, lasts at most 60 seconds and no longer than the remaining deadline,
 and returns at most 12,000 characters from each output stream. Commands can read,
 write, and test in the isolated guest. The tool does not forward host environment
-variables. The supplied sandbox must already contain a writable `/candidate`,
+variables. The supplied sandbox must already contain `/candidate` writable by UID 65534,
 have no model/provider credentials, and contain no grading secrets or held-out
 tests. Its network policy and ultimate lifetime remain the benchmark's responsibility.
 
@@ -47,8 +47,7 @@ summary; the benchmark independently grades the generated service. Exit code is
 zero only for completion. Mocking environment settings are rejected explicitly.
 
 Each run copies trusted adapter sources into a private temporary directory,
-links installed dependencies, and removes raw Eve artifacts afterwards. Only
-the sanitized result is retained. Offline tests exercise validation, event
+links installed dependencies, exports sanitized event and viewer traces beside the result, and removes the temporary Eve runtime afterwards. The trace manifest records hashes and conversion losses; raw credentials are redacted before evidence leaves the runtime. Offline tests exercise validation, event
 accounting, shell isolation, deadlines, and result handling without model or
 Sandbox calls. Build and offline tests do not establish live capability or
 service fidelity.

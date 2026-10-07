@@ -3,6 +3,7 @@ import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exportEveTraces } from './lib/traces.mjs';
 import { failedResult, redactSummary, sanitizeUsage, validateRequest } from './lib/protocol.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -15,11 +16,11 @@ if (extra.length || !requestPath || !resultPath || !isAbsolute(requestPath) || !
 const started = performance.now();
 let result = failedResult();
 let runtime;
+let request;
 try {
-  let request;
   try { request = JSON.parse(await readFile(requestPath, 'utf8')); }
   catch { throw new Error('invalid_request'); }
-  result.model = typeof request?.model === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(request.model) ? request.model : null;
+  result.model = typeof request?.model === 'string' && /^[A-Za-z0-9/._:-]{1,200}$/.test(request.model) ? request.model : null;
   validateRequest(request);
   runtime = await mkdtemp(join(tmpdir(), 'fidelity-eve-'));
   for (const path of ['agent', 'evals', 'lib', 'package.json', 'tsconfig.json']) {
@@ -32,7 +33,7 @@ try {
   const env = Object.fromEntries([
     'PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL',
     'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
-    'OPENAI_API_KEY', 'VERCEL_TOKEN', 'VERCEL_TEAM_ID', 'VERCEL_PROJECT_ID', 'VERCEL_OIDC_TOKEN',
+    'OPENAI_API_KEY', 'AI_GATEWAY_API_KEY', 'VERCEL_TOKEN', 'VERCEL_TEAM_ID', 'VERCEL_PROJECT_ID', 'VERCEL_OIDC_TOKEN',
   ].filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]));
   Object.assign(env, {
     NODE_ENV: 'production', EVE_TELEMETRY_DISABLED: '1',
@@ -87,7 +88,15 @@ try {
   const allowed = ['mocking_forbidden', 'invalid_request', 'missing_model_credentials', 'missing_sandbox_credentials', 'launcher_failed'];
   result.errorCode = allowed.includes(error?.message) ? error.message : 'launcher_failed';
 } finally {
-  if (runtime) await rm(runtime, { recursive: true, force: true });
+  if (runtime) {
+    const evidence = resultPath.replace(/\.json$/, '') + '.traces';
+    try {
+      result.traceArtifacts = await exportEveTraces({ runtime, destination: evidence, request, measurement: result });
+    } catch (error) {
+      if (error.code !== 'ENOENT') { result.state = 'failed'; result.errorCode = 'trace_export_failed'; }
+    }
+    await rm(runtime, { recursive: true, force: true });
+  }
   result.durationMs = Math.round(performance.now() - started);
   await writeFile(resultPath, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
 }

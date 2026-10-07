@@ -70,12 +70,14 @@ test('shell connects to the existing sandbox, bounds output and does not forward
   const result = await executeShell('node --test', { env: shellEnv, now: () => 1000, connect: async getOptions => {
     assert.equal(getOptions.name, 'test-sandbox');
     assert.equal(getOptions.token, 'vercel-secret');
-    return { runCommand: async commandOptions => {
+    return { asUser: username => {
+      assert.equal(username, 'nobody');
+      return { runCommand: async commandOptions => {
       options = commandOptions;
       options.stdout.write('a'.repeat(15_000));
       options.stderr.write('diagnostic');
       return { exitCode: 1 };
-    } };
+    } }; } };
   } });
   assert.equal(options.cmd, 'sh');
   assert.deepEqual(options.args, ['-lc', 'node --test']);
@@ -90,8 +92,9 @@ test('shell connects to the existing sandbox, bounds output and does not forward
 
 test('shell respects the remaining deadline and sanitizes SDK errors', async () => {
   const shellEnv = { ...env, FIDELITY_EVE_SANDBOX_NAME: 'test-sandbox', FIDELITY_EVE_DEADLINE: '2500' };
-  const result = await executeShell('false', { env: shellEnv, now: () => 2000, connect: async () => ({
-    runCommand: async options => { assert.equal(options.timeoutMs, 500); throw new Error('Authorization: vercel-secret'); },
+  const result = await executeShell('false', { env: shellEnv, now: () => 2000, connect: async () => ({ asUser: username => {
+    assert.equal(username, 'nobody');
+    return { runCommand: async options => { assert.equal(options.timeoutMs, 500); throw new Error('Authorization: vercel-secret'); } }; },
   }) });
   assert.equal(result.errorCode, 'shell_execution_failed');
   assert.equal(JSON.stringify(result).includes('vercel-secret'), false);
@@ -117,4 +120,23 @@ test('launcher writes an explicit failed result without starting a model in test
     assert.equal(result.toolCalls, null);
     assert.equal(JSON.stringify(result).includes('secret'), false);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+
+test('Gateway model IDs require only Gateway model credentials and matching provenance', () => {
+  const gatewayRequest = { ...request, model: 'zai/glm-5.3-flash' };
+  const gatewayEnv = { ...env, OPENAI_API_KEY: undefined, AI_GATEWAY_API_KEY: 'gateway-secret' };
+  assert.equal(validateRequest(gatewayRequest, gatewayEnv), gatewayRequest);
+  assert.throws(() => validateRequest(gatewayRequest, env), /missing_model_credentials/);
+  assert.throws(() => validateRequest({ ...gatewayRequest, model: 'zai/glm/flash' }, gatewayEnv), /invalid_request/);
+  const events = [
+    { type: 'step.started', data: { modelId: gatewayRequest.model } },
+    { type: 'turn.completed', data: {} },
+  ];
+  const turn = { status: 'waiting', message: 'Done gateway-secret', toolCalls: [], inputRequests: [] };
+  const result = measureTurn({ model: gatewayRequest.model, events, turn, durationMs: 1 }, gatewayEnv);
+  assert.equal(result.state, 'completed');
+  assert.equal(result.summary, 'Done [REDACTED]');
+  const fallback = [{ type: 'step.started', data: { modelId: 'openai/gpt-6-luna' } }, events[1]];
+  assert.equal(measureTurn({ model: gatewayRequest.model, events: fallback, turn, durationMs: 1 }, gatewayEnv).errorCode, 'model_provenance_mismatch');
 });

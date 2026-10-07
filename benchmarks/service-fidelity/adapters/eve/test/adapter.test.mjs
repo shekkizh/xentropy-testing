@@ -67,7 +67,7 @@ test('deadline checkpoints retain completed-call token subtotals marked partial'
 test('shell connects to the existing sandbox, bounds output and does not forward credentials', async () => {
   let options;
   const shellEnv = { ...env, FIDELITY_EVE_SANDBOX_NAME: 'test-sandbox', FIDELITY_EVE_DEADLINE: '120000' };
-  const result = await executeShell('node --test', { env: shellEnv, now: () => 1000, connect: async getOptions => {
+  const result = await executeShell('node --test', { env: shellEnv, now: () => 1000, monotonicNow: () => 0, connect: async getOptions => {
     assert.equal(getOptions.name, 'test-sandbox');
     assert.equal(getOptions.token, 'vercel-secret');
     return { asUser: username => {
@@ -79,10 +79,11 @@ test('shell connects to the existing sandbox, bounds output and does not forward
       return { exitCode: 1 };
     } }; } };
   } });
-  assert.equal(options.cmd, 'sh');
-  assert.deepEqual(options.args, ['-lc', 'node --test']);
+  assert.equal(options.cmd, 'timeout');
+  assert.deepEqual(options.args.slice(0,5), ['--signal=TERM', '--kill-after=2s', '17s', 'node', '-e']);
+  assert.equal(options.args.at(-1), 'node --test');
   assert.equal(options.cwd, '/candidate');
-  assert.equal(options.timeoutMs, 60_000);
+  assert.equal(options.timeoutMs, 20_000);
   assert.equal(options.env, undefined);
   assert.equal(result.stdout.length, 12_000);
   assert.equal(result.stderr, 'diagnostic');
@@ -91,14 +92,14 @@ test('shell connects to the existing sandbox, bounds output and does not forward
 });
 
 test('shell respects the remaining deadline and sanitizes SDK errors', async () => {
-  const shellEnv = { ...env, FIDELITY_EVE_SANDBOX_NAME: 'test-sandbox', FIDELITY_EVE_DEADLINE: '2500' };
-  const result = await executeShell('false', { env: shellEnv, now: () => 2000, connect: async () => ({ asUser: username => {
+  const shellEnv = { ...env, FIDELITY_EVE_SANDBOX_NAME: 'test-sandbox', FIDELITY_EVE_DEADLINE: '47500' };
+  const result = await executeShell('false', { env: shellEnv, now: () => 2000, monotonicNow: () => 0, connect: async () => ({ asUser: username => {
     assert.equal(username, 'nobody');
     return { runCommand: async options => { assert.equal(options.timeoutMs, 500); throw new Error('Authorization: vercel-secret'); } }; },
   }) });
   assert.equal(result.errorCode, 'shell_execution_failed');
   assert.equal(JSON.stringify(result).includes('vercel-secret'), false);
-  const expired = await executeShell('false', { env: shellEnv, now: () => 3000,
+  const expired = await executeShell('false', { env: shellEnv, now: () => 48000,
     connect: async () => { throw new Error('must not connect'); } });
   assert.equal(expired.errorCode, 'timeout');
 });

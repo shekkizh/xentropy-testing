@@ -20,10 +20,17 @@ its trusted process environment. Never put credentials in the request or guest.
 
 Provider/model IDs use Eve's built-in AI Gateway integration; native OpenAI IDs use `eve/models/openai`. Gateway models use `reasoning: 'low'` to leave the bounded preparation budget available for implementation and real tests. General instructions describe the Node 24 environment and prioritize a running service and tiny smoke test before expanding tests. The agent sets `defaultTools: false`, and `tool: false`.
 `agent/tools/shell.ts` is its only tool. Each command executes `sh -lc` as the unprivileged `nobody` user in
-`/candidate`, lasts at most 60 seconds and no longer than the remaining deadline,
+`/candidate` through a Node supervisor and GNU `timeout`, with a 20-second total
+host budget covering connection, execution, and streamed output. The supervisor
+waits for stream closure even when a child leaves inherited pipes open; GNU
+`timeout` terminates the process group with TERM then KILL. An independent host
+abort bounds SDK operations that do not settle. Commands cannot consume the
+final 45-second response reserve. Each result reports trusted time remaining,
 and returns at most 12,000 characters from each output stream. Commands can read,
-write, and test in the isolated guest. The tool does not forward host environment
-variables. The supplied sandbox must already contain `/candidate` writable by UID 65534,
+write, and test in the isolated guest. A dynamic per-step tool resolver withdraws shell access when only the final
+45 seconds remain; the actual model must then produce its final summary.
+Commands and smoke tests must terminate their servers and wait for cleanup.
+The tool does not forward host environment variables. The supplied sandbox must already contain `/candidate` writable by UID 65534,
 have no model/provider credentials, and contain no grading secrets or held-out
 tests. Its network policy and ultimate lifetime remain the benchmark's responsibility.
 

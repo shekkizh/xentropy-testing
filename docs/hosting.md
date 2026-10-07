@@ -99,3 +99,18 @@ The next UTC month resets normally. Older component-ledger formats are rejected
 without changing files; use a new directory and accounts for those.
 After a crash, confirm no process owns a data directory before removing its lock.
 Restart marks interrupted operations indeterminate and never silently reruns them.
+
+## Release gate: Clerk session renewal
+
+The [2026-10-07 browser validation](evidence/clerk-browser-renewal-2026-10-07.json)
+passed real sign-in and initial authenticated workspace creation, but failed token
+renewal: Clerk's Frontend API returned HTTP 401 `signed_out`, including in a
+standalone official Clerk SDK page with no Xentropy code or CSP. The development
+browser credential was present and nonempty, and backend sessions remained active.
+The application correctly disconnected and cleared private workspace state.
+
+This is an unresolved live release gate. The Clerk integration PR remains
+unmerged despite passing automated checks. Retest session renewal and explicit
+sign-out with a correctly configured production Clerk instance before release;
+production keys alone are not yet proven to resolve the observed failure. No
+Clerk security setting was disabled to make the test pass.

@@ -1,0 +1,79 @@
+{
+  "date": "2026-10-07",
+  "releaseReady": false,
+  "blockingCheck": "Clerk browser session renewal",
+  "instanceEnvironment": "development",
+  "app": {
+    "appOrigin": "https://www.xentropy.tech",
+    "fixture": "local committed static files, only owned app origin intercepted",
+    "networkToClerk": "real configured development instance",
+    "officialTestingTokenUsed": true,
+    "passwordAndDeviceTrustSignIn": true,
+    "initialTokenIssued": true,
+    "sessionActiveAfter70Seconds": false,
+    "tokenRenewedAfter70Seconds": false,
+    "passed": false,
+    "failure": {
+      "name": "Error",
+      "message": "Clerk SDK session lost during token refresh"
+    },
+    "sessionActiveAtFailure": false,
+    "requests": [
+      {
+        "endpoint": "tokens",
+        "dbJwtQueryPresent": true,
+        "testingTokenQueryPresent": false,
+        "authHeaderPresent": false,
+        "cookieHeaderPresent": true
+      }
+    ],
+    "clerkFailures": [
+      {
+        "endpoint": "tokens",
+        "status": 401,
+        "codes": [
+          "signed_out"
+        ]
+      }
+    ],
+    "cspViolations": [],
+    "pageErrors": []
+  },
+  "standaloneClerk": {
+    "fixture": "Official vanilla Clerk quickstart, no Xentropy source or CSP",
+    "origin": "https://www.xentropy.tech",
+    "officialTestingTokenUsed": true,
+    "initialSignInAndTokenPassed": true,
+    "immediateForcedRefreshPassed": false,
+    "activeAfter70Seconds": false,
+    "tokenRenewedAfter70Seconds": false,
+    "passed": false,
+    "tokenRequestMetadata": [
+      {
+        "status": 401,
+        "codes": [
+          "signed_out"
+        ],
+        "dbJwtPresent": true,
+        "dbJwtNonempty": true,
+        "dbJwtChangedFromSuccessfulAuthentication": false,
+        "cookieHeaderPresent": true
+      }
+    ]
+  },
+  "observations": {
+    "initialBrowserConnectionAndWorkspaceCreateReadPassed": true,
+    "realClerkAuthenticatedEvePrepareRunPassed": true,
+    "backendSessionsStillActive": true,
+    "backendSessionRemainingLifetimeApproximatelyDays": 7,
+    "rejectedSessionClearsPrivateWorkspaceState": true,
+    "securitySettingsChanged": false,
+    "productionInstanceTested": false
+  },
+  "limits": [
+    "HTTPS origin was emulated with locally built files in a headless browser; this was not a public deployment.",
+    "The application used normal getToken() caching; the separate vanilla probe also explicitly attempted an immediate forced refresh.",
+    "Testing credentials were added by request interception; original request events precede this rewrite. No credential values are retained.",
+    "This reproduces without Xentropy source or CSP, but does not establish whether the root cause is the development instance, Clerk SDK, or browser test context. Production credentials are not proven to resolve it."
+  ]
+}

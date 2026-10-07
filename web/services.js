@@ -2,7 +2,7 @@
 const $ = selector => document.querySelector(selector);
 const storageKey = 'xentropy.service-draft.v2';
 const localIntake = () => !state.remote && (Boolean(state.runtime) || document.body?.dataset.runtime === 'local');
-const state = {runtime: null, records: [], selected: null, files: [], command: null, exported: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, localModel: null};
+const state = {runtime: null, records: [], selected: null, files: [], command: null, exported: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, localModel: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
 const validPath = path => typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/^[a-z]:/i.test(path) && !/[\\\x00-\x1f]/.test(path) && !path.split('/').some(part => !part || ['.', '..', '.git', '.codex'].includes(part.normalize('NFC').toLowerCase()));
@@ -208,6 +208,71 @@ function wireDropZone() {
   document.addEventListener('dragover', event => {if (isFileDrag(event)) event.preventDefault();});
   document.addEventListener('drop', event => {if (isFileDrag(event)) {event.preventDefault(); reset(); message('Drop files in the marked area, or use Add files.');}});
 }
+function sameClerkSession(remote) {
+  return Boolean(state.clerk?.session && state.clerk?.user && state.clerk.session.id === remote.sessionId && state.clerk.user.id === remote.userId);
+}
+function resetHostedSession() {
+  if (state.remote?.authentication !== 'clerk') return;
+  state.remote.controller?.abort();
+  resetConnectionRecords(); state.remote = null; state.busy = false; $('#available-models').replaceChildren();
+  $('#model').value = state.localModel ?? ''; state.localModel = null;
+  renderConnection(); renderRecords();
+  if (state.runtime) refreshRecords().catch(error => message(error.message, true));
+}
+function renderHostedAccount() {
+  $('#hosted-account').hidden = !state.authConfigured;
+  $('#hosted-credential-label').hidden = state.authConfigured;
+  $('#hosted-credential').required = !state.authConfigured;
+  $('#hosted-credential').disabled = state.authConfigured;
+  $('#hosted-credential-help').textContent = state.authConfigured ? 'Sign in to use hosted execution. Local execution and your browser draft remain available without an account.' : 'Use the origin and bearer credential provided by your operator. The credential stays in this tab’s memory and is cleared when you disconnect or reload.';
+  const signedIn = Boolean(state.clerk?.session && state.clerk?.user);
+  $('#hosted-auth-status').textContent = state.authError ?? (signedIn ? 'Signed in · hosted workspaces belong to your account.' : state.clerk ? 'Sign in or create an account for hosted execution.' : 'Loading account sign-in…');
+  $('#hosted-sign-in').hidden = $('#hosted-sign-up').hidden = signedIn;
+  $('#hosted-sign-in').disabled = $('#hosted-sign-up').disabled = !state.clerk || Boolean(state.authError);
+  $('#hosted-user-button').hidden = !signedIn;
+}
+function loadClerkScript(src, key) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script'); script.src = src; script.crossOrigin = 'anonymous'; script.async = true;
+    if (key) script.setAttribute('data-clerk-publishable-key', key);
+    const timer = setTimeout(() => reject(new Error('Account sign-in could not load. Reload to try again. Local execution remains available.')), 20000);
+    script.onload = () => {clearTimeout(timer); resolve();};
+    script.onerror = () => {clearTimeout(timer); reject(new Error('Account sign-in could not load. Reload to try again. Local execution remains available.'));};
+    document.head.append(script);
+  });
+}
+async function initializeHostedAuth() {
+  const key = $('meta[name="xentropy-clerk-publishable-key"]')?.content?.trim();
+  const origin = $('meta[name="xentropy-service-origin"]')?.content?.trim();
+  if (origin) {try {$('#hosted-origin').value = remoteOrigin(origin);} catch {message('The configured hosted runtime origin is invalid.', true);}}
+  if (!key) return;
+  state.authConfigured = true; state.authKey = key; renderConnection();
+  try {
+    if (!/^pk_(test|live)_[A-Za-z0-9+/=]+$/.test(key)) throw new Error('Account sign-in is not configured correctly.');
+    const decoded = atob(key.replace(/^pk_(test|live)_/, ''));
+    if (!decoded.endsWith('$')) throw new Error('Account sign-in is not configured correctly.');
+    const host = decoded.slice(0, -1);
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(host)) throw new Error('Account sign-in is not configured correctly.');
+    state.authIssuer = `https://${host}`;
+    await loadClerkScript(`${state.authIssuer}/npm/@clerk/ui@1/dist/ui.browser.js`);
+    await loadClerkScript(`${state.authIssuer}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, key);
+    await window.Clerk.load({ui: {ClerkUI: window.__internal_ClerkUICtor}, signInFallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href});
+    state.clerk = window.Clerk;
+    $('#hosted-sign-in').onclick = () => state.clerk.openSignIn();
+    $('#hosted-sign-up').onclick = () => state.clerk.openSignUp();
+    state.clerk.addListener(() => {
+      if (state.remote?.authentication === 'clerk' && !sameClerkSession(state.remote)) resetHostedSession();
+      const mounted = state.clerk.session && state.clerk.user ? `${state.clerk.user.id}:${state.clerk.session.id}` : null;
+      if (mounted !== state.mountedUser) {
+        if (state.mountedUser) state.clerk.unmountUserButton($('#hosted-user-button'));
+        state.mountedUser = mounted;
+        if (mounted) state.clerk.mountUserButton($('#hosted-user-button'));
+      }
+      renderConnection();
+    });
+    renderConnection();
+  } catch (error) {state.authError = error.message; renderConnection();}
+}
 function remoteOrigin(value) {
   let parsed; try {parsed = new URL(value.trim());} catch {throw new Error('Enter a valid hosted runtime origin.');}
   const loopback = ['127.0.0.1', 'localhost'].includes(parsed.hostname);
@@ -221,16 +286,32 @@ function remotePath(path) {
   return path.replace('/service-workspaces', '/v1/workspaces');
 }
 async function apiRequest(path, method = 'GET', body, options = {}, remote = state.remote) {
-  const token = remote?.token;
+  const epoch = state.epoch;
+  const assertCurrent = () => {
+    if (remote?.authentication === 'clerk' && (epoch !== state.epoch || !sameClerkSession(remote))) throw new Error('Your account session changed. Reconnect before using hosted execution.');
+  };
+  assertCurrent();
+  let token = remote?.token;
+  if (remote?.authentication === 'clerk') {
+    try {token = await state.clerk.session.getToken();}
+    catch {throw new Error('Your account session could not be refreshed. Sign in again or retry when connected.');}
+  }
+  assertCurrent();
+  if (remote?.authentication === 'clerk' && !token) {resetHostedSession(); throw new Error('Sign in again before using hosted execution.');}
   const url = remote ? new URL(remotePath(path), remote.origin).href : `/api${path}`;
+  const signals = [options.signal, remote?.controller?.signal].filter(Boolean);
+  const signal = signals.length ? AbortSignal.any(signals) : undefined;
   let response;
   try {
     response = await fetch(url, {method, credentials: remote ? 'omit' : 'same-origin', redirect: 'error',
       headers: {'content-type': 'application/json', ...(remote ? {authorization: `Bearer ${token}`} : {'x-xentropy-csrf': state.runtime?.csrf ?? ''}), ...(options.idempotencyKey ? {'idempotency-key': options.idempotencyKey} : {})},
-      ...(body === undefined ? {} : {body: JSON.stringify(body)}), ...(options.signal ? {signal: options.signal} : {})});
+      ...(body === undefined ? {} : {body: JSON.stringify(body)}), ...(signal ? {signal} : {})});
   } catch {throw new Error(remote ? 'Could not reach the hosted runtime. Check its availability and whether it permits this page’s origin.' : 'Could not reach the local runtime.');}
+  assertCurrent();
   let value; try {value = await response.json();} catch {throw new Error('The runtime returned an unreadable response.');}
+  assertCurrent();
   if (!response.ok) {
+    if (remote?.authentication === 'clerk' && response.status === 401) resetHostedSession();
     const reason = typeof value.error === 'string' ? value.error : value.error?.message ?? `Request failed (${response.status}).`;
     const error = new Error(token ? reason.replaceAll(token, '[credential removed]') : reason); error.status = response.status;
     if (typeof value.code === 'string') error.code = value.code;
@@ -316,7 +397,8 @@ function renderConnection() {
   $('#local-intake').hidden = !localIntake(); $('#local-directory').required = localIntake(); $('#remote-intake').hidden = localIntake();
   $('#hosted-connect-form').hidden = hosted; $('#hosted-connected').hidden = !hosted;
   $('#connection-summary').textContent = hosted ? 'Hosted runtime connected' : 'Connect hosted runtime';
-  $('#connect-hosted').disabled = state.busy || Boolean(state.operation);
+  $('#connect-hosted').disabled = state.busy || Boolean(state.operation) || (state.authConfigured && !state.clerk?.session);
+  renderHostedAccount();
   $('#disconnect-hosted').disabled = state.busy || Boolean(state.operation);
   $('#runtime-help').hidden = hosted || Boolean(state.runtime);
   $('#execution-title').textContent = hosted ? 'Hosted execution' : state.runtime ? 'Local execution' : 'Execution';
@@ -331,8 +413,19 @@ function renderConnection() {
   renderCredits();
 }
 async function connectHosted(origin, token) {
-  const remote = {origin: remoteOrigin(origin), token: token.trim(), capabilities: null};
-  if (!/^xent_s_[A-Za-z0-9_-]+$/.test(remote.token)) throw new Error('Enter the operator-issued service credential beginning xent_s_.');
+  const epoch = state.epoch;
+  const remote = {origin: remoteOrigin(origin), capabilities: null};
+  if (state.authConfigured) {
+    if (!state.clerk?.session || !state.clerk?.user) throw new Error('Sign in before connecting to hosted execution.');
+    remote.authentication = 'clerk'; remote.controller = new AbortController(); remote.userId = state.clerk.user.id; remote.sessionId = state.clerk.session.id;
+    const response = await fetch(new URL('/v1/capabilities', remote.origin).href, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(15000)});
+    const discovery = await response.json();
+    if (!response.ok || discovery.authentication?.mode !== 'clerk' || discovery.authentication.publishableKey !== state.authKey || discovery.authentication.issuer !== state.authIssuer) throw new Error('This runtime does not use this page’s Clerk account. Choose the configured hosted runtime.');
+    if (epoch !== state.epoch || !sameClerkSession(remote)) throw new Error('Your account session changed. Reconnect before using hosted execution.');
+  } else {
+    remote.token = token.trim();
+    if (!/^xent_s_[A-Za-z0-9_-]+$/.test(remote.token)) throw new Error('Enter the operator-issued service credential beginning xent_s_.');
+  }
   const [capabilities, subscription] = await Promise.all([
     apiRequest('/capabilities', 'GET', undefined, {}, remote),
     apiRequest('/subscription', 'GET', undefined, {}, remote).then(subscriptionBalance),
@@ -341,6 +434,7 @@ async function connectHosted(origin, token) {
   const records = await apiRequest('/service-workspaces', 'GET', undefined, {}, remote);
   if (!Array.isArray(records)) throw new Error('The hosted runtime returned an invalid workspace list.');
   records.forEach(responseRecord);
+  if (epoch !== state.epoch || (remote.authentication === 'clerk' && !sameClerkSession(remote))) throw new Error('The connection changed. Reconnect to continue.');
   if (!state.remote) state.localModel = $('#model').value;
   remote.capabilities = capabilities; remote.subscription = subscription; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
   setHostedModels(capabilities, false); $('#hosted-connection').open = true;
@@ -352,7 +446,7 @@ async function disconnectHosted() {
   resetConnectionRecords(); state.remote = null; $('#hosted-credential').value = ''; $('#available-models').replaceChildren();
   $('#model').value = state.localModel ?? ''; state.localModel = null;
   if (state.runtime) await refreshRecords();
-  renderConnection(); renderRecords(); message(uncertain ? 'Hosted credential cleared. The last operation may continue on the runtime; reconnect to check its status. Your draft remains on this device.' : 'Hosted credential cleared from this tab. Your draft remains on this device.');
+  renderConnection(); renderRecords(); message(uncertain ? 'Hosted runtime disconnected. The last operation may continue on the runtime; reconnect to check its status. Your draft remains on this device.' : 'Hosted runtime disconnected. Your draft remains on this device.');
 }
 function acceptExecution(value) {
   const record = responseRecord(value);
@@ -447,7 +541,9 @@ async function action(work) {
   finally {state.busy = false; renderRecords();}
 }
 async function refreshRecords() {
-  state.records = await request('/service-workspaces');
+  const epoch = state.epoch, records = await request('/service-workspaces');
+  if (epoch !== state.epoch) return;
+  state.records = records;
   if (!Array.isArray(state.records)) throw new Error('The runtime returned an invalid workspace list.');
   if (!state.records.some(record => record.id === state.selected)) state.selected = state.records[0]?.id ?? null;
   if (state.remote) await refreshHostedTerms();
@@ -524,6 +620,8 @@ function wire() {
 }
 async function initialize() {
   wire(); renderConnection();
+  // Authentication is optional for local execution and never blocks draft editing.
+  const auth = initializeHostedAuth();
   try {const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); if (saved) {const spec = normalizeSpec(saved); restoreDraft(spec); $('#draft-state').textContent = 'Draft restored on this device';}}
   catch {message('The saved browser draft could not be restored. Import an exported draft if you have one.', true);}
   renderDraft();
@@ -537,5 +635,6 @@ async function initialize() {
     } catch (error) {state.runtime = null; message(`Local runtime unavailable: ${error.message}`, true);}
   }
   renderConnection(); renderRecords();
+  await auth;
 }
 initialize().catch(error => message(error.message, true));

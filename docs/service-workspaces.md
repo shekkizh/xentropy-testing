@@ -105,9 +105,17 @@ report preparation and actual execution separately.
 
 ## Hosted execution
 
-On `/services`, expand **Connect hosted runtime**, enter the operator's HTTPS
-runtime origin and service credential, then connect. The credential stays in
-page memory; it is not saved with drafts, exports, URLs, or browser storage.
+On the remote `/services` page, sign in or create a Clerk account, enter the
+operator's deployed HTTPS runtime origin, then connect. Use the account menu to
+manage the profile or sign out. The browser requests a fresh Clerk session JWT
+for each API call and does not save tokens with drafts or exports. It checks the
+runtime's advertised Clerk instance before sending tokens, and clears account
+records when the signed-in user changes. No remote backend is currently deployed;
+see [hosting status and deployment](hosting.md).
+The built static page contains Clerk configuration. The `npm start` local page
+serves the local editor without Clerk; use the built remote page for Clerk-backed
+hosted connections. Its legacy operator-key connection form cannot authenticate
+to a Clerk-only backend.
 The runtime must allow the page's exact origin. Model choices and preparation
 availability come from its capabilities. The connection also displays remaining
 monthly credits and their reset time. Preparation may be disabled even when
@@ -127,7 +135,7 @@ dependency directories, and caches are not. Put dependency installation in the
 launch command so the next VM can reproduce the environment. Stop uncertainty is
 reported as `cleanup: "unconfirmed"`, not successful cleanup.
 
-Invited accounts have an active free subscription: $0/month, including $5 in
+Clerk users and invited legacy accounts have an active free subscription: $0/month, including $5 in
 simulation credits each UTC calendar month. Credits do not roll over, no card is
 required, and there is no automatic overage. Prepare reserves a fixed Xentropy
 credit price for the requested model; Run reserves a fixed price and uses no model.
@@ -152,8 +160,12 @@ from capabilities or plans. A stale quote returns 409 `credit_price_changed`
 before admission. The browser refreshes prices before each fresh operation and
 shows its returned charge. Recovery retains the original request and price version.
 Read the workspace during execution for its active state, or POST `cancel`.
-All routes use an account's operator-issued bearer credential. Another account
-cannot list or access its workspaces. `/v1/subscription` and `/v1/usage` expose
+Authenticated routes require `Authorization: Bearer SESSION_JWT` in Clerk mode.
+The backend verifies the signature, expiry, configured issuer, and exact authorized
+frontend origin (`azp`); it creates or retrieves the account by Clerk issuer and
+user ID. Email or display-name changes do not create another balance. Operator
+credentials are rejected in this mode. Deployments without Clerk retain the
+legacy operator-key mode. Another account cannot list or access its workspaces. `/v1/subscription` and `/v1/usage` expose
 the remaining monthly credits and per-operation credit charges. A completed
 idempotent replay returns the original
 operation's result, even if a later operation changed the workspace.
@@ -170,6 +182,10 @@ python3 xentropy_agent.py --remote export WORKSPACE_ID --output result.json
 
 `connect` reads `XENTROPY_SERVICE_TOKEN` or a hidden terminal prompt, verifies the
 account, and saves an owner-only, origin-bound credential outside the repository.
+For Clerk, provide a current session JWT from the signed-in application. It expires
+quickly and the helper cannot refresh it. Renew with a fresh token and `connect`
+for the same account; use a separate `--config` for another account or to migrate
+an old operator-key connection. A Clerk API secret is never a user credential.
 Each operation prints its recovery key before submission. On an unknown outcome,
 repeat that command with `--idempotency-key SAME_KEY`; the helper never retries
 automatically. For enabled preparation, use
@@ -188,6 +204,11 @@ through the deployment's secret/configuration store:
 | `XENTROPY_HOSTED_SANDBOX=vercel` | Select sandbox provider |
 | `XENTROPY_SERVICE_WORKSPACES=1` | Enable hosted generic execution |
 | `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` | Complete external-host Sandbox authentication; Vercel-hosted environments may instead use `VERCEL_OIDC_TOKEN` |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk instance for static UI and fallback backend publishable key |
+| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Matching backend Clerk instance; secret is server-only |
+| `XENTROPY_CLERK_AUTHORIZED_PARTIES` | Exact frontend origins accepted in Clerk session `azp`; defaults to browser origins |
+| `CLERK_JWT_KEY` | Optional Clerk public verification key for backend |
+| `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` | Optional static UI default for an actually deployed HTTPS backend |
 | `XENTROPY_SERVICE_BROWSER_ORIGINS` | Comma-separated exact HTTPS page origins; no wildcard |
 | `XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS=1` | Development-only permission to include HTTP loopback page origins |
 | `XENTROPY_SERVICE_DOMAINS` | Optional exact public outbound hostnames; npm/PyPI registries are already allowed |

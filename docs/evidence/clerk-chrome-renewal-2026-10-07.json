@@ -1,0 +1,321 @@
+{
+  "date": "2026-10-07",
+  "validation": "Real user Chrome through Computer Use, without request interception",
+  "clerkEnvironment": "development",
+  "clerkSdk": "Official ClerkJS 6 and UI 1 CDN",
+  "authentication": "Two disposable development users: first a server-issued sign-in ticket, then the actual Clerk email-code sign-in modal with explicitly approved public development test code. Real Clerk network traffic throughout.",
+  "dashboardInspection": {
+    "developmentMaximumSessionLifetimeDays": 7,
+    "developmentInactivityTimeoutEnabled": false,
+    "productionDnsConnected": true,
+    "configurationChanged": false
+  },
+  "standalone": {
+    "fixture": "Chrome without request interception",
+    "samples": [
+      {
+        "elapsedSeconds": 0,
+        "active": true,
+        "tokenIssued": true,
+        "tokenChanged": null,
+        "iat": 1791398675,
+        "exp": 1791398735
+      },
+      {
+        "elapsedSeconds": 35,
+        "active": true,
+        "tokenIssued": true,
+        "tokenChanged": false,
+        "iat": 1791398675,
+        "exp": 1791398735
+      },
+      {
+        "elapsedSeconds": 70,
+        "active": true,
+        "tokenIssued": true,
+        "tokenChanged": true,
+        "iat": 1791398719,
+        "exp": 1791398779
+      },
+      {
+        "elapsedSeconds": 105,
+        "active": true,
+        "tokenIssued": true,
+        "tokenChanged": true,
+        "iat": 1791398763,
+        "exp": 1791398823
+      },
+      {
+        "elapsedSeconds": 140,
+        "active": true,
+        "tokenIssued": true,
+        "tokenChanged": true,
+        "iat": 1791398807,
+        "exp": 1791398867
+      }
+    ]
+  },
+  "application": {
+    "fixture": "Unchanged built Xentropy app in real Chrome; diagnostic script added only by localhost test server",
+    "samples": [
+      {
+        "elapsedSeconds": 35,
+        "active": true,
+        "tokenIssued": true,
+        "changed": null,
+        "iat": 1791398848,
+        "exp": 1791398908
+      },
+      {
+        "elapsedSeconds": 70,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791398892,
+        "exp": 1791398952
+      },
+      {
+        "elapsedSeconds": 105,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791398936,
+        "exp": 1791398996
+      },
+      {
+        "elapsedSeconds": 140,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791398980,
+        "exp": 1791399040
+      }
+    ],
+    "apiRequests": [
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": false
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "POST",
+        "status": 201,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      }
+    ],
+    "sessionActive": true
+  },
+  "manualVerification": {
+    "remoteConnectPassed": true,
+    "workspaceCreationStatus": 201,
+    "authenticatedWorkspaceRefreshAfter70SecondsStatus": 200,
+    "authenticatedWorkspaceRefreshAfter140SecondsStatus": 200,
+    "profileMenuRendered": true,
+    "profileManagementModalRendered": true,
+    "explicitClerkMenuSignOutPassed": true,
+    "signedOutStateVerifiedAfterReturningToServices": true,
+    "workspaceDetailHiddenAfterSignOut": true,
+    "createAndConnectDisabledAfterSignOut": true,
+    "signOutRedirect": "Clerk navigated to localhost root; Chrome reported ERR_BLOCKED_BY_CLIENT. Returning to /services confirmed the session was signed out."
+  },
+  "integrationRenewalGate": "passed in real Chrome",
+  "priorFailureAssessment": "The earlier 401 signed_out result is confined to the prior headless fixtures in the observations collected so far. The same instance and SDK renewed normally in real Chrome. The exact reason for the different fixture behavior was not conclusively isolated.",
+  "limits": [
+    "Production Clerk keys and Vercel environment were not changed. This is integration verification against the configured development instance, not a production Clerk deployment test.",
+    "No persistent public execution backend was deployed."
+  ],
+  "security": "No security settings, token expiry, signature verification, or authorized-party restrictions were weakened; no credential values retained in this report.",
+  "cleanup": {
+    "developmentTestUserRemoved": true,
+    "fixtureIdentityRemoved": true,
+    "diagnosticTabClosed": true,
+    "localhostFrontendStopped": true,
+    "userDashboardPreserved": true
+  },
+  "emailCodeApplication": {
+    "fixture": "Unchanged built Xentropy app in real Chrome; diagnostic script added only by localhost test server",
+    "samples": [
+      {
+        "elapsedSeconds": 35,
+        "active": true,
+        "tokenIssued": true,
+        "changed": null,
+        "iat": 1791399674,
+        "exp": 1791399734
+      },
+      {
+        "elapsedSeconds": 70,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791399719,
+        "exp": 1791399779
+      },
+      {
+        "elapsedSeconds": 105,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791399762,
+        "exp": 1791399822
+      },
+      {
+        "elapsedSeconds": 140,
+        "active": true,
+        "tokenIssued": true,
+        "changed": true,
+        "iat": 1791399807,
+        "exp": 1791399867
+      },
+      {
+        "elapsedSeconds": 175,
+        "active": true,
+        "tokenIssued": true,
+        "changed": false,
+        "iat": 1791399807,
+        "exp": 1791399867
+      }
+    ],
+    "apiRequests": [
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": false
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "POST",
+        "status": 201,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/workspaces",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/capabilities",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      },
+      {
+        "path": "/v1/subscription",
+        "method": "GET",
+        "status": 200,
+        "authenticated": true
+      }
+    ],
+    "sessionActive": true
+  },
+  "emailCodeManualVerification": {
+    "normalEmailCodeModalSignInPassed": true,
+    "explicitUserApprovalForDevelopmentTestCode": true,
+    "workspaceCreationStatus": 201,
+    "authenticatedWorkspaceRefreshAfter70SecondsStatus": 200,
+    "authenticatedWorkspaceRefreshAfter140SecondsStatus": 200,
+    "profileManagementModalRendered": true,
+    "explicitClerkMenuSignOutPassed": true,
+    "signedOutStateVerifiedAfterReturningToServices": true,
+    "workspaceDetailHiddenAfterSignOut": true,
+    "createAndConnectDisabledAfterSignOut": true,
+    "disposableDevelopmentUserRemoved": true,
+    "identityFileRemoved": true,
+    "diagnosticTabClosed": true,
+    "localhostFrontendStopped": true
+  }
+}

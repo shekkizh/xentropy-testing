@@ -199,12 +199,58 @@ class AgentHelperTests(unittest.TestCase):
                 client.request("/api/service-workspaces", "POST", {"files": "x" * (16 * 1024 * 1024)})
         request.assert_not_called()
 
+    def test_clerk_connect_renews_same_account_session_without_exposing_it(self):
+        first, second = "header.payload.signature", "header.renewed.signature"
+        def request(client, path, *args, **kwargs):
+            self.calls.append((path, client.token))
+            if path == "/v1/capabilities":
+                return {"serviceWorkspaces": {"available": True}, "authentication": {"mode": "clerk"}}
+            return {"accountId": "clerk-account"}
+        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": first}):
+            self.assertEqual(self.invoke("--remote", "--base-url", "https://runtime.example.com", "connect"), 0)
+        saved = agent.read_config(self.config)
+        self.assertEqual(saved["authentication"], "clerk")
+        self.assertEqual(saved["token"], first)
+        self.assertIn("No automatic refresh", self.stdout.getvalue())
+        with patch.object(agent.Client, "request", request), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": second}):
+            self.assertEqual(self.invoke("--remote", "connect"), 0)
+        self.assertEqual(agent.read_config(self.config)["token"], second)
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertNotIn(first, self.stdout.getvalue())
+        self.assertNotIn(second, self.stdout.getvalue())
+        original = self.config.read_bytes()
+        with patch.object(agent.Client, "request", return_value={"accountId": "other-user"}), patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": first}):
+            with self.assertRaisesRegex(agent.ClientError, "different or unverified account"):
+                self.invoke("--remote", "connect")
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_clerk_connect_rejects_operator_keys_and_unverified_tokens_without_fallback(self):
+        for token in ("xent_s_legacy", "sk_test_private", "header.payload.", "a.b.c\nInjected: header"):
+            with self.subTest(token=token), patch.object(agent.Client, "request", return_value={"serviceWorkspaces": {"available": True}, "authentication": {"mode": "clerk"}}) as request, patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": token}):
+                with self.assertRaisesRegex(agent.ClientError, "current Clerk session JWT"):
+                    self.invoke("--remote", "--base-url", "https://runtime.example.com", "connect")
+                request.assert_called_once_with("/v1/capabilities")
+                self.assertFalse(self.config.exists())
+        with patch.object(agent.Client, "request", side_effect=[{"serviceWorkspaces": {"available": True}, "authentication": {"mode": "clerk"}}, agent.ClientError("Runtime HTTP 401: rejected")]) as request, patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": "header.payload.signature"}):
+            with self.assertRaisesRegex(agent.ClientError, "401"):
+                self.invoke("--remote", "--base-url", "https://runtime.example.com", "connect")
+            self.assertEqual(request.call_count, 2)
+            self.assertFalse(self.config.exists())
+
+    def test_clerk_expired_session_gives_renewal_instructions_without_retry(self):
+        client = agent.Client("https://runtime.example.com", "header.payload.signature")
+        error = agent.urllib.error.HTTPError(client.origin, 401, "Unauthorized", {}, io.BytesIO(b'{"error":"unauthorized"}'))
+        with patch.object(client.opener, "open", side_effect=error) as request:
+            with self.assertRaisesRegex(agent.ClientError, "Clerk session expired.*cannot refresh.*recovery key"):
+                client.request("/v1/workspaces")
+            request.assert_called_once()
+
     def test_managed_connect_verifies_account_and_stores_origin_bound_private_key(self):
         token = "xent_s_managed-secret"
         def request(client, path, *args, **kwargs):
             self.calls.append((path, client.token))
             if path == "/v1/capabilities":
-                return {"serviceWorkspaces": {"available": True}}
+                return {"serviceWorkspaces": {"available": True}, "authentication": {"mode": "operator-issued-bearer"}}
             self.assertEqual(path, "/v1/subscription")
             self.assertEqual(client.token, token)
             return {"accountId": "account-1"}

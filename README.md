@@ -28,11 +28,14 @@ Set `CODEX_MODEL` to suggest a preparation model. Run uses no model.
 
 Local execution runs trusted code on this machine. Local preparation uses the
 machine's Codex CLI authentication in an isolated temporary Codex home. The
-platform does not maintain a second browser account-login flow.
+local platform does not use Clerk; remote accounts sign in separately.
 
 ## Remote execution
 
-The same setup page connects to an operator-provided HTTPS runtime. Remote setup
+The remote workspace page supports Clerk sign-in, account creation, profile
+management, and sign-out. It connects to an operator-provided HTTPS runtime with
+verified short-lived session tokens. Each Clerk user has a separate persisted
+account, workspace history, and credit balance. Remote setup
 accepts drag-and-drop files and folders of any regular file type, preserving bytes.
 It uploads instructions and files and runs the service and native client together in a fresh
 Vercel Sandbox. Files and output persist; VM processes do not. Hosted execution
@@ -40,12 +43,14 @@ is bounded to four minutes, with no persistent public service ports.
 
 See [workspace setup and API](docs/service-workspaces.md),
 [operator deployment](docs/hosting.md), [account setup](docs/sandbox-service.md),
-and [architecture](docs/architecture.md). Deployment and operator credentials
-are required; building this repository does not create a public execution API.
+and [architecture](docs/architecture.md). The Vercel site is static: Clerk and Gateway
+keys are configured, but no persistent execution backend or default runtime origin
+is deployed yet. Building this repository does not create that API. Production
+sign-in also needs a production Clerk instance; the current keys are development keys.
 
 ## Free hosted subscription
 
-Invited accounts have an active **free subscription: $0/month, including $5 in
+Clerk users and invited legacy accounts have an active **free subscription: $0/month, including $5 in
 simulation credits each month**. No card is required and there is no automatic
 overage. Credits reset each UTC calendar month without rollover; execution pauses
 when the next operation exceeds the remaining balance.

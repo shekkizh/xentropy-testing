@@ -34,7 +34,13 @@ python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN discover
 python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN connect
 ```
 
-Connect accepts `XENTROPY_SERVICE_TOKEN` or a hidden interactive prompt. Keep
+Connect accepts `XENTROPY_SERVICE_TOKEN` or a hidden interactive prompt. In Clerk
+mode, use a current session JWT obtained by the user through the signed-in
+application; never request their Clerk secret key or account password. Session
+JWTs expire quickly. The helper saves one but cannot refresh it; obtain a fresh
+token and run `connect` again for the same account when rejected. It does not
+provide a browser login or long-lived agent credential. Deployments without Clerk
+retain operator-issued keys. Use a new `--config` when changing auth modes. Keep
 credentials out of context, repositories, and output. Helper configs are private,
 origin-bound files: `~/.config/xentropy/agent.json` locally and
 `~/.config/xentropy/service-agent.json` remotely. Use `--config` for another account.

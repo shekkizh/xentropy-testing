@@ -56,6 +56,11 @@ def base_url(value):
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, "", "", ""))
 
 
+def session_token(value):
+    # Syntax only; the runtime verifies signature, expiry, issuer and authorized party.
+    return isinstance(value, str) and len(value) <= 32760 and bool(re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", value))
+
+
 def redact(value):
     text = str(value)
     for secret in sorted(SECRETS, key=len, reverse=True):
@@ -109,6 +114,8 @@ class Client:
                 message = json.loads(error.read(8192)).get("error", error.reason)
             except (ValueError, AttributeError):
                 message = error.reason
+            if error.code == 401 and managed and session_token(self.token):
+                raise ClientError("Runtime HTTP 401: Clerk session expired or was rejected. Obtain a fresh session token from the signed-in application, set XENTROPY_SERVICE_TOKEN securely, and run connect again. The helper cannot refresh Clerk sessions; retain any operation recovery key.") from None
             raise ClientError("Runtime HTTP %s: %s" % (error.code, message)) from None
         except (urllib.error.URLError, TimeoutError) as error:
             raise ClientError("Cannot reach runtime: %s. A submitted mutation may have an unknown outcome; do not retry it automatically." % error) from None
@@ -127,7 +134,8 @@ def read_config(path):
     if not isinstance(config, dict) or config.get("format") != 1 or not isinstance(config.get("remote"), bool):
         raise ClientError("Unsupported credential file. Register/connect using a new --config path.")
     prefix = "xent_s_" if config["remote"] else "xen_"
-    if not str(config.get("token", "")).startswith(prefix):
+    clerk = config["remote"] and config.get("authentication") == "clerk"
+    if (clerk and not session_token(config.get("token"))) or (not clerk and not str(config.get("token", "")).startswith(prefix)):
         raise ClientError("Invalid agent credential file.")
     SECRETS.add(config["token"])
     config["base_url"] = base_url(config["base_url"])
@@ -244,7 +252,7 @@ def parser():
     result.add_argument("--config", type=Path, help="Credential path outside the repository; hosted and local defaults are separate")
     sub = result.add_subparsers(dest="command", required=True)
     sub.add_parser("discover", help="Read public runtime discovery")
-    sub.add_parser("connect", help="Save an operator-issued managed service credential from the environment or hidden prompt")
+    sub.add_parser("connect", help="Verify and save a Clerk session token or legacy service credential from the environment or hidden prompt")
     registration = sub.add_parser("register", help="Register with the local runtime")
     registration.add_argument("--name", required=True)
     sub.add_parser("profile", help="Read current agent identity and runtime capabilities")
@@ -335,17 +343,23 @@ def service_main(args, client, remote=False):
 def managed_main(args, path, config, client):
     if args.command == "connect":
         token = os.environ.get("XENTROPY_SERVICE_TOKEN", "").strip()
+        mode = (config or {}).get("authentication", "service")
         if config and not token:
             try:
                 subscription = client.request("/v1/subscription")
             except ClientError as error:
                 if str(error).startswith("Runtime HTTP 401:"):
-                    raise ClientError("The saved service credential was rejected. Set XENTROPY_SERVICE_TOKEN securely to its replacement and run connect again, or use a separate --config file for another account.") from None
+                    raise ClientError("The saved service credential or Clerk session was rejected or expired. Set XENTROPY_SERVICE_TOKEN securely to a fresh session token or replacement credential and run connect again, or use a separate --config file for another account.") from None
                 raise
             emit({"connected": True, "subscription": subscription, "credential_file": str(path)})
             return 0
         if not config:
             capabilities = Client(client.origin).request("/v1/capabilities")
+            mode = capabilities.get("authentication", {}).get("mode", "service")
+            if mode == "operator-issued-bearer":
+                mode = "service"
+            if mode not in ("clerk", "service"):
+                raise ClientError("Unsupported runtime authentication mode.")
             if not capabilities.get("serviceWorkspaces", {}).get("available"):
                 raise ClientError("This managed runtime has not enabled hosted service workspaces.")
         if not token:
@@ -354,20 +368,26 @@ def managed_main(args, path, config, client):
             with warnings.catch_warnings():
                 warnings.simplefilter("error", getpass.GetPassWarning)
                 try:
-                    token = getpass.getpass("Xentropy service credential: ").strip()
+                    token = getpass.getpass("Clerk session token: " if mode == "clerk" else "Xentropy service credential: ").strip()
                 except getpass.GetPassWarning:
                     raise ClientError("This terminal cannot hide input. Use a secure XENTROPY_SERVICE_TOKEN environment.") from None
-        if not re.fullmatch(r"xent_s_[A-Za-z0-9_-]+", token):
-            raise ClientError("Use an operator-issued managed service credential.")
+        if mode == "clerk":
+            if not session_token(token):
+                raise ClientError("Use a current Clerk session JWT from the signed-in application, not a Clerk API key or operator credential.")
+        elif not re.fullmatch(r"xent_s_[A-Za-z0-9_-]+", token):
+            raise ClientError("Use an operator-issued managed service credential. Clerk runtimes require a separate --config file.")
         subscription = Client(client.origin, token).request("/v1/subscription")
         account_id = subscription.get("accountId")
         if not isinstance(account_id, str) or not account_id:
             raise ClientError("The managed runtime did not return a valid account identity.")
         if config and config.get("account_id") != account_id:
             raise ClientError("The replacement credential belongs to a different or unverified account. Use a separate --config file; the saved credential was not changed.")
-        value = {**(config or {}), "base_url": client.origin, "remote": True, "format": 1, "token": token, "account_id": account_id}
+        value = {**(config or {}), "base_url": client.origin, "remote": True, "format": 1, "token": token, "account_id": account_id, "authentication": mode}
         (renew_private if config else write_private)(path, value)
-        emit({"connected": True, "account_id": account_id, "credential_file": str(path)})
+        result = {"connected": True, "account_id": account_id, "credential_file": str(path)}
+        if mode == "clerk":
+            result["session"] = "Short-lived Clerk session; obtain a fresh token and run connect again when it expires. No automatic refresh."
+        emit(result)
         return 0
     if not config:
         raise ClientError("No managed service credential. Run --remote --base-url ORIGIN connect first.")

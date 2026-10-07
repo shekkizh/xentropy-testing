@@ -27,8 +27,24 @@ until terminal. States: draft, preparing, ready, running, passed, failed, cancel
 
 ## Remote
 
-Use the operator's HTTPS origin and `Authorization: Bearer xent_s_...`. Public
-`GET /v1/capabilities` reports configuration and approved preparation models.
+Use the deployed backend's HTTPS origin. Public `GET /v1/capabilities` reports
+configuration, approved models, and `authentication`. In Clerk mode it advertises
+`{mode: "clerk", publishableKey, issuer}` and `auth: "clerk-session"`. Send
+`Authorization: Bearer SESSION_JWT` from the matching signed-in Clerk application.
+The backend verifies issuer, authorized party, signature and expiry, then resolves
+one durable account per issuer/user. It rejects operator keys in Clerk mode.
+Without Clerk, the legacy mode advertises `operator-issued-bearer` and accepts
+`Authorization: Bearer xent_s_...`. Never send tokens to an unverified origin.
+
+The signed-in application's Clerk SDK can obtain its current session token with
+[`session.getToken()`](https://clerk.com/docs/js-frontend/reference/objects/session).
+Supply the result through a secure environment or the helper's hidden prompt;
+never include it in chat, source, command arguments, or shared output.
+Clerk sessions expire quickly; the Python helper does not refresh them. Renew the
+saved JWT with `XENTROPY_SERVICE_TOKEN` and `connect` for the same account. A Clerk
+API secret is not a session token. Use a separate config to change accounts or
+switch from an operator credential. Failed authentication never triggers a legacy
+fallback or automatic mutation retry.
 Authenticated `/v1/subscription` and `/v1/usage` provide account status and operations.
 
 Workspace routes use `/v1/workspaces`. Remote creation accepts

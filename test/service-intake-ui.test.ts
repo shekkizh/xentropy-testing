@@ -13,12 +13,12 @@ function intake(overrides: Record<string, unknown> = {}) {
   };
   const context = vm.createContext({
     document: { querySelector: element, createElement: () => ({ setAttribute() {}, append() {} }), addEventListener() {} },
-    localStorage: { setItem() {} }, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {}, URL, AbortSignal, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
+    localStorage: { setItem() {} }, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {}, URL, AbortSignal, AbortController, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
   });
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, localIntake, pathDrop, renderCredits, refreshSubscription, refreshRecords};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, localIntake, pathDrop, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection};', context);
   return { ...context.intake, element };
 }
 const spec = (files: unknown[]) => ({ name: 'Native service', instructions: 'Preserve its native protocol.', files });
@@ -485,5 +485,74 @@ test('unknown server failures remain ambiguous and retain their original admissi
     assert.equal(subject.state.attempt.body.creditRateVersion, 'a'.repeat(64));
     assert.equal(subject.element('#recover-request').hidden, false);
     await subject.executeWorkspace('run'); assert.equal(posts, 1, 'An uncertain request cannot start a fresh operation.');
+  }
+});
+
+
+const browserClerkKey = `pk_test_${Buffer.from('accounts.example.test$').toString('base64')}`;
+function clerkSession(subject: any, user = 'user-a', session = 'session-a') {
+  let tokens = 0;
+  subject.state.authConfigured = true; subject.state.authKey = browserClerkKey; subject.state.authIssuer = 'https://accounts.example.test';
+  subject.state.clerk = {user: {id: user}, session: {id: session, getToken: async (options: any) => {assert.equal(options, undefined); return `session-token-${++tokens}`;}}};
+  return () => tokens;
+}
+function clerkCapabilities() {return {...remoteCapabilities, authentication: {mode: 'clerk', publishableKey: browserClerkKey, issuer: 'https://accounts.example.test'}};}
+
+test('Clerk discovers the selected runtime anonymously, then requests the current session token for every remote request', async () => {
+  const calls: any[] = [];
+  const subject = intake({fetch: async (url: string, options: any) => {
+    calls.push({url, options});
+    return response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);
+  }});
+  const tokenCount = clerkSession(subject);
+  await subject.connectHosted('https://runtime.example', 'xent_s_ignored');
+  assert.equal(calls[0].options.headers, undefined); assert.equal(calls[0].options.credentials, 'omit'); assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(tokenCount(), 3); assert.equal(subject.state.remote.token, undefined);
+  assert.deepEqual(calls.slice(1).map(call => call.options.headers.authorization), ['Bearer session-token-1', 'Bearer session-token-2', 'Bearer session-token-3']);
+  await subject.apiRequest('/subscription'); assert.equal(tokenCount(), 4);
+  subject.renderConnection();
+  assert.equal(subject.element('#hosted-credential-label').hidden, true); assert.equal(subject.element('#hosted-credential').required, false); assert.equal(subject.element('#hosted-credential').disabled, true);
+  assert.equal(subject.element('#hosted-user-button').hidden, false);
+});
+
+test('Clerk refuses mismatched discovery before sending a session token, and local requests stay anonymous', async () => {
+  for (const authentication of [{mode: 'operator-issued-bearer'}, {mode: 'clerk', publishableKey: 'another-key', issuer: 'https://accounts.example.test'}, {mode: 'clerk', publishableKey: browserClerkKey, issuer: 'https://another.example.test'}]) {
+    const calls: any[] = [];
+    const subject = intake({fetch: async (_url: string, options: any) => {calls.push(options); return response({...remoteCapabilities, authentication});}});
+    const tokenCount = clerkSession(subject);
+    await assert.rejects(() => subject.connectHosted('https://runtime.example', ''), /does not use this page/);
+    assert.equal(tokenCount(), 0); assert.equal(calls.length, 1); assert.equal(calls[0].headers, undefined);
+    subject.state.runtime = {csrf: 'local-csrf'};
+    await subject.apiRequest('/service-workspaces', 'GET', undefined, {}, null);
+    assert.equal(calls[1].headers.authorization, undefined); assert.equal(calls[1].headers['x-xentropy-csrf'], 'local-csrf'); assert.equal(tokenCount(), 0);
+  }
+});
+
+test('Clerk account changes discard pending workspace responses and clear tenant records', async () => {
+  let finish: (value: any) => void = () => {};
+  let waiting = false;
+  const subject = intake({fetch: async (url: string) => {
+    if (waiting) return new Promise(resolve => {finish = resolve;});
+    return response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);
+  }});
+  clerkSession(subject); await subject.connectHosted('https://runtime.example', ''); waiting = true;
+  const pending = subject.refreshRecords();
+  await new Promise(resolve => setImmediate(resolve));
+  subject.state.clerk.user = {id: 'user-b'}; subject.state.clerk.session = {id: 'session-b'};
+  subject.resetHostedSession();
+  finish(response([{...remoteRecord(), id: 'old-user-secret-workspace'}]));
+  await assert.rejects(() => pending, /session changed/);
+  assert.equal(subject.state.remote, null); assert.equal(subject.state.selected, null); assert.equal(subject.state.records.length, 0); assert.equal(subject.state.exported, null);
+});
+
+test('Clerk null tokens and unauthorized sessions disconnect without falling back to operator credentials', async () => {
+  for (const expiry of ['null-token', 'unauthorized']) {
+    let calls = 0, expired = false;
+    const subject = intake({fetch: async (url: string) => {calls++; return expired ? response({error: 'Session expired'}, 401) : response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);}});
+    clerkSession(subject); await subject.connectHosted('https://runtime.example', ''); const connectedCalls = calls; expired = true;
+    if (expiry === 'null-token') subject.state.clerk.session.getToken = async () => null;
+    await assert.rejects(() => subject.apiRequest('/subscription'));
+    assert.equal(subject.state.remote, null); assert.equal(subject.state.records.length, 0);
+    assert.equal(calls - connectedCalls, expiry === 'null-token' ? 0 : 1);
   }
 });

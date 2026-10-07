@@ -1,0 +1,87 @@
+{
+  "format": "xentropy-eve-remote-smoke-evidence",
+  "version": 1,
+  "runs": [
+    {
+      "id": "hosted-workspace",
+      "model": "zai/glm-5.3-flash",
+      "state": "completed",
+      "reportPassed": true,
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "usage": {
+        "inputTokens": 21808,
+        "outputTokens": 3421,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.0049816999999999995
+      },
+      "toolCalls": 6,
+      "eventCount": 862,
+      "viewerRecords": 612,
+      "additionalRedactions": 0,
+      "reasoningEffort": "provider-default-preiteration",
+      "traceHash": "50064a182a1a9ca50d08aed727700adf5eb5276958879e7a440e7c19417f4b5e"
+    },
+    {
+      "id": "service-api",
+      "model": "zai/glm-5.3-flash",
+      "state": "completed",
+      "reportPassed": true,
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "usage": {
+        "inputTokens": 5407,
+        "outputTokens": 839,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.00123055
+      },
+      "toolCalls": 3,
+      "eventCount": 257,
+      "viewerRecords": 111,
+      "additionalRedactions": 0,
+      "reasoningEffort": "provider-default-preiteration",
+      "traceHash": "3596043c969503c0cd507f5e8da96bc527a1d88a10e0cdf2f53e751153fc6af6"
+    },
+    {
+      "id": "service-api-final",
+      "model": "zai/glm-5.3-flash",
+      "state": "completed",
+      "reportPassed": true,
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "usage": {
+        "inputTokens": 4007,
+        "outputTokens": 420,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.00081105
+      },
+      "toolCalls": 2,
+      "eventCount": 120,
+      "viewerRecords": 74,
+      "additionalRedactions": 0,
+      "traceHash": "762532a7b3aadbcd207f8cd96f59ffd7648e18823a01a997bc025f5b09b52f47",
+      "configuration": "low-reasoning-pre-timeout-repair",
+      "reasoningEffortConfigured": "low",
+      "reasoningEffortObserved": null,
+      "reasoningEffortEvidence": "Authored provider option configured low; archived OTLP confirms model and generic instructions but does not record the wire option or prove backend honor."
+    }
+  ],
+  "scope": "Two provider-default preiteration smoke tests plus one generic-guidance, configured-low authenticated API smoke before the shell timeout repair. No benchmark superiority or backend reasoning-honor claim.",
+  "secretsScan": "Exact configured operator Gateway and Vercel secrets scanned privately; no matches in exported decompressed trace members.",
+  "regressions": [
+    {
+      "id": "timeout-repair",
+      "report": "../shell-timeout-probe.json",
+      "modelInvocation": false,
+      "passed": true,
+      "noLingeringGuestProcesses": true,
+      "cleanup": "stopped"
+    }
+  ]
+}

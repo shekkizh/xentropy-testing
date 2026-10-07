@@ -1,0 +1,65 @@
+{
+  "startedAt": "2026-10-07T06:16:06.152Z",
+  "passed": true,
+  "model": "zai/glm-5.3-flash",
+  "records": [
+    {
+      "operation": "prepare",
+      "state": "ready",
+      "cleanup": "stopped",
+      "durationMs": 16451,
+      "preparation": {
+        "provider": "eve",
+        "model": "zai/glm-5.3-flash",
+        "observedModels": [
+          "zai/glm-5.3-flash"
+        ],
+        "usage": {
+          "inputTokens": 5407,
+          "outputTokens": 839,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.00123055
+        },
+        "durationMs": 10754,
+        "toolCalls": 3,
+        "traceId": "prepare-YZLlrU"
+      }
+    },
+    {
+      "operation": "run",
+      "state": "passed",
+      "cleanup": "stopped",
+      "durationMs": 4300,
+      "output": "PASS: unchanged native client, binary bytes, method, query and headers.\n"
+    }
+  ],
+  "replay": {
+    "replayed": true,
+    "sameCallId": true,
+    "samePreparation": true
+  },
+  "usage": {
+    "admittedCalls": 2,
+    "preparation": {
+      "provider": "eve",
+      "model": "zai/glm-5.3-flash",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "usage": {
+        "inputTokens": 5407,
+        "outputTokens": 839,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.00123055
+      },
+      "durationMs": 10754,
+      "toolCalls": 3,
+      "traceId": "prepare-YZLlrU"
+    }
+  },
+  "nativeClientUnchanged": true,
+  "separateMicrovms": true,
+  "finishedAt": "2026-10-07T06:16:26.954Z"
+}

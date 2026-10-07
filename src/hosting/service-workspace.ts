@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { isIP } from 'node:net';
 import { ServiceWorkspaceManager, type ServiceWorkspaceSpec, type ServiceRecord } from '../platform/service-workspaces.js';
 import { HostedExecutionError } from './errors.js';
+import type { EvePreparationResult } from '../eve/prepare.js';
+import { prepareHostedEveWorkspace } from './eve-workspace.js';
 
 const ROOT = '/vercel/sandbox/service-workspace';
 const MAX_TIMEOUT = 240000;
@@ -17,17 +19,20 @@ const PACKAGE_DOMAINS = ['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.o
 const ARTIFACT_FILES = ['service-workspaces.js', 'service-agent.js', 'service-workspace-worker.mjs', 'package.json'];
 export interface HostedServiceWorkspaceOptions {
   enabled: boolean; apiKey?: string; artifactDirectory: string;
-  // Invite-only operator opt-in: guest code can spend through the broker during
-  // preparation. Model selection and fixed operation credits are not inference caps.
+  preparationProvider?: 'codex' | 'eve'; gatewayApiKey?: string; eveTraceDirectory?: string;
+  // Invite-only operator opt-in. The legacy Codex guest broker permits direct
+  // guest inference; Eve calls the Gateway only from the trusted control plane.
   trustedPreparation?: boolean; timeoutMs?: number; approvedDomains?: readonly string[];
   sandboxCredentials?: { token: string; teamId: string; projectId: string };
 }
 export interface HostedServiceWorkspaceResult {
   record: ServiceRecord; spec: ServiceWorkspaceSpec;
+  preparation?: Pick<EvePreparationResult, 'model' | 'observedModels' | 'usage' | 'durationMs' | 'toolCalls' | 'traceId'> & { provider: 'eve' };
   hosting: { provider: 'vercel-sandbox'; sandboxName: string; isolation: 'per-workspace-microvm'; persistent: false; cleanup: 'stopped' | 'unconfirmed' };
 }
 export interface HostedServiceSandbox {
   name: string;
+  asUser?(username: string): Pick<HostedServiceSandbox, 'runCommand' | 'writeFiles' | 'readFileToBuffer'>;
   mkDir(path: string, options?: { signal?: AbortSignal }): Promise<void>;
   writeFiles(files: { path: string; content: Uint8Array; mode?: number }[], options?: { signal?: AbortSignal }): Promise<void>;
   runCommand(params: { cmd: string; args: string[]; cwd: string; signal?: AbortSignal; timeoutMs?: number }): Promise<{ exitCode: number }>;
@@ -119,7 +124,9 @@ export async function runHostedServiceWorkspace(
   if (options.sandboxCredentials && ['token', 'teamId', 'projectId'].some(key => { const value = options.sandboxCredentials![key as keyof NonNullable<HostedServiceWorkspaceOptions['sandboxCredentials']>]; return typeof value !== 'string' || !value.trim(); })) throw new HostedExecutionError('hosting_disabled', 'Configure all sandbox credentials before hosted execution.', undefined, 503);
   request.signal?.throwIfAborted();
   const spec = await validateHostedServiceSpec(request.spec);
-  const networkPolicy = hostedServiceNetworkPolicy(operation, options);
+  const eve = operation === 'prepare' && options.preparationProvider === 'eve';
+  if (eve && (!options.gatewayApiKey?.trim() || /[\r\n]/.test(options.gatewayApiKey))) throw new HostedExecutionError('hosting_disabled', 'Eve AI Gateway access is not configured.', undefined, 503);
+  const networkPolicy = hostedServiceNetworkPolicy(eve ? 'run' : operation, options);
   const files = await runtimeFiles(options.artifactDirectory);
   const deadline = Date.now() + timeout;
   const signal = AbortSignal.any([AbortSignal.timeout(timeout), ...(request.signal ? [request.signal] : [])]);
@@ -138,24 +145,30 @@ export async function runHostedServiceWorkspace(
     const directory = await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', ROOT], cwd: '/vercel', signal, timeoutMs: Math.max(1, deadline - Date.now()) });
     if (directory.exitCode !== 0) throw new HostedExecutionError('workspace_provisioning_failed', 'The sandbox could not create its workspace directory.');
     await sandbox.writeFiles(files, { signal });
-    if (operation === 'prepare') {
+    if (operation === 'prepare' && !eve) {
       const install = await sandbox.runCommand({ cmd: 'npm', args: ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'], cwd: ROOT, signal, timeoutMs: Math.max(1, deadline - Date.now()) });
       if (install.exitCode !== 0) throw new HostedExecutionError('workspace_provisioning_failed', 'The sandbox could not install the pinned coding agent.');
     }
     phase = 'network_policy';
     await sandbox.update({ networkPolicy }, { signal });
     signal.throwIfAborted();
-    await sandbox.writeFiles([{ path: `${ROOT}/request.json`, content: Buffer.from(JSON.stringify({ spec, operation, ...(model ? { model } : {}), deadline })), mode: 0o600 }], { signal });
-    phase = 'workspace_execution';
-    const command = await sandbox.runCommand({ cmd: 'node', args: [`${ROOT}/service-workspace-worker.mjs`], cwd: ROOT, signal, timeoutMs: Math.max(1, deadline - Date.now()) });
-    if (command.exitCode !== 0) throw new HostedExecutionError('workspace_worker_failed', 'The worker stopped before returning completed workspace evidence.');
-    const output = await sandbox.readFileToBuffer({ path: `${ROOT}/result.json` }, { signal });
-    signal.throwIfAborted();
-    if (!output || output.length > MAX_RESULT_BYTES) throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned missing or oversized workspace evidence.');
-    let parsed;
-    try { parsed = JSON.parse(output.toString('utf8')); }
-    catch { throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned invalid workspace evidence.'); }
-    result = await parseResult(parsed, spec, operation, options.apiKey);
+    if (eve) {
+      phase = 'eve_preparation';
+      result = await prepareHostedEveWorkspace(sandbox, spec, model!, options, signal, deadline);
+      result = { ...await parseResult(result, spec, operation, options.gatewayApiKey), preparation: result.preparation };
+    } else {
+      await sandbox.writeFiles([{ path: `${ROOT}/request.json`, content: Buffer.from(JSON.stringify({ spec, operation, ...(model ? { model } : {}), deadline })), mode: 0o600 }], { signal });
+      phase = 'workspace_execution';
+      const command = await sandbox.runCommand({ cmd: 'node', args: [`${ROOT}/service-workspace-worker.mjs`], cwd: ROOT, signal, timeoutMs: Math.max(1, deadline - Date.now()) });
+      if (command.exitCode !== 0) throw new HostedExecutionError('workspace_worker_failed', 'The worker stopped before returning completed workspace evidence.');
+      const output = await sandbox.readFileToBuffer({ path: `${ROOT}/result.json` }, { signal });
+      signal.throwIfAborted();
+      if (!output || output.length > MAX_RESULT_BYTES) throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned missing or oversized workspace evidence.');
+      let parsed;
+      try { parsed = JSON.parse(output.toString('utf8')); }
+      catch { throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned invalid workspace evidence.'); }
+      result = await parseResult(parsed, spec, operation, options.apiKey);
+    }
   } catch (error) { failure = error; }
   finally {
     if (sandbox) {

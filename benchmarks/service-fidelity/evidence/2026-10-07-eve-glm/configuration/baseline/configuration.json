@@ -1,0 +1,20 @@
+{
+  "model": "zai/glm-5.3-flash",
+  "provider": "Vercel AI Gateway",
+  "eveVersion": "0.71.2",
+  "reasoning": "provider default",
+  "limits": {
+    "prepareSeconds": 240,
+    "maxOutputTokensPerSession": 32000,
+    "maxInputTokensPerSession": 600000,
+    "maxModelSteps": 80
+  },
+  "provenance": "Recovered from source observed before iteration: current agent resolver without low reasoning option, original empty instructions from d2e8adf.",
+  "files": {
+    "shell-tool.ts": "d9838d1dfee3eeb6b56b3ddfb7991133da4784ad262a113f466ab62c9679ddfc",
+    "agent.ts": "a09c740e4ca77b226a573ba58fe4c95feecaeab6e1912ba124a50ac2867ed30d",
+    "shell.mjs": "6ca01122c70405819ef0fa07a1c4fc99d08840cd36bcd905c21c359cf9cb4f4f",
+    "instructions.ts": "498e661adea3f3ad2d17c67cb91c33191081a84ccddc1100861d190f6e10f177"
+  },
+  "toolDeadlineNote": "SDK timeoutMs requested60s, but client signal covered whole preparation; observed long-running commands could consume remaining preparation budget. Corrected in subsequent iteration."
+}

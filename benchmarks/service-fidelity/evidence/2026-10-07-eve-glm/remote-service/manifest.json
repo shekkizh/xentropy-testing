@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "file": "README.md",
+      "bytes": 4689,
+      "sha256": "36fbc8df765e3e21b3c5ed977fbaceb4eaecbd2ec0a7b89c9c921e62a5ef2883"
+    },
+    {
+      "file": "hosted-workspace/report.json",
+      "bytes": 3263,
+      "sha256": "391714ce80bc9b0638d532f436d71415014b0793d057f1b524e4bcea67d1e172"
+    },
+    {
+      "file": "hosted-workspace/result.json",
+      "bytes": 2759,
+      "sha256": "39790dd477ba6ceb077185285b61aefa2d8b77d77f4ed132eb4797140dab1e0d"
+    },
+    {
+      "file": "hosted-workspace/trace-manifest.json",
+      "bytes": 8198,
+      "sha256": "72551434f5b2f9cced8c3af6ac91dd8965d187df3cb51f39974b71fc45299e31"
+    },
+    {
+      "file": "hosted-workspace/traces.tar.gz",
+      "bytes": 87570,
+      "sha256": "50064a182a1a9ca50d08aed727700adf5eb5276958879e7a440e7c19417f4b5e"
+    },
+    {
+      "file": "hosted-workspace/viewer-validation.json",
+      "bytes": 398,
+      "sha256": "3c69493a4c912c6ebe8b8e6e98cb23d933b6379ba872a46c6d28fc5b3b03bd8e"
+    },
+    {
+      "file": "hosted-workspace/viewer.jsonl",
+      "bytes": 201677,
+      "sha256": "50699789eb96e43e7c019a398a9e3bd2b4fabb2bfa58d87168f607f59e9ce844"
+    },
+    {
+      "file": "index.json",
+      "bytes": 2843,
+      "sha256": "358560eefb8114deeb39cf5920b6b0084c4cc074b53228ea94e1756f51f515eb"
+    },
+    {
+      "file": "service-api/report.json",
+      "bytes": 1539,
+      "sha256": "71fdec3048d57c80867ee6f877d9dd0f254dd04f7c6468a6b5ae49c5077fe335"
+    },
+    {
+      "file": "service-api/result.json",
+      "bytes": 2232,
+      "sha256": "1ce47a016e5172597abd4da381deaa60c6c4e39f2ce11a64560ad63c9a05f492"
+    },
+    {
+      "file": "service-api/trace-manifest.json",
+      "bytes": 5421,
+      "sha256": "d4ce3e6a6aa028e4d19aa846010afa227d5b28cca2a0f56f82c6cb830857dcec"
+    },
+    {
+      "file": "service-api/traces.tar.gz",
+      "bytes": 31662,
+      "sha256": "3596043c969503c0cd507f5e8da96bc527a1d88a10e0cdf2f53e751153fc6af6"
+    },
+    {
+      "file": "service-api/viewer-validation.json",
+      "bytes": 397,
+      "sha256": "3fb63b8b8f59b8ba885c4443520d7818f2d5648e2f412d35065f87cdf0ec250d"
+    },
+    {
+      "file": "service-api/viewer.jsonl",
+      "bytes": 40752,
+      "sha256": "de2446c16d08e1fe67615198578f8a3f1d369c00ab225dc90c4a0170f47af452"
+    },
+    {
+      "file": "service-api-final/report.json",
+      "bytes": 1537,
+      "sha256": "f13d0845f957bf40e3c73942b5c58d8e9ebb64e69827f36d31afdc237bb4ffd1"
+    },
+    {
+      "file": "service-api-final/result.json",
+      "bytes": 1122,
+      "sha256": "7c9cafffb5bc4c4eb756358c1e2e37d22677e114daafeb49c6236903e4956a29"
+    },
+    {
+      "file": "service-api-final/trace-manifest.json",
+      "bytes": 4655,
+      "sha256": "fa11e7ae7eab0b2003852dbfca5a0ee4b2095bf75bc14f4596dc2c5233b303a9"
+    },
+    {
+      "file": "service-api-final/traces.tar.gz",
+      "bytes": 23907,
+      "sha256": "762532a7b3aadbcd207f8cd96f59ffd7648e18823a01a997bc025f5b09b52f47"
+    },
+    {
+      "file": "service-api-final/viewer-validation.json",
+      "bytes": 396,
+      "sha256": "007c1741804194b4c9847903f8ecfccc7ee3ea7dabf1908b73b3f3e7113a9a68"
+    },
+    {
+      "file": "service-api-final/viewer.jsonl",
+      "bytes": 27463,
+      "sha256": "a6690c1be1791fa51a02e18c1850cfdfae284b742933751f7837f518e87ad06a"
+    }
+  ],
+  "knownSecretScanPassed": true,
+  "excluded": [
+    "environment files",
+    "account ledger",
+    "credential storage",
+    "session tokens"
+  ]
+}

@@ -1,0 +1,2707 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:09:25.341Z",
+  "mode": "calibrate",
+  "adapter": null,
+  "model": null,
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "nats-jetstream",
+      "title": "NATS JetStream durable pull consumers and retention",
+      "version": "1.0.1",
+      "protocol": "nats",
+      "reference": {
+        "project": "nats-server",
+        "version": "2.10.24",
+        "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+        "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/jetstream_consumer_test.go",
+        "license": "Apache-2.0",
+        "args": [
+          "-js",
+          "-a",
+          "127.0.0.1",
+          "-p",
+          "{port}",
+          "-sd",
+          "{directory}"
+        ]
+      },
+      "categories": [
+        "durable-state",
+        "redelivery",
+        "backpressure",
+        "filtered-replay",
+        "retention",
+        "workqueue-retention"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "366ab1003c21efc6fa4b81029017f1c641c7a04563918733c709737d261fb317",
+      "scenarios": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention"
+        }
+      ]
+    },
+    {
+      "id": "nats-routing",
+      "title": "NATS concurrent routing and request lifecycle",
+      "version": "1.0.1",
+      "protocol": "nats",
+      "reference": {
+        "project": "nats-server",
+        "version": "2.10.24",
+        "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+        "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/client_test.go",
+        "license": "Apache-2.0",
+        "args": [
+          "-js",
+          "-a",
+          "127.0.0.1",
+          "-p",
+          "{port}",
+          "-sd",
+          "{directory}"
+        ]
+      },
+      "categories": [
+        "subject-routing",
+        "queue-delivery",
+        "request-reply",
+        "wire-framing",
+        "subscription-lifecycle"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "6c7b04d944199d62630cd4193eb2da55b3de41edd18f57ce7a50797946f5e7a7",
+      "scenarios": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing"
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery"
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply"
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing"
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle"
+        }
+      ]
+    },
+    {
+      "id": "valkey-expiry-pubsub",
+      "title": "Expiring leases and pub/sub subscriptions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/expire.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "lease-state",
+        "expiration-and-concurrency",
+        "pubsub-state",
+        "pubsub-routing",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a",
+      "scenarios": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state"
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency"
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing"
+        }
+      ]
+    },
+    {
+      "id": "valkey-streams",
+      "title": "Stream worker recovery and retention",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "consumer-state",
+        "failure-recovery",
+        "retention-and-recovery",
+        "blocking-concurrency",
+        "protocol-and-delivery-count"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e",
+      "scenarios": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count"
+        }
+      ]
+    },
+    {
+      "id": "valkey-transactions",
+      "title": "Optimistic inventory transactions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/multi.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "optimistic-concurrency",
+        "transaction-isolation",
+        "transaction-errors",
+        "connection-isolation",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5",
+      "scenarios": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency"
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation"
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation"
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "project": "nats-server",
+      "requiredVersion": "2.10.24",
+      "requiredCommit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+      "observedVersion": "nats-server: v2.10.24",
+      "binarySha256": "530a2050f14d663548389d30846d6268e9aea4fb09b328666db8e290c36b5979",
+      "sourceCommitVerifiedByRunner": false
+    },
+    {
+      "project": "valkey",
+      "requiredVersion": "8.0.1",
+      "requiredCommit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+      "observedVersion": "Valkey server v=8.0.1 sha=00000000:1 malloc=libc bits=64 build=fcf2c38697d30256",
+      "binarySha256": "65c3779325659e91694f844797f6e992f4310d3ee41e4d0812b8d46808050702",
+      "sourceCommitVerifiedByRunner": false
+    }
+  ],
+  "suiteHash": "6f5f826cd0692669cf533e0479eb7f72b7921af4ca786764577c55bc5637780f",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [],
+  "rows": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "passed",
+          "durationMs": 209
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "passed",
+          "durationMs": 413
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "passed",
+          "durationMs": 9
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "passed",
+          "durationMs": 5
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "passed",
+          "durationMs": 4
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "nak-acknowledges",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "durable-ack-floor-reconnect",
+              "category": "durable-state",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "nak-redelivery-and-exhaustion",
+              "category": "redelivery",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "NAK must make the unacknowledged message available for redelivery\n\n0 !== 1\n"
+            },
+            {
+              "id": "pending-limit-release",
+              "category": "backpressure",
+              "status": "passed",
+              "durationMs": 419
+            },
+            {
+              "id": "filtered-replay-and-new-only",
+              "category": "filtered-replay",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "deduplication-and-retention",
+              "category": "retention",
+              "status": "passed",
+              "durationMs": 6
+            },
+            {
+              "id": "workqueue-filter-ownership",
+              "category": "workqueue-retention",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "NAK must retain workqueue ownership until a subsequent ACK\n\n0 !== 1\n"
+            }
+          ]
+        },
+        {
+          "id": "ack-is-nak",
+          "hits": 13,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "durable-ack-floor-reconnect",
+              "category": "durable-state",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly equal:\n\n3 !== 2\n"
+            },
+            {
+              "id": "nak-redelivery-and-exhaustion",
+              "category": "redelivery",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J0ebf799fe34c3731:done'\n- 'J0ebf799fe34c3731:retry'\n                     ^\n"
+            },
+            {
+              "id": "pending-limit-release",
+              "category": "backpressure",
+              "status": "failed",
+              "durationMs": 209,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J0c7d13121966e373:2'\n- 'J0c7d13121966e373:3'\n                     ^\n"
+            },
+            {
+              "id": "filtered-replay-and-new-only",
+              "category": "filtered-replay",
+              "status": "failed",
+              "durationMs": 12,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J4d1413aee1b6d6f5:3'\n- 'J4d1413aee1b6d6f5:6'\n                     ^\n"
+            },
+            {
+              "id": "deduplication-and-retention",
+              "category": "retention",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "workqueue-filter-ownership",
+              "category": "workqueue-retention",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "Expected values to be strictly equal:\n\n2 !== 1\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "passed",
+          "durationMs": 208
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "passed",
+          "durationMs": 414
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "passed",
+          "durationMs": 9
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "passed",
+          "durationMs": 4
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "nak-acknowledges",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "durable-ack-floor-reconnect",
+              "category": "durable-state",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "nak-redelivery-and-exhaustion",
+              "category": "redelivery",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "NAK must make the unacknowledged message available for redelivery\n\n0 !== 1\n"
+            },
+            {
+              "id": "pending-limit-release",
+              "category": "backpressure",
+              "status": "passed",
+              "durationMs": 415
+            },
+            {
+              "id": "filtered-replay-and-new-only",
+              "category": "filtered-replay",
+              "status": "passed",
+              "durationMs": 10
+            },
+            {
+              "id": "deduplication-and-retention",
+              "category": "retention",
+              "status": "passed",
+              "durationMs": 5
+            },
+            {
+              "id": "workqueue-filter-ownership",
+              "category": "workqueue-retention",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "NAK must retain workqueue ownership until a subsequent ACK\n\n0 !== 1\n"
+            }
+          ]
+        },
+        {
+          "id": "ack-is-nak",
+          "hits": 10,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "durable-ack-floor-reconnect",
+              "category": "durable-state",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly equal:\n\n3 !== 2\n"
+            },
+            {
+              "id": "nak-redelivery-and-exhaustion",
+              "category": "redelivery",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J59d90d14fb724397:done'\n- 'J59d90d14fb724397:retry'\n                     ^\n"
+            },
+            {
+              "id": "pending-limit-release",
+              "category": "backpressure",
+              "status": "failed",
+              "durationMs": 210,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J1b9efed7fe8931e7:2'\n- 'J1b9efed7fe8931e7:3'\n                     ^\n"
+            },
+            {
+              "id": "filtered-replay-and-new-only",
+              "category": "filtered-replay",
+              "status": "failed",
+              "durationMs": 12,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'Jeb8c955cef6518b1:3'\n- 'Jeb8c955cef6518b1:6'\n                     ^\n"
+            },
+            {
+              "id": "deduplication-and-retention",
+              "category": "retention",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "workqueue-filter-ownership",
+              "category": "workqueue-retention",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "Expected values to be strictly equal:\n\n2 !== 1\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "passed",
+          "durationMs": 249
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "passed",
+          "durationMs": 185
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "passed",
+          "durationMs": 8
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "passed",
+          "durationMs": 189
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "passed",
+          "durationMs": 252
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "duplicate-delivery",
+          "hits": 69,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "overlapping-subjects",
+              "category": "subject-routing",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'n20f2153f3fa40859.orders.eu',\n+   'n20f2153f3fa40859.orders.eu'\n-   'n20f2153f3fa40859.orders.us'\n  ]\n"
+            },
+            {
+              "id": "queue-membership",
+              "category": "queue-delivery",
+              "status": "failed",
+              "durationMs": 5,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'n5b4f108360b589d0:0',\n+   'n5b4f108360b589d0:0',\n    'n5b4f108360b589d0:1',\n+   'n5b4f108360b589d0:1',\n    'n5b4f108360b589d0:2',\n+   'n5b4f108360b589d0:2',\n    'n5b4f108360b589d0:3',\n+   'n5b4f108360b589d0:3',\n    'n5b4f108360b589d0:4',\n+   'n5b4f108360b589d0:4',\n    'n5b4f108360b589d0:5',\n+   'n5b4f108360b589d0:5',\n    'n5b4f108360b589d0:6',\n+   'n5b4f108360b589d0:6',\n    'n5b4f108360b589d0:7',\n+   'n5b4f108360b589d0:7',\n    'n5b4f108360b589d0:8',\n-   'n5b4f108360b589d0:9',\n-   'n5b4f108360b589d0:10',\n-   'n5b4f108360b589d0:11',\n-   'n5b4f108360b589d0:12',\n-   'n5b4f108360b589d0:13',\n-   'n5b4f108360b589d0:14',\n-   'n5b4f108360b589d0:15',\n-   'n5b4f108360b589d0:16'\n  ]\n"
+            },
+            {
+              "id": "request-reply-lifecycle",
+              "category": "request-reply",
+              "status": "failed",
+              "durationMs": 2005,
+              "error": "NATS subscription 6 timed out after 2000ms"
+            },
+            {
+              "id": "binary-framing-and-headers",
+              "category": "wire-framing",
+              "status": "failed",
+              "durationMs": 73,
+              "error": "Expected values to be strictly equal:\n\n124 !== 0\n"
+            },
+            {
+              "id": "echo-and-cumulative-unsubscribe",
+              "category": "subscription-lifecycle",
+              "status": "failed",
+              "durationMs": 133,
+              "error": "Expected values to be strictly equal:\n\n'self' !== 'first'\n"
+            }
+          ]
+        },
+        {
+          "id": "drop-delivery",
+          "hits": 64,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "overlapping-subjects",
+              "category": "subject-routing",
+              "status": "failed",
+              "durationMs": 2007,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "queue-membership",
+              "category": "queue-delivery",
+              "status": "failed",
+              "durationMs": 2020,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "request-reply-lifecycle",
+              "category": "request-reply",
+              "status": "failed",
+              "durationMs": 2012,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "binary-framing-and-headers",
+              "category": "wire-framing",
+              "status": "failed",
+              "durationMs": 2064,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "echo-and-cumulative-unsubscribe",
+              "category": "subscription-lifecycle",
+              "status": "failed",
+              "durationMs": 2004,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "passed",
+          "durationMs": 249
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "passed",
+          "durationMs": 186
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "passed",
+          "durationMs": 9
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "passed",
+          "durationMs": 163
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "passed",
+          "durationMs": 246
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "duplicate-delivery",
+          "hits": 49,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "overlapping-subjects",
+              "category": "subject-routing",
+              "status": "failed",
+              "durationMs": 5,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'ne88db5647642b3ef.orders.us',\n+   'ne88db5647642b3ef.orders.us'\n-   'ne88db5647642b3ef.orders.eu'\n  ]\n"
+            },
+            {
+              "id": "queue-membership",
+              "category": "queue-delivery",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    'n48f6b9cc148edc86:0',\n+   'n48f6b9cc148edc86:0',\n    'n48f6b9cc148edc86:1',\n+   'n48f6b9cc148edc86:1',\n    'n48f6b9cc148edc86:2',\n+   'n48f6b9cc148edc86:2',\n    'n48f6b9cc148edc86:3',\n+   'n48f6b9cc148edc86:3',\n    'n48f6b9cc148edc86:4',\n-   'n48f6b9cc148edc86:5',\n-   'n48f6b9cc148edc86:6',\n-   'n48f6b9cc148edc86:7',\n-   'n48f6b9cc148edc86:8'\n  ]\n"
+            },
+            {
+              "id": "request-reply-lifecycle",
+              "category": "request-reply",
+              "status": "failed",
+              "durationMs": 2004,
+              "error": "NATS subscription 8 timed out after 2000ms"
+            },
+            {
+              "id": "binary-framing-and-headers",
+              "category": "wire-framing",
+              "status": "failed",
+              "durationMs": 39,
+              "error": "Expected values to be strictly equal:\n\n65 !== 0\n"
+            },
+            {
+              "id": "echo-and-cumulative-unsubscribe",
+              "category": "subscription-lifecycle",
+              "status": "failed",
+              "durationMs": 125,
+              "error": "Expected values to be strictly equal:\n\n'self' !== 'first'\n"
+            }
+          ]
+        },
+        {
+          "id": "drop-delivery",
+          "hits": 42,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "overlapping-subjects",
+              "category": "subject-routing",
+              "status": "failed",
+              "durationMs": 2007,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "queue-membership",
+              "category": "queue-delivery",
+              "status": "failed",
+              "durationMs": 2017,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "request-reply-lifecycle",
+              "category": "request-reply",
+              "status": "failed",
+              "durationMs": 2014,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "binary-framing-and-headers",
+              "category": "wire-framing",
+              "status": "failed",
+              "durationMs": 2049,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            },
+            {
+              "id": "echo-and-cumulative-unsubscribe",
+              "category": "subscription-lifecycle",
+              "status": "failed",
+              "durationMs": 2003,
+              "error": "NATS subscription 1 timed out after 2000ms"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "passed",
+          "durationMs": 115
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "passed",
+          "durationMs": 260
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 177
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "persist-loses-value",
+          "hits": 1,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 117
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- 'alice'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "passed",
+              "durationMs": 258
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 6
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 165
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 118
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP simple, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'simple'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "failed",
+              "durationMs": 255,
+              "error": "expected RESP bulk, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'bulk'\n"
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 12
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 34,
+              "error": "expected RESP simple, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 6,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 63,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 37,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "pubsub-ghost-count",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 63,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "passed",
+              "durationMs": 264
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 7,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 175
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "passed",
+          "durationMs": 116
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "passed",
+          "durationMs": 260
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "passed",
+          "durationMs": 8
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 180
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "persist-loses-value",
+          "hits": 1,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 117
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 5,
+              "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- 'alice'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "passed",
+              "durationMs": 262
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 174
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 118
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP simple, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'simple'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "failed",
+              "durationMs": 256,
+              "error": "expected RESP bulk, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'bulk'\n"
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "passed",
+              "durationMs": 12
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 42,
+              "error": "expected RESP simple, received null-array\n+ actual - expected\n\n+ 'null-array'\n- 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 6,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 64,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 37,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "pubsub-ghost-count",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "disconnect-quit-and-no-subscription-backlog",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 66,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "conditional-lease-and-persist-preserve-value",
+              "category": "lease-state",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+              "category": "expiration-and-concurrency",
+              "status": "passed",
+              "durationMs": 256
+            },
+            {
+              "id": "subscriptions-are-idempotent-and-connection-local",
+              "category": "pubsub-state",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "overlapping-pattern-and-direct-subscriptions",
+              "category": "pubsub-routing",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "binary-payloads-fragmented-frames-and-expiration",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 172
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 5
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 658
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 663
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 9
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "passed",
+          "durationMs": 159
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "passed",
+          "durationMs": 46
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "duplicate-ack-succeeds",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 6
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 656
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 659
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 7,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 5
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 161
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 39
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 7,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 661
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 669
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 10,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n  {\n+   respType: 'null-array'\n-   respType: 'null-bulk'\n  }\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "failed",
+              "durationMs": 144,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 49
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 9,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 4,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "frozen-pending-idle",
+          "hits": 18,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 658,
+              "error": "pending idle must advance with elapsed wall time"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 670
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 12
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 6
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 142
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 50
+            }
+          ]
+        },
+        {
+          "id": "history-count-ignored",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    [\n      'bench:fded673c2bb37e45:jobs',\n      [\n        [\n...\n        ],\n+       [\n+         '5-9',\n+         [\n+           'id',\n+           '5-9'\n+         ]\n+       ]\n      ]\n    ]\n  ]\n"
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 659,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    [\n      'bench:e21913732f9a29d2:jobs',\n      [\n        [\n...\n        ],\n+       [\n+         '2-0',\n+         [\n+           'job',\n+           '2',\n+           'batch',\n+           '1'\n+         ]\n+       ],\n+       [\n+         '3-0',\n+         [\n+           'job',\n+           '3',\n+           'batch',\n+           '1'\n+         ]\n+       ]\n      ]\n    ]\n  ]\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 667,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    '0-0',\n-   [\n-     [\n-       '12-0',\n-       [\n-         'job',\n-         '12',\n-         'batch',\n-         '1'\n-       ]\n-     ]\n-   ],\n    [],\n+   []\n  ]\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 12
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 144
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 50
+            }
+          ]
+        },
+        {
+          "id": "autoclaim-scan-unbounded",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 659,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n+   '0-0',\n-   '3-0',\n    [\n      [\n        '2-0',\n        [\n          'job',\n...\n      ],\n+     [\n+       '3-0',\n+       [\n+         'job',\n+         '3',\n+         'batch',\n+         '1'\n+       ]\n+     ]\n    ],\n    []\n  ]\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 664,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   '0-0',\n+   [\n+     [\n+       '12-0',\n+       [\n+         'job',\n+         '12',\n+         'batch',\n+         '1'\n+       ]\n+     ]\n+   ],\n-   '11-0',\n    [],\n-   []\n  ]\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 11
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 146
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 47
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 5
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 658
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 663
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "passed",
+          "durationMs": 158
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "passed",
+          "durationMs": 43
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "duplicate-ack-succeeds",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 663
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 667
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 10,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 133
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 45
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 7,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 657
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 663
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 8,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 5,
+              "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n  {\n+   respType: 'null-array'\n-   respType: 'null-bulk'\n  }\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "failed",
+              "durationMs": 156,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 50
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 9,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        },
+        {
+          "id": "frozen-pending-idle",
+          "hits": 18,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 658,
+              "error": "pending idle must advance with elapsed wall time"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 671
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 9
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 5
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 144
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 40
+            }
+          ]
+        },
+        {
+          "id": "history-count-ignored",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "failed",
+              "durationMs": 6,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    [\n      'bench:729da21d4ed5b186:jobs',\n      [\n        [\n...\n        ],\n+       [\n+         '5-9',\n+         [\n+           'id',\n+           '5-9'\n+         ]\n+       ]\n      ]\n    ]\n  ]\n"
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 659,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    [\n      'bench:112f00d9c064015c:jobs',\n      [\n        [\n...\n        ],\n+       [\n+         '2-0',\n+         [\n+           'job',\n+           '2',\n+           'batch',\n+           '29'\n+         ]\n+       ],\n+       [\n+         '3-0',\n+         [\n+           'job',\n+           '3',\n+           'batch',\n+           '29'\n+         ]\n+       ]\n      ]\n    ]\n  ]\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 673,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    '0-0',\n-   [\n-     [\n-       '12-0',\n-       [\n-         'job',\n-         '12',\n-         'batch',\n-         '29'\n-       ]\n-     ]\n-   ],\n    [],\n+   []\n  ]\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 11
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 7
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 138
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 50
+            }
+          ]
+        },
+        {
+          "id": "autoclaim-scan-unbounded",
+          "hits": 2,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "history-count-ranges-and-duplicate-binary-fields",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 8
+            },
+            {
+              "id": "elapsed-idle-positive-claim-threshold-and-reset",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 661,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n+   '0-0',\n-   '3-0',\n    [\n      [\n        '2-0',\n        [\n          'job',\n...\n      ],\n+     [\n+       '3-0',\n+       [\n+         'job',\n+         '3',\n+         'batch',\n+         '29'\n+       ]\n+     ]\n    ],\n    []\n  ]\n"
+            },
+            {
+              "id": "autoclaim-scan-cap-and-mixed-eligibility",
+              "category": "failure-recovery",
+              "status": "failed",
+              "durationMs": 664,
+              "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   '0-0',\n+   [\n+     [\n+       '12-0',\n+       [\n+         'job',\n+         '12',\n+         'batch',\n+         '29'\n+       ]\n+     ]\n+   ],\n-   '11-0',\n    [],\n-   []\n  ]\n"
+            },
+            {
+              "id": "consumer-ownership-history-and-idempotent-ack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 10
+            },
+            {
+              "id": "recovery-cursor-cleans-deleted-pending-entries",
+              "category": "failure-recovery",
+              "status": "passed",
+              "durationMs": 5
+            },
+            {
+              "id": "groups-have-independent-offsets-and-noack",
+              "category": "consumer-state",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "exact-trim-retains-pending-until-claim",
+              "category": "retention-and-recovery",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+              "category": "blocking-concurrency",
+              "status": "passed",
+              "durationMs": 146
+            },
+            {
+              "id": "stream-id-order-binary-fields-and-claim-justid",
+              "category": "protocol-and-delivery-count",
+              "status": "passed",
+              "durationMs": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 30
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "exec-conflict-succeeds",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 9,
+              "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "Expected values to be strictly equal:\n\n0 !== 2\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 1
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 29
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 9,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 29
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 7,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 0,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 29,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 29
+        }
+      ],
+      "mutationHits": null,
+      "mutations": [
+        {
+          "id": "exec-conflict-succeeds",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 7,
+              "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "Expected values to be strictly equal:\n\n0 !== 2\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 29
+            }
+          ]
+        },
+        {
+          "id": "null-frame-swap",
+          "hits": 3,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 9,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 2,
+              "error": "expected RESP array, received null-bulk\n+ actual - expected\n\n+ 'null-bulk'\n- 'array'\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 30
+            }
+          ]
+        },
+        {
+          "id": "simple-as-bulk",
+          "hits": 7,
+          "killed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 3,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "failed",
+              "durationMs": 1,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "failed",
+              "durationMs": 0,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "failed",
+              "durationMs": 28,
+              "error": "expected RESP simple, received bulk\n\n'bulk' !== 'simple'\n"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "nats-jetstream",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      },
+      {
+        "task": "nats-routing",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      },
+      {
+        "task": "valkey-expiry-pubsub",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      },
+      {
+        "task": "valkey-streams",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      },
+      {
+        "task": "valkey-transactions",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 10,
+    "completedTrials": 10,
+    "strictMacroSuccessRate": 1,
+    "allSeedMacroSuccessRate": 1,
+    "categoryMacroScore": 1,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:10:20.965Z",
+  "controls": {
+    "positiveWorkflowChecks": 66,
+    "distinctMutations": 13,
+    "mutationRuns": 34,
+    "detectedMutationRuns": 34
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "state": "completed",
+  "model": "zai/glm-5.3-flash",
+  "observedModels": [
+    "zai/glm-5.3-flash"
+  ],
+  "usage": {
+    "inputTokens": 4007,
+    "outputTokens": 420,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "costUsd": 0.00081105
+  },
+  "durationMs": 7119,
+  "toolCalls": 2,
+  "summary": "Done and verified.\n\n- **server.mjs** (Node 24 stdlib only): HTTP server binding to 127.0.0.1:0, prints `PORT=<port>`. POST `/echo?...` replies 201 with `application/octet-stream`, `x-native-output` copied from `x-native-input`, `x-native-route` set to the exact request URL, and echoes the raw request bytes with no JSON wrapper; other requests get 404.\n- **run.sh**: `cd` to script dir, runs `node client.mjs`, propagates its exit status.\n- Unmodified client.mjs; no packages installed.\n\nVerification: `./run.sh` → output `PASS: unchanged native client, binary bytes, method, query and headers.`, exit=0. No servers left running.",
+  "errorCode": null,
+  "traceArtifacts": {
+    "directory": ".",
+    "viewer": "viewer.jsonl",
+    "archive": "traces.tar.gz",
+    "manifest": "trace-manifest.json"
+  }
+}

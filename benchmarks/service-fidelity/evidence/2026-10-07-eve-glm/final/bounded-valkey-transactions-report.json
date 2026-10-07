@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:36:59.362Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "valkey-transactions",
+      "title": "Optimistic inventory transactions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/multi.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "optimistic-concurrency",
+        "transaction-isolation",
+        "transaction-errors",
+        "connection-isolation",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5",
+      "scenarios": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency"
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation"
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation"
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "f54bcdc5b73049c077978667bddf77dd47ed6e35b4e44ca353c43904642c5fcb",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "state": "completed",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 251811,
+        "outputTokens": 17980,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.04676165
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "08d8b7034f75a086abc8567ae1d41447bf4952d593a7d137df80aaf702e4d2cd",
+      "cleanup": "stopped",
+      "durationMs": 209020,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 17,
+      "agentDurationMs": 204874,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "2a83cef85c6d97de6a082b0e84f876c4d55ff47edc89dcb91e37bfca714f836d",
+      "artifactKind": "completed"
+    }
+  ],
+  "rows": [
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 15
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "passed",
+          "durationMs": 6
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 26
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 4660,
+      "sandboxName": "[sandbox]"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 17
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "passed",
+          "durationMs": 3
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "passed",
+          "durationMs": 26
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 5241,
+      "sandboxName": "[sandbox]"
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "valkey-transactions",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 1,
+        "allSeedSuccessRate": 1,
+        "categoryMacroScore": 1
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 2,
+    "completedTrials": 2,
+    "strictMacroSuccessRate": 1,
+    "allSeedMacroSuccessRate": 1,
+    "categoryMacroScore": 1,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:40:38.306Z"
+}

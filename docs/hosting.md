@@ -7,6 +7,7 @@ on ephemeral storage or run multiple writers against it.
 
 ```sh
 npm ci
+npm run setup:eve
 npm run build
 npm run service:account -- create --name pilot-team --plan free
 npm run start:service
@@ -34,8 +35,11 @@ Xentropy operation price before allocating one fresh sandbox. An unpriced
 operation is disabled; published prices appear at `GET /v1/plans`. Shared worker
 capacity remains operational, with no account call-count or time-window quota.
 Keep `XENTROPY_SERVICE_TRUSTED_PREPARATION` unset for supplied-code execution only.
-Preparation is an explicit operator opt-in for trusted code; its model broker does
-not impose a hard token/currency limit on arbitrary guest requests.
+Preparation is an explicit operator opt-in for trusted code. Eve with
+`zai/glm-5.3-flash` through Vercel AI Gateway is the default remote agent; configure
+`AI_GATEWAY_API_KEY`. The Gateway credential remains in the control plane.
+`XENTROPY_SERVICE_AGENT=codex` selects the legacy guest broker. Protect and retain
+the private `eve-traces/` directory alongside the ledger.
 
 Verify `/v1/capabilities`, authenticated workspace creation, run output, exported
 bytes, and provider cleanup after deployment. Capabilities report configuration,

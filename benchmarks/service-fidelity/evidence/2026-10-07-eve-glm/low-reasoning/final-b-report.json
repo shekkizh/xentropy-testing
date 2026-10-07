@@ -1,0 +1,1205 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:18:26.313Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 2,
+  "tasks": [
+    {
+      "id": "valkey-expiry-pubsub",
+      "title": "Expiring leases and pub/sub subscriptions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/expire.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "lease-state",
+        "expiration-and-concurrency",
+        "pubsub-state",
+        "pubsub-routing",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a",
+      "scenarios": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state"
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency"
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing"
+        }
+      ]
+    },
+    {
+      "id": "valkey-streams",
+      "title": "Stream worker recovery and retention",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "consumer-state",
+        "failure-recovery",
+        "retention-and-recovery",
+        "blocking-concurrency",
+        "protocol-and-delivery-count"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e",
+      "scenarios": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "bdc9d44dfa49fe70d047d0b360acf6e21d0fa1058333678e5154baf83213473b",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 10203,
+        "outputTokens": 7227,
+        "cacheReadTokens": 0,
+        "costUsd": 0.0051439499999999996,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "faf133c69be4f9af1edd80964d49e1ccefce002aa5221a2d5746f9bea8474e1a",
+      "cleanup": "stopped",
+      "durationMs": 244308,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 4,
+      "agentDurationMs": 240219,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "d5aa5d3f8452efa9683d180b77849d543dfe7c378eb0e5250350b894c263741a",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 20878,
+        "outputTokens": 8534,
+        "cacheReadTokens": 0,
+        "costUsd": 0.007398699999999999,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "faf133c69be4f9af1edd80964d49e1ccefce002aa5221a2d5746f9bea8474e1a",
+      "cleanup": "stopped",
+      "durationMs": 244019,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 5,
+      "agentDurationMs": 240235,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "923aae77fd4853999eb677dc68e7c05aaa13fd3856b025e5355f8ae8f0961a5d",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 84122,
+        "outputTokens": 16095,
+        "cacheReadTokens": 37376,
+        "costUsd": 0.016180679999999996,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "cb9fb004e99e4c763b9fb359d7da56407fe93c8c6b5292b8171491d90b0cf30e",
+      "cleanup": "stopped",
+      "durationMs": 244393,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 9,
+      "agentDurationMs": 240437,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "72f38859a18820c8f512d1a30f8709ef27c2f880f9645ddcb06e063af7f58c5e",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 17364,
+        "outputTokens": 9770,
+        "cacheReadTokens": 0,
+        "costUsd": 0.007489600000000001,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "cb9fb004e99e4c763b9fb359d7da56407fe93c8c6b5292b8171491d90b0cf30e",
+      "cleanup": "stopped",
+      "durationMs": 244071,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 4,
+      "agentDurationMs": 240285,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "fd1f987bed0f3cbbc1030b8b05929294407f9347fd9475ed0894088ab145dd07",
+      "artifactKind": "failed-preparation-checkpoint"
+    }
+  ],
+  "rows": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 11,
+            "error": "Expected values to be strictly equal:\n\n1 !== 2\n"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "passed",
+            "durationMs": 7
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "passed",
+            "durationMs": 256
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "passed",
+            "durationMs": 91
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "Expected values to be strictly equal:\n\n1 !== 2\n"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 32,
+            "error": "unexpected RESP error for SET: ERR protocol"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5119,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 9,
+            "error": "Expected values to be strictly equal:\n\n1 !== 2\n"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "passed",
+            "durationMs": 6
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "passed",
+            "durationMs": 260
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "passed",
+            "durationMs": 88
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "Expected values to be strictly equal:\n\n1 !== 2\n"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 33,
+            "error": "unexpected RESP error for SET: ERR protocol"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5104,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "unexpected RESP error for sUbScRiBe: ERR wrong number of arguments"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for DEL: ERR wrong number of arguments"
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for SET: ERR syntax error"
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR wrong number of arguments"
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR wrong number of arguments"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 31,
+            "error": "RESP connection closed"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4458,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 2,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 7,
+            "error": "unexpected RESP error for sUbScRiBe: ERR wrong number of arguments"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for DEL: ERR wrong number of arguments"
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for SET: ERR syntax error"
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR wrong number of arguments"
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR wrong number of arguments"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 33,
+            "error": "RESP connection closed"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4345,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4710,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 6,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: Unknown subcommand or wrong number of arguments for '${sub ?? ''}'. Try XGROUP HELP."
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4393,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4697,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 2,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for XGROUP: ERR unknown subcommand"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4468,
+        "sandboxName": "[sandbox]"
+      }
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "valkey-expiry-pubsub",
+        "trials": 4,
+        "attempts": 2,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-streams",
+        "trials": 4,
+        "attempts": 2,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 8,
+    "completedTrials": 8,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:35:20.438Z"
+}

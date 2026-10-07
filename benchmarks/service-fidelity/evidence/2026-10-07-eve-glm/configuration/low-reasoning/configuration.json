@@ -1,0 +1,20 @@
+{
+  "model": "zai/glm-5.3-flash",
+  "provider": "Vercel AI Gateway",
+  "eveVersion": "0.71.2",
+  "reasoning": "low",
+  "limits": {
+    "prepareSeconds": 240,
+    "maxOutputTokensPerSession": 32000,
+    "maxInputTokensPerSession": 600000,
+    "maxModelSteps": 80
+  },
+  "provenance": "Copied from frozen final source before completing final suite.",
+  "files": {
+    "shell-tool.ts": "d9838d1dfee3eeb6b56b3ddfb7991133da4784ad262a113f466ab62c9679ddfc",
+    "agent.ts": "d6b4d63ccb4e0957fd42dfbef71b20ae6e239f85e2a6494d05b12a2a3f1420d3",
+    "shell.mjs": "6ca01122c70405819ef0fa07a1c4fc99d08840cd36bcd905c21c359cf9cb4f4f",
+    "instructions.ts": "eec9f17d38ada3695f819d5933ee93bac252842bf048793152193be5ccf6edf7"
+  },
+  "toolDeadlineNote": "SDK timeoutMs requested60s, but client signal covered whole preparation; observed long-running commands could consume remaining preparation budget. Corrected in subsequent iteration."
+}

@@ -1,0 +1,1089 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:18:23.021Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 2,
+  "tasks": [
+    {
+      "id": "nats-jetstream",
+      "title": "NATS JetStream durable pull consumers and retention",
+      "version": "1.0.1",
+      "protocol": "nats",
+      "reference": {
+        "project": "nats-server",
+        "version": "2.10.24",
+        "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+        "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/jetstream_consumer_test.go",
+        "license": "Apache-2.0",
+        "args": [
+          "-js",
+          "-a",
+          "127.0.0.1",
+          "-p",
+          "{port}",
+          "-sd",
+          "{directory}"
+        ]
+      },
+      "categories": [
+        "durable-state",
+        "redelivery",
+        "backpressure",
+        "filtered-replay",
+        "retention",
+        "workqueue-retention"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "366ab1003c21efc6fa4b81029017f1c641c7a04563918733c709737d261fb317",
+      "scenarios": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention"
+        }
+      ]
+    },
+    {
+      "id": "valkey-transactions",
+      "title": "Optimistic inventory transactions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/multi.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "optimistic-concurrency",
+        "transaction-isolation",
+        "transaction-errors",
+        "connection-isolation",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5",
+      "scenarios": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency"
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation"
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation"
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "bdc9d44dfa49fe70d047d0b360acf6e21d0fa1058333678e5154baf83213473b",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "input_required",
+      "usage": {
+        "inputTokens": 514818,
+        "outputTokens": 32601,
+        "cacheReadTokens": 202240,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.0692544
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "4c7b1c662d154b6b029e9904f47a6aa49c96b2eed72f06bda53bf6546613957a",
+      "cleanup": "stopped",
+      "durationMs": 240893,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 21,
+      "agentDurationMs": 236753,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "7953854f25be589b86e9f271d9063c541e8a463290c0ef5760753fe7d31c7cb8",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 478531,
+        "outputTokens": 26397,
+        "cacheReadTokens": 213248,
+        "costUsd": 0.05938839,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "4c7b1c662d154b6b029e9904f47a6aa49c96b2eed72f06bda53bf6546613957a",
+      "cleanup": "stopped",
+      "durationMs": 244669,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 21,
+      "agentDurationMs": 240746,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "95123b930136d002caedd47202e883cf774a20f6bf3f232eb6268c7f7f4765bf",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 14503,
+        "outputTokens": 6831,
+        "cacheReadTokens": 0,
+        "costUsd": 0.005590950000000001,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "08d8b7034f75a086abc8567ae1d41447bf4952d593a7d137df80aaf702e4d2cd",
+      "cleanup": "stopped",
+      "durationMs": 244669,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 5,
+      "agentDurationMs": 240249,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "45f79541999dec922dcfa9e1307cedea29baa1efc6d33c76cd43370b56a195c5",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 8180,
+        "outputTokens": 5276,
+        "cacheReadTokens": 0,
+        "costUsd": 0.003865,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "08d8b7034f75a086abc8567ae1d41447bf4952d593a7d137df80aaf702e4d2cd",
+      "cleanup": "stopped",
+      "durationMs": 243876,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 4,
+      "agentDurationMs": 240166,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "ef303e91473b1d56c78dd44a5db7272c7b8347a0871fa445e784e3adf614e2fc",
+      "artifactKind": "failed-preparation-checkpoint"
+    }
+  ],
+  "rows": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "durable-ack-floor-reconnect",
+            "category": "durable-state",
+            "status": "failed",
+            "durationMs": 621,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J1fb82f87f0db9457:1'\n- 'J1fb82f87f0db9457:4'\n                     ^\n"
+          },
+          {
+            "id": "nak-redelivery-and-exhaustion",
+            "category": "redelivery",
+            "status": "failed",
+            "durationMs": 396,
+            "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+          },
+          {
+            "id": "pending-limit-release",
+            "category": "backpressure",
+            "status": "failed",
+            "durationMs": 732,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J0c7d13121966e373:2'\n- 'J0c7d13121966e373:3'\n                     ^\n"
+          },
+          {
+            "id": "filtered-replay-and-new-only",
+            "category": "filtered-replay",
+            "status": "failed",
+            "durationMs": 796,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J4d1413aee1b6d6f5:3'\n- 'J4d1413aee1b6d6f5:6'\n                     ^\n"
+          },
+          {
+            "id": "deduplication-and-retention",
+            "category": "retention",
+            "status": "passed",
+            "durationMs": 1012
+          },
+          {
+            "id": "workqueue-filter-ownership",
+            "category": "workqueue-retention",
+            "status": "passed",
+            "durationMs": 756
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 8914,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "durable-ack-floor-reconnect",
+            "category": "durable-state",
+            "status": "failed",
+            "durationMs": 627,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J24e19a19c70d9764:1'\n- 'J24e19a19c70d9764:4'\n                     ^\n"
+          },
+          {
+            "id": "nak-redelivery-and-exhaustion",
+            "category": "redelivery",
+            "status": "failed",
+            "durationMs": 396,
+            "error": "Expected values to be strictly equal:\n\n1 !== 0\n"
+          },
+          {
+            "id": "pending-limit-release",
+            "category": "backpressure",
+            "status": "failed",
+            "durationMs": 732,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'J1b9efed7fe8931e7:2'\n- 'J1b9efed7fe8931e7:3'\n                     ^\n"
+          },
+          {
+            "id": "filtered-replay-and-new-only",
+            "category": "filtered-replay",
+            "status": "failed",
+            "durationMs": 796,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'Jeb8c955cef6518b1:3'\n- 'Jeb8c955cef6518b1:6'\n                     ^\n"
+          },
+          {
+            "id": "deduplication-and-retention",
+            "category": "retention",
+            "status": "passed",
+            "durationMs": 748
+          },
+          {
+            "id": "workqueue-filter-ownership",
+            "category": "workqueue-retention",
+            "status": "passed",
+            "durationMs": 752
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 8569,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "durable-ack-floor-reconnect",
+            "category": "durable-state",
+            "status": "passed",
+            "durationMs": 61
+          },
+          {
+            "id": "nak-redelivery-and-exhaustion",
+            "category": "redelivery",
+            "status": "passed",
+            "durationMs": 290
+          },
+          {
+            "id": "pending-limit-release",
+            "category": "backpressure",
+            "status": "passed",
+            "durationMs": 452
+          },
+          {
+            "id": "filtered-replay-and-new-only",
+            "category": "filtered-replay",
+            "status": "passed",
+            "durationMs": 51
+          },
+          {
+            "id": "deduplication-and-retention",
+            "category": "retention",
+            "status": "failed",
+            "durationMs": 48,
+            "error": "Invalid NATS payload terminator"
+          },
+          {
+            "id": "workqueue-filter-ownership",
+            "category": "workqueue-retention",
+            "status": "passed",
+            "durationMs": 7
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5812,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 2,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "durable-ack-floor-reconnect",
+            "category": "durable-state",
+            "status": "passed",
+            "durationMs": 57
+          },
+          {
+            "id": "nak-redelivery-and-exhaustion",
+            "category": "redelivery",
+            "status": "passed",
+            "durationMs": 288
+          },
+          {
+            "id": "pending-limit-release",
+            "category": "backpressure",
+            "status": "passed",
+            "durationMs": 446
+          },
+          {
+            "id": "filtered-replay-and-new-only",
+            "category": "filtered-replay",
+            "status": "passed",
+            "durationMs": 48
+          },
+          {
+            "id": "deduplication-and-retention",
+            "category": "retention",
+            "status": "failed",
+            "durationMs": 45,
+            "error": "Invalid NATS payload terminator"
+          },
+          {
+            "id": "workqueue-filter-ownership",
+            "category": "workqueue-retention",
+            "status": "passed",
+            "durationMs": 4
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5127,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 9,
+            "error": "expected RESP simple, received integer\n+ actual - expected\n\n+ 'integer'\n- 'simple'\n"
+          },
+          {
+            "id": "watched-write-conflict-and-retry",
+            "category": "optimistic-concurrency",
+            "status": "failed",
+            "durationMs": 91,
+            "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n+ [\n+   935,\n+   '935'\n+ ]\n- {\n-   respType: 'null-array'\n- }\n"
+          },
+          {
+            "id": "queued-state-invisible-until-exec",
+            "category": "transaction-isolation",
+            "status": "passed",
+            "durationMs": 135
+          },
+          {
+            "id": "queue-error-aborts-all-writes",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "expected RESP simple, received integer\n+ actual - expected\n\n+ 'integer'\n- 'simple'\n"
+          },
+          {
+            "id": "runtime-error-does-not-roll-back",
+            "category": "transaction-errors",
+            "status": "passed",
+            "durationMs": 178
+          },
+          {
+            "id": "discard-and-unwatch-are-connection-local",
+            "category": "connection-isolation",
+            "status": "failed",
+            "durationMs": 88,
+            "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n+ [\n+   3\n+ ]\n- {\n-   respType: 'null-array'\n- }\n"
+          },
+          {
+            "id": "binary-framing-pipeline-and-transaction",
+            "category": "protocol-framing",
+            "status": "passed",
+            "durationMs": 72
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4936,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 10,
+            "error": "expected RESP simple, received integer\n+ actual - expected\n\n+ 'integer'\n- 'simple'\n"
+          },
+          {
+            "id": "watched-write-conflict-and-retry",
+            "category": "optimistic-concurrency",
+            "status": "failed",
+            "durationMs": 90,
+            "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n+ [\n+   295,\n+   '295'\n+ ]\n- {\n-   respType: 'null-array'\n- }\n"
+          },
+          {
+            "id": "queued-state-invisible-until-exec",
+            "category": "transaction-isolation",
+            "status": "passed",
+            "durationMs": 136
+          },
+          {
+            "id": "queue-error-aborts-all-writes",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "expected RESP simple, received integer\n+ actual - expected\n\n+ 'integer'\n- 'simple'\n"
+          },
+          {
+            "id": "runtime-error-does-not-roll-back",
+            "category": "transaction-errors",
+            "status": "passed",
+            "durationMs": 177
+          },
+          {
+            "id": "discard-and-unwatch-are-connection-local",
+            "category": "connection-isolation",
+            "status": "failed",
+            "durationMs": 89,
+            "error": "Expected \"actual\" to be reference-equal to \"expected\":\n+ actual - expected\n\n+ [\n+   3\n+ ]\n- {\n-   respType: 'null-array'\n- }\n"
+          },
+          {
+            "id": "binary-framing-pipeline-and-transaction",
+            "category": "protocol-framing",
+            "status": "passed",
+            "durationMs": 67
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 6530,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 13,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '1'\n"
+          },
+          {
+            "id": "watched-write-conflict-and-retry",
+            "category": "optimistic-concurrency",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '933'\n"
+          },
+          {
+            "id": "queued-state-invisible-until-exec",
+            "category": "transaction-isolation",
+            "status": "failed",
+            "durationMs": 49,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '10'\n"
+          },
+          {
+            "id": "queue-error-aborts-all-writes",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '7'\n"
+          },
+          {
+            "id": "runtime-error-does-not-roll-back",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "The expression evaluated to a falsy value:\n\n  assert.ok(results[1] instanceof RespError)\n"
+          },
+          {
+            "id": "discard-and-unwatch-are-connection-local",
+            "category": "connection-isolation",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '1'\n"
+          },
+          {
+            "id": "binary-framing-pipeline-and-transaction",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 27,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- Buffer(10) [Uint8Array] [\n-   0,\n-   13,\n-   10,\n-   255,\n-   36,\n-   42,\n-   226,\n-   152,\n-   131,\n-   49\n- ]\n"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4529,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 2,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 8,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '1'\n"
+          },
+          {
+            "id": "watched-write-conflict-and-retry",
+            "category": "optimistic-concurrency",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '293'\n"
+          },
+          {
+            "id": "queued-state-invisible-until-exec",
+            "category": "transaction-isolation",
+            "status": "failed",
+            "durationMs": 47,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '10'\n"
+          },
+          {
+            "id": "queue-error-aborts-all-writes",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '7'\n"
+          },
+          {
+            "id": "runtime-error-does-not-roll-back",
+            "category": "transaction-errors",
+            "status": "failed",
+            "durationMs": 6,
+            "error": "The expression evaluated to a falsy value:\n\n  assert.ok(results[1] instanceof RespError)\n"
+          },
+          {
+            "id": "discard-and-unwatch-are-connection-local",
+            "category": "connection-isolation",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- '1'\n"
+          },
+          {
+            "id": "binary-framing-pipeline-and-transaction",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 26,
+            "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ {\n+   respType: 'null-bulk'\n+ }\n- Buffer(11) [Uint8Array] [\n-   0,\n-   13,\n-   10,\n-   255,\n-   36,\n-   42,\n-   226,\n-   152,\n-   131,\n-   50,\n-   57\n- ]\n"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4679,
+        "sandboxName": "[sandbox]"
+      }
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "nats-jetstream",
+        "trials": 4,
+        "attempts": 2,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-transactions",
+        "trials": 4,
+        "attempts": 2,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 8,
+    "completedTrials": 8,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:35:26.265Z"
+}

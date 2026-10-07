@@ -172,6 +172,29 @@ leakage but does not prove training-data novelty or resistance to adversarial
 code. Consequential choices still need separately validated held-out behaviors
 or downstream applications. Current rigor changes do not add those datasets.
 
+## Eve through Vercel AI Gateway
+
+The native Eve adapter accepts a Gateway `provider/model` ID and reads
+`AI_GATEWAY_API_KEY` from its trusted host. For example:
+
+```sh
+npm ci --prefix benchmarks/service-fidelity/adapters/eve
+npm run benchmark -- run --adapter eve --model zai/glm-5.3-flash \
+  --tasks valkey-transactions,valkey-streams,valkey-expiry-pubsub,nats-routing,nats-jetstream \
+  --attempts 1 --seeds 1,29,108 --out /tmp/fidelity-eve-glm-baseline
+```
+
+Configure Vercel Sandbox credentials as described above. Load the Gateway key
+through the process environment; do not put credentials in CLI arguments or run
+artifacts. Unqualified model IDs retain the direct OpenAI route and require
+`OPENAI_API_KEY`. Slash-qualified IDs are rejected for Codex and controlled runs.
+
+This is a native Eve development run using the existing task contracts, hidden
+verifiers, and 240-second preparation limit. It is not a matched-budget comparison
+against the controlled arms. Keep every attempt, failed preparation, and trace;
+use new output directories for subsequent iterations. Scores across changed task
+or harness hashes must be identified as separate development evidence.
+
 ## Legacy adapters and imported candidates
 
 Native Codex/Eve runs remain available as development tracks. They have differing

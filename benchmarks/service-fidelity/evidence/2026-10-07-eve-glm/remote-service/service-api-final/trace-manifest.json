@@ -1,0 +1,109 @@
+{
+  "format": "xentropy-eve-traces",
+  "version": 1,
+  "model": "zai/glm-5.3-flash",
+  "eventCount": 120,
+  "viewerRecords": 74,
+  "redactions": 0,
+  "complete": true,
+  "errorCode": null,
+  "preservation": "Sanitized original event objects retain all observed fields and content without truncation. Serialization and secret replacements mean these files are not byte-identical originals.",
+  "limitations": [
+    "The viewer is a derived view: text deltas are combined, completed blocks replace their deltas, and unknown lifecycle events appear as system messages.",
+    "Only observed stream events and available local OTLP segments are retained. Aborted runs can have incomplete blocks or missing final tool results.",
+    "Secret spans crossing streamed message, reasoning, or tool-input deltas are replaced in every overlapping record; surrounding text and event boundaries remain.",
+    "No timestamps are invented. Source event indexes and stream sequence fields preserve recorded ordering.",
+    "Reasoning is present only when emitted by the provider. Hidden reasoning and unrecorded model request bodies cannot be reconstructed.",
+    "Runtime homes, credentials, databases, environment files, and sandbox contents are excluded. These private artifacts have not been approved for public publication."
+  ],
+  "files": [
+    {
+      "file": "events.jsonl",
+      "kind": "sanitized-eve-events",
+      "bytes": 45065,
+      "sha256": "a58731e148efebf6f24e484f4ad438c65efa39a8b6297a562b01a5a035b5c731"
+    },
+    {
+      "file": "viewer.jsonl",
+      "kind": "derived-viewer",
+      "bytes": 27463,
+      "sha256": "a6690c1be1791fa51a02e18c1850cfdfae284b742933751f7837f518e87ad06a"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/10355d5b2b860981.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2848,
+      "sha256": "238944dfd8cb95cdd783acd1c867596f7d6554a1e837f253ae7aa25ea4219034"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/13625230a847dbde.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3042,
+      "sha256": "e774c5ea8d9f3f5a67ff8fea8fb6870688b9d722cc8c4b73d1cf98b4e85f92f4"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/1aa27f46bf218155.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3272,
+      "sha256": "075c69835a48864a91392226cbcfa04c3a1c3f3961d11a6367a19a7d183b2ee2"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/2734372969c81744.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "19471b17c20d1e6dcfc4d2f14e58ae3762af491b207a549b0b24ccfe230562cd"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/375b65798e190b2a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 10757,
+      "sha256": "7ff0e60c6bb55ded94fa4275414e517b9f0893fb3976f4083839ad6d0e8d9aed"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/6b8f76ec9cdf0258.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 7369,
+      "sha256": "d5b1debee2c9b7a371e68587d68341808fdcbb110cac7731e91864af754cec42"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/74cd946a8d6a4988.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "1db9b3b5ad11eb19f8f912437b6c9042cafc116bb900b47c084762c24e00afb7"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/785134387ee1bbcf.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3380,
+      "sha256": "3a91f8bda014a6a9d6fc42c880ae29dc145e9fdecd5037b441327659d1ae7bb3"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/a6c7e642e929a29f.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2933,
+      "sha256": "8a1c6e9b053ee9fb160e9695f464f56891a23e5931a5c2c9f103841dc110390c"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/d295990f70f024c1.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 6477,
+      "sha256": "9db0d0a7a01778e41a672ccabc73e3182ed28dfdcd0a5dabc72f3e699f483826"
+    },
+    {
+      "file": "otlp/0f221ebe7a968220b96d278669e8ed05/da5549b50387f668.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 11373,
+      "sha256": "69583efc3be08dab09519340029668380302a4cc03e2ecccd012e2f6e926819d"
+    }
+  ],
+  "otlpSegments": 11,
+  "archiveGaps": [],
+  "captureErrorCode": null,
+  "outcome": {
+    "state": "completed",
+    "errorCode": null
+  },
+  "redactionCountScope": "Source checkpoint replacements plus additional replacements during this export; final exporter retains its checkpoint count.",
+  "reasoningEffort": "low",
+  "publication": "Private repository archive only; not approved for public trace hosting."
+}

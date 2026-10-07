@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "commands": [
+    {
+      "label": "foreground hang",
+      "durationMs": 4356,
+      "errorCode": "command_timeout",
+      "exitCode": 124,
+      "partialOutputRetained": true,
+      "stderr": ""
+    },
+    {
+      "label": "parent exits leaving inherited output pipes",
+      "durationMs": 6435,
+      "errorCode": "command_timeout",
+      "exitCode": 137,
+      "partialOutputRetained": true,
+      "stderr": ""
+    }
+  ],
+  "noLingeringGuestProcesses": true,
+  "cleanup": "stopped"
+}

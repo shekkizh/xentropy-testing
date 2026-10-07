@@ -1,0 +1,204 @@
+{
+  "format": "xentropy-eve-traces",
+  "version": 1,
+  "model": "zai/glm-5.3-flash",
+  "eventCount": 862,
+  "viewerRecords": 612,
+  "redactions": 0,
+  "complete": true,
+  "errorCode": null,
+  "preservation": "Sanitized original event objects retain all observed fields and content without truncation. Serialization and secret replacements mean these files are not byte-identical originals.",
+  "limitations": [
+    "The viewer is a derived view: text deltas are combined, completed blocks replace their deltas, and unknown lifecycle events appear as system messages.",
+    "Only observed stream events and available local OTLP segments are retained. Aborted runs can have incomplete blocks or missing final tool results.",
+    "No timestamps are invented. Source event indexes and stream sequence fields preserve recorded ordering.",
+    "Reasoning is present only when emitted by the provider. Hidden reasoning and unrecorded model request bodies cannot be reconstructed.",
+    "Runtime homes, credentials, databases, environment files, and sandbox contents are excluded. These private artifacts have not been approved for public publication."
+  ],
+  "files": [
+    {
+      "file": "events.jsonl",
+      "kind": "sanitized-eve-events",
+      "bytes": 288571,
+      "sha256": "d586546e33fb53ec1231e0bb8b20130dbea957502ff4bdd395d1dc456377dcff"
+    },
+    {
+      "file": "viewer.jsonl",
+      "kind": "derived-viewer",
+      "bytes": 201677,
+      "sha256": "50699789eb96e43e7c019a398a9e3bd2b4fabb2bfa58d87168f607f59e9ce844"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/098129f3949bee8a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 20978,
+      "sha256": "9faaa81685fe23a18d2a62eb2eb9b24d0c37023a9d54caae0498314df3afaba8"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/289dc3697aaa594a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 7616,
+      "sha256": "8b76255358d0dbc69a5ecff8b7e51a5563ac2440eabef560b98b2f5fd19b43d9"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/2b4629c2a0d42fd9.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 6721,
+      "sha256": "2ba491eb6876330c0f377e2da7a7d1bad2f8e7b5e68b21367949f48a6e0c7a65"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/2baad285797e3c26.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 5457,
+      "sha256": "7ed7a79c951cbdbb809eaa6a80628aa272af658893a6f373ce1f76a1931d9cc9"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/4b705b44e1516697.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2867,
+      "sha256": "74738ae43b3f3a8448031d1442fce61d5e474c6749811766a734b20e7f69c470"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/4ce49cdfba8f90ae.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3995,
+      "sha256": "6736f5d95e41c01154e920f42a714381cb2a0efaaebff5591a8b60d521edb768"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/51923b213a2b6933.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 22454,
+      "sha256": "71e05eef29713a3ec97f152bbf8a45866b27c521b6219ff6837d74adebae0e0c"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/6186a8d512d0b428.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 5566,
+      "sha256": "95c4e83bcfad2c63b7bed24b8898ce70ecdedcbaab1710c8e36a20c306ffd5ac"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/67f98979ac3e3efc.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2851,
+      "sha256": "f2d917c62e5d5508abf3b6e0188568ffdbc4f6e19c698354e0ba521565c880f6"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/6e9e2c43e40f1338.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2844,
+      "sha256": "d7fb37c95fa2e83df35ff186c771354fa872af075b8374d8bc9a82eb73b67ee4"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/835bdffbaefc86c0.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2750,
+      "sha256": "7506ad5859960d2e536cd12ac8231fbf57fe4dfaff29482350ab20fdfa5ed1fa"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/8c2996523947d7db.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2848,
+      "sha256": "b36986913addc84d47e3612b17b50d9007192877592e1297519edaf8d1a7a6b2"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/90a407d1dae2d749.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 23702,
+      "sha256": "49e93e37285bf005baf95e38e1fd045329a3ba3e529a1c3a6893de6d6311560e"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/a3b042775e1c7efd.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2849,
+      "sha256": "0136044d9c2b8ed514fab2ac1b9bef343483b0f2e7f83822e553bd5fb1f9c2ac"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/a8bd6a95ae018588.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 6719,
+      "sha256": "9ad8170c245cc8da7b44edf5bde8a74bf5e030ef42e468f3724c66f5552a231c"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/ac7f06d83527f786.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2436,
+      "sha256": "562f835cf89b6cecb3014f777fbf16e15ecf632f5242999d2a5ffcb70614ca03"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/ad4cb3f4106ad0f5.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2758,
+      "sha256": "bcd923e747fde1b9a110babaf775826db75a525932dc2e8253027fca8b3c911f"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/b8e7c6896e4c8ba2.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 27304,
+      "sha256": "d7babc5638d00fa6f390435dee551b2a3db507f867acc78ce30cb1a40958e850"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/bde82d02d32d99d3.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 8947,
+      "sha256": "42908cd31101278850e79e6e1f13b6af2ac96a9d32ce35999a63e582f7343e2a"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/c16ad623f764ae24.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 7507,
+      "sha256": "aa933cd4d802c6420c40e1a48bf9bded7d8855aa724cf05953b7c2a4e40375ea"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/c3ad5766e030fd0d.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 20611,
+      "sha256": "d3fa34c35a2e17b93d210346ba5ca7fbdbf47f5c115c6c038047875ead45d58c"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/d0f40eefc16f0b6f.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2849,
+      "sha256": "d2452808da966534a6ebc4c321f82332c42a5c8a98bf2d12ff0c1a769e62259f"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/d4760a8a9b18d0dc.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "451048bb215b8be9abcf0bfdea46786a0b43f770a33e5bd1c0983ddbcc1668d2"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/ecc606307d62a2c8.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2858,
+      "sha256": "06b6683c885d2c48be61a6066972c5aa2caa071620e18d15087b372438e733b8"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/f2c4ff10ef1e2347.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4104,
+      "sha256": "e18b527c0cb45ff98a830651f4d461ce9d25f19b24121679c951a03dd0975c97"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/f39245812929b369.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2848,
+      "sha256": "a273a3fbffe18879dfd152959581238125bd087d90763a0dfc78ead60ee2e7d3"
+    },
+    {
+      "file": "otlp/9c6a7755131b8fe90dd6de59f5974042/f6d2482b897e63b4.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2545,
+      "sha256": "a3f5393e6b9f5703f8c86cc132f732d5a8c25996793bd96b64279f314af59f1b"
+    }
+  ],
+  "otlpSegments": 27,
+  "archiveGaps": [],
+  "captureErrorCode": null,
+  "outcome": {
+    "state": "completed",
+    "errorCode": null
+  },
+  "redactionCountScope": "Additional replacements during this export. The earlier exporter reset its count; prior total unavailable.",
+  "reasoningEffort": "provider-default-preiteration",
+  "publication": "Private repository archive only; not approved for public trace hosting."
+}

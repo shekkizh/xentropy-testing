@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:36:58.001Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "valkey-expiry-pubsub",
+      "title": "Expiring leases and pub/sub subscriptions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/expire.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "lease-state",
+        "expiration-and-concurrency",
+        "pubsub-state",
+        "pubsub-routing",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a",
+      "scenarios": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state"
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency"
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "f54bcdc5b73049c077978667bddf77dd47ed6e35b4e44ca353c43904642c5fcb",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "state": "completed",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 514759,
+        "outputTokens": 17566,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.08599685
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "faf133c69be4f9af1edd80964d49e1ccefce002aa5221a2d5746f9bea8474e1a",
+      "cleanup": "stopped",
+      "durationMs": 205029,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 31,
+      "agentDurationMs": 201149,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "acf8bd0bbf846c4b22d9992c0286875cbbdfb79ea72e12d0c48ad2e9d6d04c5f",
+      "artifactKind": "completed"
+    }
+  ],
+  "rows": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "failed",
+          "durationMs": 10,
+          "error": "unexpected RESP error for pUbLiSh: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "passed",
+          "durationMs": 256
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "failed",
+          "durationMs": 5,
+          "error": "unexpected RESP error for PUBLISH: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "failed",
+          "durationMs": 2,
+          "error": "unexpected RESP error for PUBLISH: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "failed",
+          "durationMs": 32,
+          "error": "unexpected RESP error for SET: ERR protocol error"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 5187,
+      "sandboxName": "[sandbox]"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "failed",
+          "durationMs": 11,
+          "error": "unexpected RESP error for pUbLiSh: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "passed",
+          "durationMs": 256
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "unexpected RESP error for PUBLISH: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "unexpected RESP error for PUBLISH: ERR s.charCodeAt is not a function"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "failed",
+          "durationMs": 33,
+          "error": "unexpected RESP error for SET: ERR protocol error"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 4887,
+      "sandboxName": "[sandbox]"
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "valkey-expiry-pubsub",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0.4
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 2,
+    "completedTrials": 2,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0.4,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:40:33.120Z"
+}

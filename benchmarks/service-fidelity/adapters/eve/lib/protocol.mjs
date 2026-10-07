@@ -1,4 +1,6 @@
-const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const MODEL = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,63}\/)?[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+export function modelProvider(model) { return model.includes('/') ? 'gateway' : 'openai'; }
 const USAGE_KEYS = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'costUsd'];
 
 export function validateRequest(request, env = process.env) {
@@ -11,7 +13,7 @@ export function validateRequest(request, env = process.env) {
       || !Number.isInteger(request.timeoutMs) || request.timeoutMs < 1_000 || request.timeoutMs > 3_600_000) {
     throw new Error('invalid_request');
   }
-  if (!env.OPENAI_API_KEY) throw new Error('missing_model_credentials');
+  if (!(modelProvider(request.model) === 'gateway' ? env.AI_GATEWAY_API_KEY : env.OPENAI_API_KEY)) throw new Error('missing_model_credentials');
   if (!(env.VERCEL_TOKEN && env.VERCEL_TEAM_ID && env.VERCEL_PROJECT_ID) && !env.VERCEL_OIDC_TOKEN) {
     throw new Error('missing_sandbox_credentials');
   }
@@ -21,7 +23,7 @@ export function validateRequest(request, env = process.env) {
 export function redactSummary(value, env = process.env) {
   if (typeof value !== 'string') return null;
   let text = value;
-  for (const key of ['OPENAI_API_KEY', 'VERCEL_TOKEN', 'VERCEL_OIDC_TOKEN']) {
+  for (const key of ['OPENAI_API_KEY', 'AI_GATEWAY_API_KEY', 'VERCEL_TOKEN', 'VERCEL_OIDC_TOKEN']) {
     if (env[key]) text = text.replaceAll(env[key], '[REDACTED]');
   }
   return text.replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{12,})\b/g, '[REDACTED]').slice(0, 16_000);

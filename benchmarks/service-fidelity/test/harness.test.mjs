@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { digest, validateBundle, validateOutcomes, summarize, preparationStatus, loadTasks } from '../lib.mjs';
-import { parseArgs } from '../run.mjs';
+import { parseArgs, preparationCredential } from '../run.mjs';
 
 test('candidate bundles cannot overwrite the verifier or import host symlinks', () => {
   const server = { path: 'server.mjs', content: 'import net from "node:net";' };
@@ -68,4 +68,18 @@ test('every admitted task has source provenance, public requirements and multipl
     assert.ok(task.scenarios.every(s => task.categories.includes(s.category)));
     assert.equal(task.limits.prepareSeconds, 240);
   }
+});
+
+// Gateway IDs are accepted only for the adapter that actually routes them.
+test('Eve Gateway models use the Gateway credential without widening native OpenAI model validation', () => {
+  const args = ['run', '--adapter', 'eve', '--model', 'zai/glm-5.3-flash', '--out', '/tmp/unused'];
+  assert.equal(parseArgs(args).model, 'zai/glm-5.3-flash');
+  assert.equal(preparationCredential('eve', 'zai/glm-5.3-flash'), 'AI_GATEWAY_API_KEY');
+  assert.equal(preparationCredential('eve', 'gpt-6-luna'), 'OPENAI_API_KEY');
+  assert.equal(preparationCredential('codex', 'gpt-6-luna'), 'OPENAI_API_KEY');
+  for (const model of ['zai/glm/extra', '/glm', 'zai/', 'zai/model name', 'zai/model\n']) {
+    assert.throws(() => parseArgs(['run', '--adapter', 'eve', '--model', model, '--out', '/tmp/unused']));
+  }
+  assert.throws(() => parseArgs(['run', '--adapter', 'codex', '--model', 'zai/glm-5.3-flash', '--out', '/tmp/unused']));
+  assert.throws(() => parseArgs(['run', '--adapter', 'controlled', '--model', 'zai/glm-5.3-flash', '--out', '/tmp/unused']));
 });

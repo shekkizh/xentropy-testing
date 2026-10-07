@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runHostedServiceWorkspace, type HostedServiceWorkspaceResult } from '../src/hosting/service-workspace.js';
+import { servicePreparationConfiguration } from '../src/service/config.js';
 import type { ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
@@ -56,11 +57,12 @@ export async function runHostedServiceLive(environment: NodeJS.ProcessEnv = proc
   let stage = 'configuration';
   try {
     if (required.some(key => !environment[key]?.trim())) throw new Error('missing_sandbox_credentials');
-    const model = environment.CODEX_MODEL?.trim();
-    const key = environment.CODEX_API_KEY?.trim() || environment.OPENAI_API_KEY?.trim();
+    const configuration = servicePreparationConfiguration(environment);
+    const model = configuration.allowedModels[0];
+    const key = configuration.preparationProvider === 'eve' ? configuration.gatewayApiKey : environment.CODEX_API_KEY?.trim() || environment.OPENAI_API_KEY?.trim();
     if (prepare && (!model || !key || environment.XENTROPY_SERVICE_TRUSTED_PREPARATION !== '1')) throw new Error('missing_trusted_preparation_configuration');
     if (prepare) report.model = model;
-    const options = { enabled: true, apiKey: key, trustedPreparation: prepare, artifactDirectory: join(repository, 'dist-service-workspace'), timeoutMs: 240000,
+    const options = { enabled: true, ...configuration, apiKey: configuration.preparationProvider === 'codex' ? key : undefined, eveTraceDirectory: environment.XENTROPY_EVE_TRACE_DIRECTORY, trustedPreparation: prepare, artifactDirectory: join(repository, 'dist-service-workspace'), timeoutMs: 240000,
       sandboxCredentials: { token: environment.VERCEL_TOKEN!, teamId: environment.VERCEL_TEAM_ID!, projectId: environment.VERCEL_PROJECT_ID! } };
     const execute = async (label: string, operation: 'prepare' | 'run', spec: ServiceWorkspaceSpec) => {
       stage = label;

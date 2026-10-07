@@ -191,8 +191,11 @@ through the deployment's secret/configuration store:
 | `XENTROPY_SERVICE_BROWSER_ORIGINS` | Comma-separated exact HTTPS page origins; no wildcard |
 | `XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS=1` | Development-only permission to include HTTP loopback page origins |
 | `XENTROPY_SERVICE_DOMAINS` | Optional exact public outbound hostnames; npm/PyPI registries are already allowed |
-| `CODEX_API_KEY` | Operator-owned model access for preparation |
-| `XENTROPY_SERVICE_MODELS` or `CODEX_MODEL` | Approved requested preparation models |
+| `XENTROPY_SERVICE_AGENT` | `eve` (default) or explicit legacy `codex` |
+| `AI_GATEWAY_API_KEY` | Operator-owned Vercel AI Gateway access for Eve |
+| `XENTROPY_EVE_MODEL` | Eve default: `zai/glm-5.3-flash` |
+| `CODEX_API_KEY`, `CODEX_MODEL` | Model access/default for the explicit Codex provider |
+| `XENTROPY_SERVICE_MODELS` | Override the approved preparation-model list |
 | `XENTROPY_SERVICE_MODEL_CREDIT_RATES` | JSON mapping approved Prepare models to positive integer micro-USD operation prices |
 | `XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD` | Positive integer micro-USD Run operation price; Run uses no model |
 | `XENTROPY_SERVICE_TRUSTED_PREPARATION=1` | Explicitly enable model access for trusted preparation code; defaults off |
@@ -202,16 +205,29 @@ stages it). Configure the HTTPS proxy for a 16 MiB body and at least a
 300-second request timeout. Capabilities are configuration status, not a live
 provider health check. No endpoint or deployment is created by changing these flags.
 
-Vercel's egress firewall inserts model authorization outside the preparation VM.
-The model key is never written to guest files or environment; Run receives no
-model authorization. Private networks and metadata addresses are denied.
-During trusted preparation, guest code can itself invoke the allowed Responses
-routes using operator funding. The requested-model allowlist does **not** constrain
-all guest requests, and fixed Xentropy credits are **not** supplier token or
-currency spending ceilings.
-Keep preparation off for untrusted public tenants; enabling that requires an
-authenticated model relay that enforces model/request/token budgets. Existing-code
-execution works without preparation access or a model key.
+Eve runs on the control plane using the same pinned agent as the service-fidelity
+benchmark. Install it with `npm run setup:eve` and include
+`benchmarks/service-fidelity/adapters/eve/` plus its dependencies in the deployment.
+Its single shell tool executes as the unprivileged `nobody` user in `/candidate`.
+The Gateway key and Sandbox credential never enter guest files or environment.
+There is no model endpoint in the default Eve guest network policy. The trusted
+collector stops candidate processes before exporting byte-preserving artifacts.
+Run receives no model authorization and uses a separate fresh VM.
+
+Private traces persist under `XENTROPY_SERVICE_DATA_DIR/eve-traces/`. Preparation
+results and `/v1/usage` include reported usage, model provenance and an opaque
+`traceId`; filesystem paths and trace contents are not public API fields. Each
+trace folder includes viewer-compatible JSONL, captured Eve events and a hashed
+manifest. Traces may contain uploaded workspace content; protect the data volume.
+Import `viewer.jsonl` into [the agent trace viewer](https://shekkizh.com/tools/agent-trace).
+No public trace upload is automatic.
+
+The explicit Codex option retains its egress authorization broker: guest code can
+invoke its allowed Responses routes under operator funding. Eve limits model
+calls and session tokens in its host agent, while fixed Xentropy credits remain
+operation prices rather than supplier currency caps. Preparation remains an
+operator opt-in for invited trusted workspaces. Existing-code execution works
+without preparation access or a model key.
 
 The preparation agent uses the disposable VM as its isolation boundary; it does
 not start a second OS sandbox inside that VM. Local preparation continues to use

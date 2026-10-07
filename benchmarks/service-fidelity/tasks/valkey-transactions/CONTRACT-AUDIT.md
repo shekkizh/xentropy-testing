@@ -1,6 +1,6 @@
-# Contract audit: version 1.1.0
+# Contract audit: version 1.2.0
 
-No verifier expectations, scenario IDs, categories, or limits changed. Version 1.1.0 explicitly states existing GET bulk-string behavior, decimal storage after INCR, and simple-string OK/QUEUED replies for transaction-control commands; these were implicit in version 1.0.0.
+Version 1.2.0 adds scored lifecycle behavior and exact wire-type checks to the existing transaction component. Version 1.1.0 only clarified the public reply types; older results retain their original versions and are not directly comparable to the tightened verifier.
 
 | Assessed command or option | Public contract coverage |
 | --- | --- |
@@ -15,4 +15,8 @@ No verifier expectations, scenario IDs, categories, or limits changed. Version 1
 | Retry after aborted/successful EXEC or DISCARD | Transaction and watches reset; fresh transaction executes |
 | Fragmented binary SET and pipelined transaction frames | Byte lengths, partial reads, binary bulk values, ordered responses |
 
-All exact commands/options, asserted replies, and state transitions in the six verifier scenarios were checked against the public text. Unused basic API requirements are not treated as separately proven behavior by the score.
+All exact commands/options, asserted replies, and state transitions in the seven verifier scenarios are covered by the public text. Unused basic API requirements are not treated as separately proven behavior by the score.
+
+## Version 1.2.0 rigor update
+
+Seven scenarios now validate exact RESP2 wire shapes before text decoding, including nested EXEC elements, simple OK/QUEUED versus bulk values, and distinct null-array conflict versus null-bulk absence. A new lifecycle workflow checks mixed-case commands, missing-key GET, binary PING, multi-key WATCH, duplicate-key DEL, nested MULTI/WATCH transaction invalidation, DISCARD without MULTI, and successful EXEC watch cleanup. Nested control errors causing EXECABORT were calibrated against pinned Valkey 8.0.1. The earlier audit's phrase “no verifier expectations changed” applies only to 1.1.0; 1.2.0 scores additional behavior and is a separate task version.

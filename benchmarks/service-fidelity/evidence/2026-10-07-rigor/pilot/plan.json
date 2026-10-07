@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "protocolVersion": "2.0.0",
+  "purpose": "pilot",
+  "model": "gpt-6.1-sol",
+  "reasoningEffort": "high",
+  "suiteHash": "c68718af0363511a3025ea6ff23bd6a92acb601cbbf088923ccd915ef1ec7c4f",
+  "arms": [
+    "one-shot",
+    "edit-only",
+    "agent"
+  ],
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "calibration": null,
+  "budget": {
+    "prepareSeconds": 240,
+    "maxOutputTokens": 32000,
+    "maxModelCalls": 80,
+    "serviceTier": "default"
+  },
+  "tasks": [
+    {
+      "id": "valkey-transactions",
+      "hash": "de254ce731ce49546d0efa1f05d8b52215647216df4e1f7365919bfb092d31c5",
+      "promptHash": "08d8b7034f75a086abc8567ae1d41447bf4952d593a7d137df80aaf702e4d2cd",
+      "scenarios": [
+        {
+          "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "watched-write-conflict-and-retry",
+          "category": "optimistic-concurrency"
+        },
+        {
+          "id": "queued-state-invisible-until-exec",
+          "category": "transaction-isolation"
+        },
+        {
+          "id": "queue-error-aborts-all-writes",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "runtime-error-does-not-roll-back",
+          "category": "transaction-errors"
+        },
+        {
+          "id": "discard-and-unwatch-are-connection-local",
+          "category": "connection-isolation"
+        },
+        {
+          "id": "binary-framing-pipeline-and-transaction",
+          "category": "protocol-framing"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "one-shot"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "edit-only"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "agent"
+    }
+  ],
+  "id": "c3f99b68cceac6bde6b2f6aac126b8ee8ac3d3a6175801dca8a967b22cf6f481"
+}

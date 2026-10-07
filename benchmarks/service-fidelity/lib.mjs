@@ -88,6 +88,7 @@ export function summarize(rows, plan) {
 export function preparationStatus(errorCode) {
   return ['preparation_infrastructure_failed', 'launcher_failed', 'missing_result', 'missing_sandbox_credentials',
     'missing_model_credentials', 'invalid_request', 'mocking_forbidden', 'eval_failed', 'execution_failed',
-    'model_turn_failed', 'model_provenance_mismatch'].includes(errorCode)
+    'model_turn_failed', 'model_provenance_mismatch', 'model_api_error', 'model_transport_failed', 'missing_model_usage',
+    'invalid_sandbox_adapter', 'unsupported_model_output'].includes(errorCode)
     ? 'infrastructure_error' : 'preparation_failed';
 }

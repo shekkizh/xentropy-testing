@@ -1,0 +1,349 @@
+{
+  "planId": "c3f99b68cceac6bde6b2f6aac126b8ee8ac3d3a6175801dca8a967b22cf6f481",
+  "purpose": "pilot",
+  "comparisonEligible": false,
+  "ineligibilityReasons": [
+    "pilot_only"
+  ],
+  "arms": [
+    {
+      "arm": "one-shot",
+      "plannedPreparations": 1,
+      "recordedPreparations": 1,
+      "completedPreparations": 1,
+      "successfulCandidates": 1,
+      "strictAllSeedSuccessRate": 1,
+      "executedWorkflows": 14,
+      "tasks": [
+        {
+          "task": "valkey-transactions",
+          "attempts": 1,
+          "successes": 1,
+          "completionRate": 1,
+          "strictAllSeedSuccessRate": 1
+        }
+      ]
+    },
+    {
+      "arm": "edit-only",
+      "plannedPreparations": 1,
+      "recordedPreparations": 1,
+      "completedPreparations": 0,
+      "successfulCandidates": 0,
+      "strictAllSeedSuccessRate": 0,
+      "executedWorkflows": 0,
+      "tasks": [
+        {
+          "task": "valkey-transactions",
+          "attempts": 1,
+          "successes": 0,
+          "completionRate": 0,
+          "strictAllSeedSuccessRate": 0
+        }
+      ]
+    },
+    {
+      "arm": "agent",
+      "plannedPreparations": 1,
+      "recordedPreparations": 1,
+      "completedPreparations": 0,
+      "successfulCandidates": 0,
+      "strictAllSeedSuccessRate": 0,
+      "executedWorkflows": 0,
+      "tasks": [
+        {
+          "task": "valkey-transactions",
+          "attempts": 1,
+          "successes": 0,
+          "completionRate": 0,
+          "strictAllSeedSuccessRate": 0
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "left": "agent",
+      "right": "one-shot",
+      "pairs": 1,
+      "leftOnly": 0,
+      "rightOnly": 1,
+      "meanSuccessDifference": -1,
+      "byTask": [
+        {
+          "task": "valkey-transactions",
+          "differences": [
+            -1
+          ]
+        }
+      ]
+    },
+    {
+      "left": "agent",
+      "right": "edit-only",
+      "pairs": 1,
+      "leftOnly": 0,
+      "rightOnly": 0,
+      "meanSuccessDifference": 0,
+      "byTask": [
+        {
+          "task": "valkey-transactions",
+          "differences": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "left": "edit-only",
+      "right": "one-shot",
+      "pairs": 1,
+      "leftOnly": 0,
+      "rightOnly": 1,
+      "meanSuccessDifference": -1,
+      "byTask": [
+        {
+          "task": "valkey-transactions",
+          "differences": [
+            -1
+          ]
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "one-shot",
+      "prepared": true,
+      "complete": true,
+      "success": true,
+      "executedWorkflows": 14,
+      "checkpoint": []
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "edit-only",
+      "prepared": false,
+      "complete": true,
+      "success": false,
+      "executedWorkflows": 0,
+      "checkpoint": [
+        {
+          "seed": "1",
+          "passed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 14
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 25
+            }
+          ]
+        },
+        {
+          "seed": "29",
+          "passed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 14
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "arm": "agent",
+      "prepared": false,
+      "complete": true,
+      "success": false,
+      "executedWorkflows": 0,
+      "checkpoint": [
+        {
+          "seed": "1",
+          "passed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 17
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 25
+            }
+          ]
+        },
+        {
+          "seed": "29",
+          "passed": true,
+          "outcomes": [
+            {
+              "id": "transaction-lifecycle-errors-and-successful-watch-cleanup",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 14
+            },
+            {
+              "id": "watched-write-conflict-and-retry",
+              "category": "optimistic-concurrency",
+              "status": "passed",
+              "durationMs": 3
+            },
+            {
+              "id": "queued-state-invisible-until-exec",
+              "category": "transaction-isolation",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "queue-error-aborts-all-writes",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "runtime-error-does-not-roll-back",
+              "category": "transaction-errors",
+              "status": "passed",
+              "durationMs": 2
+            },
+            {
+              "id": "discard-and-unwatch-are-connection-local",
+              "category": "connection-isolation",
+              "status": "passed",
+              "durationMs": 4
+            },
+            {
+              "id": "binary-framing-pipeline-and-transaction",
+              "category": "protocol-framing",
+              "status": "passed",
+              "durationMs": 30
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "observedModels": [
+    "gpt-6.1-sol"
+  ],
+  "observedServiceTiers": [
+    "default"
+  ],
+  "costUsd": null,
+  "costPerSuccessfulCandidateUsd": null,
+  "interpretation": "Descriptive paired results on these task contracts. Seeds are repeated tests of one candidate, not independent preparations. No general winner or cost advantage is inferred."
+}

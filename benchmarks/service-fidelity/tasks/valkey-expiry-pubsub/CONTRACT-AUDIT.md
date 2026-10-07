@@ -1,6 +1,6 @@
-# Contract audit: version 1.1.0
+# Contract audit: version 1.2.0
 
-No verifier expectations, scenario IDs, categories, or limits changed. Version 1.1.0 explicitly states GET and DEL result semantics, transaction-control simple OK replies, and that expiration produces ordinary missing-key behavior rather than ERR. Existing expiry, subscription, and publication requirements remain intact.
+Version 1.2.0 adds scored disconnect/QUIT behavior and exact wire-type checks to the existing expiry and subscription component. Version 1.1.0 only clarified the public reply types; older results retain their original versions and are not directly comparable to the tightened verifier.
 
 | Assessed command or option | Public contract coverage |
 | --- | --- |
@@ -16,4 +16,8 @@ No verifier expectations, scenario IDs, categories, or limits changed. Version 1
 | PSUBSCRIBE * overlapping direct subscription; PUNSUBSCRIBE | Pattern matching, distinct message/pmessage shapes, delivery count includes both matches |
 | Binary SET/PUBLISH, fragmented and pipelined frames | Preserved bytes and RESP framing; integer/bulk/null response types |
 
-All exact commands/options, asserted replies, and state transitions in the five verifier scenarios were checked against the public text. Timing assertions use margins rather than exact elapsed milliseconds. The score does not claim coverage of every advertised syntax permutation.
+All exact commands/options, asserted replies, and state transitions in the six verifier scenarios are covered by the public text. Timing assertions use margins rather than exact elapsed milliseconds. The score does not claim coverage of every advertised syntax permutation.
+
+## Version 1.2.0 rigor update
+
+Six scenarios now check exact RESP2 types before text conversion, including simple SET/QUEUED, bulk GET/subscription/message values, null-bulk rejected writes/absence, and null-array watched EXEC. The added subscription workflow checks cleanup of both direct and pattern registrations on EOF, QUIT's simple OK followed by connection closure and registration removal, absence of publication backlog, subscribed PING without a message, binary normal PING, and mixed-case commands. EOF checks allow 50 ms for the upstream event loop to observe the disconnect; no exact timing value is scored. All added behavior was calibrated against pinned Valkey 8.0.1. This version adds scored behavior; previous-version results must retain their original version attribution.

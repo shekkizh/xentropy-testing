@@ -75,5 +75,6 @@
     "The application used normal getToken() caching; the separate vanilla probe also explicitly attempted an immediate forced refresh.",
     "Testing credentials were added by request interception; original request events precede this rewrite. No credential values are retained.",
     "This reproduces without Xentropy source or CSP, but does not establish whether the root cause is the development instance, Clerk SDK, or browser test context. Production credentials are not proven to resolve it."
-  ]
+  ],
+  "supersededForReleaseDecisionBy": "clerk-chrome-renewal-2026-10-07.json"
 }

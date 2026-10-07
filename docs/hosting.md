@@ -100,17 +100,29 @@ without changing files; use a new directory and accounts for those.
 After a crash, confirm no process owns a data directory before removing its lock.
 Restart marks interrupted operations indeterminate and never silently reruns them.
 
-## Release gate: Clerk session renewal
+## Clerk session renewal validation
 
-The [2026-10-07 browser validation](evidence/clerk-browser-renewal-2026-10-07.json)
-passed real sign-in and initial authenticated workspace creation, but failed token
-renewal: Clerk's Frontend API returned HTTP 401 `signed_out`, including in a
-standalone official Clerk SDK page with no Xentropy code or CSP. The development
-browser credential was present and nonempty, and backend sessions remained active.
-The application correctly disconnected and cleared private workspace state.
+The [real Chrome validation](evidence/clerk-chrome-renewal-2026-10-07.json)
+verified the configured development instance using the official ClerkJS 6 and
+UI 1 SDKs without request interception. The standalone SDK and the built
+Xentropy application both kept their sessions active across 140 seconds and
+received multiple newly issued session tokens. Authenticated workspace refreshes
+returned HTTP 200 after 70 and 140 seconds. The account menu, profile management,
+and explicit sign-out were verified; returning to the workspace after sign-out
+showed account actions disabled and private workspace details removed.
 
-This is an unresolved live release gate. The Clerk integration PR remains
-unmerged despite passing automated checks. Retest session renewal and explicit
-sign-out with a correctly configured production Clerk instance before release;
-production keys alone are not yet proven to resolve the observed failure. No
-Clerk security setting was disabled to make the test pass.
+The [earlier headless fixture result](evidence/clerk-browser-renewal-2026-10-07.json)
+remains as historical diagnostic evidence. Its HTTP 401 `signed_out` failure did
+not reproduce in real Chrome with the same instance and SDK. The exact difference
+between those browser contexts has not been isolated, so the real browser
+validation clears the integration renewal gate without claiming a Clerk service
+or SDK defect was fixed. No security setting was disabled to make it pass.
+
+Production DNS for `clerk.xentropy.tech` is connected in Clerk, but the configured
+local and Vercel keys still select the development instance. Complete the existing
+production key and CSP setup described above before releasing production remote
+execution. This validation did not switch environments or deploy a persistent
+execution backend. Reproduce future checks with real Clerk network traffic,
+observe JWT issuance and expiry changes across at least two token lifetimes,
+exercise authenticated workspace requests, and verify explicit sign-out. Use a
+disposable development test user and remove it after the check.

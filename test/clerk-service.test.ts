@@ -42,6 +42,8 @@ async function fixture() {
 
 test('Clerk configuration fails closed, requires exact parties, and derives one issuer', async () => {
   assert.equal(serviceClerkConfiguration({}), undefined);
+  assert.throws(() => serviceClerkConfiguration({ CLERK_SECRET_KEY: '' }), /requires a publishable key/);
+  assert.throws(() => serviceClerkConfiguration({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: '  ' }), /requires a publishable key/);
   assert.throws(() => serviceClerkConfiguration({ CLERK_SECRET_KEY: 'secret' }), /requires a publishable key/);
   assert.throws(() => serviceClerkConfiguration({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: publishableKey, CLERK_SECRET_KEY: 'sk_test_fixture', CLERK_JWT_KEY: jwtKey }), /requires XENTROPY/);
   const configuration = serviceClerkConfiguration({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: publishableKey, CLERK_SECRET_KEY: 'sk_test_fixture', CLERK_JWT_KEY: jwtKey.replaceAll('\n', '\\n'), XENTROPY_SERVICE_BROWSER_ORIGINS: origin });

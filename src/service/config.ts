@@ -29,7 +29,8 @@ export function serviceClerkConfiguration(env: NodeJS.ProcessEnv = process.env) 
   const secretKey = env.CLERK_SECRET_KEY?.trim();
   const jwtKey = env.CLERK_JWT_KEY?.trim()?.replace(/\\n/g, '\n');
   const authorizedParties = (env.XENTROPY_CLERK_AUTHORIZED_PARTIES ?? env.XENTROPY_SERVICE_BROWSER_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean);
-  if (!publishableKey && !secretKey && !jwtKey && !env.XENTROPY_CLERK_AUTHORIZED_PARTIES) return undefined;
+  const configured = ['CLERK_PUBLISHABLE_KEY', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'CLERK_JWT_KEY', 'XENTROPY_CLERK_AUTHORIZED_PARTIES'].some(key => env[key] !== undefined);
+  if (!configured) return undefined;
   if (!publishableKey || !secretKey) throw new Error('Configured Clerk authentication requires a publishable key and a secret key.');
   if (!authorizedParties.length) throw new Error('Configured Clerk authentication requires XENTROPY_CLERK_AUTHORIZED_PARTIES or XENTROPY_SERVICE_BROWSER_ORIGINS.');
   return { publishableKey, secretKey, jwtKey, authorizedParties, allowLocalOrigins: env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1' };

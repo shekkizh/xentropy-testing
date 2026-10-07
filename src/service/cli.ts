@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { createService } from './server.js';
 import { ServiceStore } from './store.js';
 import { servicePlan } from './plans.js';
-import { servicePreparationConfiguration, serviceSandboxAuthentication } from './config.js';
+import { serviceClerkConfiguration, servicePreparationConfiguration, serviceSandboxAuthentication } from './config.js';
 
 const directory = process.env.XENTROPY_SERVICE_DATA_DIR ? resolve(process.env.XENTROPY_SERVICE_DATA_DIR) : join(homedir(), '.config', 'xentropy-service');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { name: { type: 'string' }, plan: { type: 'string' }, account: { type: 'string' } } });
@@ -19,7 +19,7 @@ if (command === 'serve') {
   const modelCreditRates = JSON.parse(process.env.XENTROPY_SERVICE_MODEL_CREDIT_RATES ?? '{}');
   const runCreditMicroUsd = process.env.XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD === undefined ? undefined : Number(process.env.XENTROPY_SERVICE_RUN_CREDIT_MICRO_USD);
   const maxConcurrent = process.env.XENTROPY_SERVICE_WORKERS === undefined ? undefined : Number(process.env.XENTROPY_SERVICE_WORKERS);
-  const app = await createService({ directory, allowedModels, modelCreditRates, runCreditMicroUsd, maxConcurrent, browserOrigins, allowLocalBrowserOrigins: process.env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1',
+  const app = await createService({ directory, clerk: serviceClerkConfiguration(), allowedModels, modelCreditRates, runCreditMicroUsd, maxConcurrent, browserOrigins, allowLocalBrowserOrigins: process.env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1',
     workspaces: { enabled: process.env.XENTROPY_SERVICE_WORKSPACES === '1' && sandboxAvailable, ...preparation, eveTraceDirectory: join(directory, 'eve-traces'),
       trustedPreparation: process.env.XENTROPY_SERVICE_TRUSTED_PREPARATION === '1',
       artifactDirectory: join(process.cwd(), 'dist-service-workspace'), approvedDomains, sandboxCredentials } });

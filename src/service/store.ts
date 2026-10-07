@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { readJson, saveJson } from '../platform/storage.js';
 import { servicePlan, type PlanId } from './plans.js';
 import type { ServiceRecord, ServiceWorkspaceSpec } from '../platform/service-workspaces.js';
+import type { ClerkServiceIdentity } from './auth.js';
 import type { HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
 
 export const credentialHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface StoredServiceWorkspace { record: ServiceRecord; spec: ServiceWorkspaceSpec }
 export interface ServiceAccount {
-  id: string; name: string; credentialHash: string; plan: PlanId; createdAt: string;
+  id: string; name: string; credentialHash?: string; identity?: ClerkServiceIdentity; plan: PlanId; createdAt: string;
   workspaces: Record<string, StoredServiceWorkspace>;
   // Historical unpriced calls conservatively consume this period's allocation.
   legacyCreditPeriods?: string[];
@@ -26,8 +27,16 @@ export interface ServiceData { version: 3; accounts: ServiceAccount[]; calls: Se
 
 function validateCreditLedger(data: ServiceData) {
   const periods = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const identities = new Set<string>();
   for (const account of data.accounts) {
     servicePlan(account.plan);
+    if (account.identity !== undefined) {
+      const identity = account.identity;
+      const key = JSON.stringify([identity.issuer, identity.userId]);
+      if (identity.provider !== 'clerk' || typeof identity.issuer !== 'string' || typeof identity.userId !== 'string' || !identity.userId
+          || account.credentialHash !== undefined || identities.has(key)) throw new Error('Invalid service account identity. Existing data has not been changed.');
+      identities.add(key);
+    }
     if (!account.workspaces || typeof account.workspaces !== 'object' || Array.isArray(account.workspaces)
         || (account.legacyCreditPeriods !== undefined && (!Array.isArray(account.legacyCreditPeriods) || account.legacyCreditPeriods.some(period => !periods.test(period))))) throw new Error('Invalid service credit ledger. Existing data has not been changed.');
   }
@@ -136,11 +145,24 @@ export class ServiceStore {
     });
     return { ...account, token };
   }
+  async accountForIdentity(identity: ClerkServiceIdentity) {
+    const existing = this.data.accounts.find(account => account.identity?.provider === identity.provider && account.identity.issuer === identity.issuer && account.identity.userId === identity.userId);
+    if (existing) return structuredClone(existing);
+    return this.update(data => {
+      const existing = data.accounts.find(account => account.identity?.provider === identity.provider && account.identity.issuer === identity.issuer && account.identity.userId === identity.userId);
+      if (existing) return existing;
+      const account: ServiceAccount = { id: randomUUID(), name: `clerk-${credentialHash(JSON.stringify([identity.issuer, identity.userId])).slice(0, 58)}`,
+        identity: { ...identity }, plan: 'free', createdAt: new Date().toISOString(), workspaces: {} };
+      data.accounts.push(account);
+      return account;
+    });
+  }
   async rotateCredential(id: string) {
     const token = `xent_s_${randomBytes(32).toString('base64url')}`;
     await this.update(data => {
       const account = data.accounts.find(account => account.id === id);
       if (!account) throw new Error('Unknown account.');
+      if (account.identity) throw new Error('Clerk accounts authenticate through Clerk sessions.');
       account.credentialHash = credentialHash(token);
     });
     return { id, token };

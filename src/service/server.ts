@@ -1,3 +1,4 @@
+import { clerkIssuer, createClerkServiceAuthenticator, type ClerkServiceAuthentication } from './auth.js';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { runHostedServiceWorkspace, validateHostedServiceSpec, type HostedServiceWorkspaceOptions, type HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
@@ -12,6 +13,7 @@ class ServiceError extends Error {
 type WorkspaceExecutor = (request: Parameters<typeof runHostedServiceWorkspace>[0], options: HostedServiceWorkspaceOptions) => Promise<HostedServiceWorkspaceResult>;
 export interface ServiceOptions {
   directory: string;
+  clerk?: ClerkServiceAuthentication;
   workspaces: HostedServiceWorkspaceOptions; workspaceExecutor?: WorkspaceExecutor;
   browserOrigins?: readonly string[]; allowLocalBrowserOrigins?: boolean;
   maxConcurrent?: number; allowedModels?: readonly string[]; now?: () => Date;
@@ -55,6 +57,7 @@ function usageView(call: ServiceCall) {
 }
 export async function createService(options: ServiceOptions) {
   const browserOrigins = approvedBrowserOrigins(options);
+  const clerkAuthenticate = options.clerk ? createClerkServiceAuthenticator(options.clerk) : undefined;
   const tariffs = modelCreditTariffs(options.modelCreditRates);
   const runRate = runCreditTariff(options.runCreditMicroUsd);
   const allowedModels = new Set(options.allowedModels ?? []);
@@ -72,16 +75,31 @@ export async function createService(options: ServiceOptions) {
   const pending = new Set<Promise<unknown>>();
   const workspaceControls = new Map<string, { controller: AbortController; done?: Promise<unknown> }>();
   let closing = false;
+  const authenticatedAccounts = new WeakMap<FastifyRequest, string>();
   function accountFor(request: FastifyRequest): ServiceAccount {
+    const id = authenticatedAccounts.get(request);
+    const account = store.snapshot().accounts.find(account => account.id === id);
+    if (!account) throw new ServiceError(401, 'unauthorized', clerkAuthenticate ? 'Sign in with Clerk to use remote execution.' : 'Provide an operator-issued service bearer credential.');
+    return account;
+  }
+  async function authenticateAccount(request: FastifyRequest) {
+    if (clerkAuthenticate) {
+      const identity = await clerkAuthenticate(request.headers.authorization);
+      if (!identity) throw new ServiceError(401, 'unauthorized', 'Sign in with Clerk to use remote execution.');
+      const account = await store.accountForIdentity(identity);
+      authenticatedAccounts.set(request, account.id);
+      return;
+    }
     const token = /^Bearer (xent_s_[A-Za-z0-9_-]+)$/.exec(request.headers.authorization ?? '')?.[1];
     const hash = credentialHash(token ?? '');
     const account = store.snapshot().accounts.find(account => {
+      if (account.identity || !account.credentialHash) return false;
       const expected = Buffer.from(account.credentialHash);
       const supplied = Buffer.from(hash);
       return expected.length === supplied.length && timingSafeEqual(expected, supplied);
     });
     if (!token || !account) throw new ServiceError(401, 'unauthorized', 'Provide an operator-issued service bearer credential.');
-    return account;
+    authenticatedAccounts.set(request, account.id);
   }
   app.addHook('onRequest', async (request, reply) => {
     reply.header('cache-control', 'no-store');
@@ -102,12 +120,12 @@ export async function createService(options: ServiceOptions) {
       reply.header('access-control-allow-methods', 'GET, POST, OPTIONS').header('access-control-allow-headers', 'Authorization, Content-Type, Idempotency-Key');
       return reply.code(204).send();
     }
-    if (!['/v1/plans', '/v1/capabilities'].includes(path)) accountFor(request);
+    if (!['/v1/plans', '/v1/capabilities'].includes(path)) await authenticateAccount(request);
   });
   for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage']) app.options(path, async (_request, reply) => reply.code(204).send());
-  app.get('/v1/plans', async () => planCatalog(prepareRates, runRate));
+  app.get('/v1/plans', async () => ({ ...planCatalog(prepareRates, runRate), ...(clerkAuthenticate ? { assignment: 'clerk-self-service' } : {}) }));
   app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && preparationKey?.trim() && prepareRates.length)),
-    service: 'native-workspaces', auth: 'operator-issued-bearer', provider, sandboxProvider: 'vercel',
+    service: 'native-workspaces', auth: clerkAuthenticate ? 'clerk-session' : 'operator-issued-bearer', authentication: options.clerk ? { mode: 'clerk', publishableKey: options.clerk.publishableKey, issuer: clerkIssuer(options.clerk.publishableKey) } : { mode: 'operator-issued-bearer' }, provider, sandboxProvider: 'vercel',
     isolation: 'per-workspace-microvm', persistentProcesses: false, billingActive: false,
     subscriptions: { free: 'available', paid: 'coming-soon' }, models: [...allowedModels], pricing, chargePolicy: CREDIT_CHARGE_POLICY, configurationOnly: true,
     storage: 'single-process-persistent-volume', limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
@@ -124,7 +142,7 @@ export async function createService(options: ServiceOptions) {
     return { accountId: account.id, status: 'active', subscriptions: { free: 'available', paid: 'coming-soon' }, billingActive: false, plan, period: month,
       admittedCalls: calls.length, credits: creditBalance(data, account, month), chargePolicy: CREDIT_CHARGE_POLICY,
       activeCalls: data.calls.filter(call => call.accountId === account.id && call.state === 'running').length,
-      executionFunding: 'operator-funded-free-subscription' };
+      executionFunding: 'operator-funded-free-subscription', accountProvisioning: clerkAuthenticate ? 'clerk-self-service' : 'operator-issued' };
   });
   app.get<{ Querystring: { limit?: string; before?: string } }>('/v1/usage', async request => {
     const account = accountFor(request);

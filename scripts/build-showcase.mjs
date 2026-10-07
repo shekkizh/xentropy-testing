@@ -1,6 +1,11 @@
 import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { configureServiceHtml } from './public-service-config.mjs';
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+// Deployment environment values win; local .env supplies operator-configured defaults.
+if (existsSync('.env')) loadEnvFile('.env');
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
 await cp('showcase', 'dist', { recursive: true });
@@ -26,7 +31,7 @@ for (const [path, [title, description]] of Object.entries(appPages)) {
 await cp('web/theme.css', 'dist/theme.css');
 for (const file of ['legal.css', 'site-footer.js', 'favicon.svg']) await cp(`web/${file}`, `dist/${file}`);
 await mkdir('dist/services');
-await cp('web/services.html', 'dist/services/index.html');
+await writeFile('dist/services/index.html', configureServiceHtml(await readFile('web/services.html', 'utf8')));
 for (const file of ['services.js', 'services.css']) await cp(`web/${file}`, `dist/${file}`);
 await mkdir('dist/agents');
 await cp('resources/agents.html', 'dist/agents/index.html');

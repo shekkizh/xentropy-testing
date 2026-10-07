@@ -7,20 +7,33 @@ Start with one unavailable dependency and its existing consumer. Prepare the
 missing implementation, run the native tests, then check the same tests against
 the real service when available.
 
-An operator must deploy the runtime and issue an account credential. See
-[deployment](hosting.md). In the UI, open **Connect hosted runtime**, enter its
-HTTPS origin and credential, and connect. The credential stays only in page memory.
-The connection displays the free subscription's remaining credits and reset time.
+An operator must deploy the persistent execution runtime. See [deployment](hosting.md);
+no backend origin is currently configured for the static production site. On the
+remote workspace page, sign in or create an account with Clerk, enter the deployed
+runtime's HTTPS origin, and connect. The signed-in account menu manages the profile
+and sign-out. The browser obtains a fresh session token for each management request;
+it does not save that token in workspace drafts or exports. The connection displays
+the free subscription's remaining credits and reset time. Local execution retains
+its existing Codex login and does not use Clerk.
 
 For an agent:
 
 ```sh
 python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN discover
-# Set XENTROPY_SERVICE_TOKEN securely or use the hidden interactive prompt.
+# Supply a fresh Clerk session JWT securely, or use the hidden interactive prompt.
 python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN connect
 python3 xentropy_agent.py --remote create --name orders --instructions instructions.md --directory ./selected-files
 python3 xentropy_agent.py --remote run WORKSPACE_ID
 ```
+
+`connect` verifies the account and saves the origin and token in an owner-only
+file. Clerk session JWTs are short-lived. Obtain a fresh token through the signed-in
+application's Clerk session, then set `XENTROPY_SERVICE_TOKEN` securely and run
+`connect` again for the same account when it expires. The helper has no browser
+login or automatic token refresh; it does not accept a Clerk secret API key as a
+user credential. Use a separate `--config` for another account or an older
+operator-key connection. See [Clerk session tokens](https://clerk.com/docs/guides/sessions/session-tokens).
+Never paste tokens into chat, source files, command arguments, or shared logs.
 
 Use `prepare WORKSPACE_ID --model APPROVED_MODEL` only when preparation is enabled.
 Otherwise upload executable code or prepare locally first. Run needs no model.
@@ -28,7 +41,7 @@ Each operation uses a fresh VM, so install dependencies in the reproducible comm
 
 ## Free subscription and credits
 
-**$0/month, including $5 in simulation credits each month.** Invited accounts have
+**$0/month, including $5 in simulation credits each month.** Signed-in users have
 an active free subscription. No card is required, no automatic overage applies,
 and unused credits do not roll over. The balance resets at the start of each UTC
 calendar month. When the balance cannot cover the next operation, execution

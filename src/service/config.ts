@@ -21,3 +21,16 @@ export function servicePreparationConfiguration(env: NodeJS.ProcessEnv = process
   const allowedModels = (env.XENTROPY_SERVICE_MODELS ?? model).split(',').map(value => value.trim()).filter(Boolean);
   return { preparationProvider: preparationProvider as 'eve' | 'codex', allowedModels, gatewayApiKey: env.AI_GATEWAY_API_KEY, apiKey: env.CODEX_API_KEY };
 }
+
+
+/** Remote authentication is exclusively Clerk when any Clerk key is configured. */
+export function serviceClerkConfiguration(env: NodeJS.ProcessEnv = process.env) {
+  const publishableKey = env.CLERK_PUBLISHABLE_KEY?.trim() || env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
+  const secretKey = env.CLERK_SECRET_KEY?.trim();
+  const jwtKey = env.CLERK_JWT_KEY?.trim()?.replace(/\\n/g, '\n');
+  const authorizedParties = (env.XENTROPY_CLERK_AUTHORIZED_PARTIES ?? env.XENTROPY_SERVICE_BROWSER_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean);
+  if (!publishableKey && !secretKey && !jwtKey && !env.XENTROPY_CLERK_AUTHORIZED_PARTIES) return undefined;
+  if (!publishableKey || !secretKey) throw new Error('Configured Clerk authentication requires a publishable key and a secret key.');
+  if (!authorizedParties.length) throw new Error('Configured Clerk authentication requires XENTROPY_CLERK_AUTHORIZED_PARTIES or XENTROPY_SERVICE_BROWSER_ORIGINS.');
+  return { publishableKey, secretKey, jwtKey, authorizedParties, allowLocalOrigins: env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1' };
+}

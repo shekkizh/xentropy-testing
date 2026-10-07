@@ -108,7 +108,9 @@ UI 1 SDKs without request interception. The standalone SDK and the built
 Xentropy application both kept their sessions active across 140 seconds and
 received multiple newly issued session tokens. Authenticated workspace refreshes
 returned HTTP 200 after 70 and 140 seconds. The account menu, profile management,
-and explicit sign-out were verified; returning to the workspace after sign-out
+and explicit sign-out were verified. The actual email-code sign-in flow also
+passed the same 140-second renewal and authenticated request checks with a
+disposable development test account. Returning to the workspace after sign-out
 showed account actions disabled and private workspace details removed.
 
 The [earlier headless fixture result](evidence/clerk-browser-renewal-2026-10-07.json)

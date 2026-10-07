@@ -36,6 +36,10 @@ one durable account per issuer/user. It rejects operator keys in Clerk mode.
 Without Clerk, the legacy mode advertises `operator-issued-bearer` and accepts
 `Authorization: Bearer xent_s_...`. Never send tokens to an unverified origin.
 
+The signed-in application's Clerk SDK can obtain its current session token with
+[`session.getToken()`](https://clerk.com/docs/js-frontend/reference/objects/session).
+Supply the result through a secure environment or the helper's hidden prompt;
+never include it in chat, source, command arguments, or shared output.
 Clerk sessions expire quickly; the Python helper does not refresh them. Renew the
 saved JWT with `XENTROPY_SERVICE_TOKEN` and `connect` for the same account. A Clerk
 API secret is not a session token. Use a separate config to change accounts or

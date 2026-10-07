@@ -112,6 +112,10 @@ for each API call and does not save tokens with drafts or exports. It checks the
 runtime's advertised Clerk instance before sending tokens, and clears account
 records when the signed-in user changes. No remote backend is currently deployed;
 see [hosting status and deployment](hosting.md).
+The built static page contains Clerk configuration. The `npm start` local page
+serves the local editor without Clerk; use the built remote page for Clerk-backed
+hosted connections. Its legacy operator-key connection form cannot authenticate
+to a Clerk-only backend.
 The runtime must allow the page's exact origin. Model choices and preparation
 availability come from its capabilities. The connection also displays remaining
 monthly credits and their reset time. Preparation may be disabled even when

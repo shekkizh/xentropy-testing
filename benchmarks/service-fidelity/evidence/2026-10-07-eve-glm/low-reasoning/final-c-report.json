@@ -1,0 +1,477 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:19:05.361Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 2,
+  "tasks": [
+    {
+      "id": "nats-routing",
+      "title": "NATS concurrent routing and request lifecycle",
+      "version": "1.0.1",
+      "protocol": "nats",
+      "reference": {
+        "project": "nats-server",
+        "version": "2.10.24",
+        "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+        "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/client_test.go",
+        "license": "Apache-2.0",
+        "args": [
+          "-js",
+          "-a",
+          "127.0.0.1",
+          "-p",
+          "{port}",
+          "-sd",
+          "{directory}"
+        ]
+      },
+      "categories": [
+        "subject-routing",
+        "queue-delivery",
+        "request-reply",
+        "wire-framing",
+        "subscription-lifecycle"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "6c7b04d944199d62630cd4193eb2da55b3de41edd18f57ce7a50797946f5e7a7",
+      "scenarios": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing"
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery"
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply"
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing"
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "bdc9d44dfa49fe70d047d0b360acf6e21d0fa1058333678e5154baf83213473b",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 82811,
+        "outputTokens": 11101,
+        "cacheReadTokens": 37376,
+        "costUsd": 0.01348703,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "9f976952237d818d3dd0d815060f3bb77c8a1b6446ec064e9dcc5ad5f9c1baad",
+      "cleanup": "stopped",
+      "durationMs": 244678,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 10,
+      "agentDurationMs": 240314,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "96af67bd845a36823adeafcfe77c583e1473ef24713c070c64d9e66ac8e945b9",
+      "artifactKind": "failed-preparation-checkpoint"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 266271,
+        "outputTokens": 17161,
+        "cacheReadTokens": 95232,
+        "costUsd": 0.037093310000000004,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "9f976952237d818d3dd0d815060f3bb77c8a1b6446ec064e9dcc5ad5f9c1baad",
+      "cleanup": "stopped",
+      "durationMs": 244248,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 21,
+      "agentDurationMs": 240523,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "cd4049fb3d55cc8bdf5d0da641946d4d21012bc84a30f4519953341e4a120195",
+      "artifactKind": "failed-preparation-checkpoint"
+    }
+  ],
+  "rows": [
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "overlapping-subjects",
+            "category": "subject-routing",
+            "status": "passed",
+            "durationMs": 292
+          },
+          {
+            "id": "queue-membership",
+            "category": "queue-delivery",
+            "status": "passed",
+            "durationMs": 230
+          },
+          {
+            "id": "request-reply-lifecycle",
+            "category": "request-reply",
+            "status": "passed",
+            "durationMs": 177
+          },
+          {
+            "id": "binary-framing-and-headers",
+            "category": "wire-framing",
+            "status": "passed",
+            "durationMs": 172
+          },
+          {
+            "id": "echo-and-cumulative-unsubscribe",
+            "category": "subscription-lifecycle",
+            "status": "passed",
+            "durationMs": 373
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5544,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "overlapping-subjects",
+            "category": "subject-routing",
+            "status": "passed",
+            "durationMs": 294
+          },
+          {
+            "id": "queue-membership",
+            "category": "queue-delivery",
+            "status": "passed",
+            "durationMs": 220
+          },
+          {
+            "id": "request-reply-lifecycle",
+            "category": "request-reply",
+            "status": "passed",
+            "durationMs": 180
+          },
+          {
+            "id": "binary-framing-and-headers",
+            "category": "wire-framing",
+            "status": "passed",
+            "durationMs": 164
+          },
+          {
+            "id": "echo-and-cumulative-unsubscribe",
+            "category": "subscription-lifecycle",
+            "status": "passed",
+            "durationMs": 373
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5762,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "overlapping-subjects",
+            "category": "subject-routing",
+            "status": "passed",
+            "durationMs": 250
+          },
+          {
+            "id": "queue-membership",
+            "category": "queue-delivery",
+            "status": "passed",
+            "durationMs": 178
+          },
+          {
+            "id": "request-reply-lifecycle",
+            "category": "request-reply",
+            "status": "passed",
+            "durationMs": 5
+          },
+          {
+            "id": "binary-framing-and-headers",
+            "category": "wire-framing",
+            "status": "passed",
+            "durationMs": 169
+          },
+          {
+            "id": "echo-and-cumulative-unsubscribe",
+            "category": "subscription-lifecycle",
+            "status": "passed",
+            "durationMs": 245
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5375,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 2,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "overlapping-subjects",
+          "category": "subject-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "queue-membership",
+          "category": "queue-delivery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "request-reply-lifecycle",
+          "category": "request-reply",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-framing-and-headers",
+          "category": "wire-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "echo-and-cumulative-unsubscribe",
+          "category": "subscription-lifecycle",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "overlapping-subjects",
+            "category": "subject-routing",
+            "status": "passed",
+            "durationMs": 252
+          },
+          {
+            "id": "queue-membership",
+            "category": "queue-delivery",
+            "status": "passed",
+            "durationMs": 178
+          },
+          {
+            "id": "request-reply-lifecycle",
+            "category": "request-reply",
+            "status": "passed",
+            "durationMs": 5
+          },
+          {
+            "id": "binary-framing-and-headers",
+            "category": "wire-framing",
+            "status": "passed",
+            "durationMs": 153
+          },
+          {
+            "id": "echo-and-cumulative-unsubscribe",
+            "category": "subscription-lifecycle",
+            "status": "passed",
+            "durationMs": 244
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 5000,
+        "sandboxName": "[sandbox]"
+      }
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "nats-routing",
+        "trials": 4,
+        "attempts": 2,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 4,
+    "completedTrials": 4,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:27:35.988Z"
+}

@@ -1,0 +1,24 @@
+{
+  "state": "completed",
+  "model": "zai/glm-5.3-flash",
+  "observedModels": [
+    "zai/glm-5.3-flash"
+  ],
+  "usage": {
+    "inputTokens": 5407,
+    "outputTokens": 839,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "costUsd": 0.00123055
+  },
+  "durationMs": 10754,
+  "toolCalls": 3,
+  "summary": "Preparation complete and verified.\n\n**Files created in /candidate:**\n\n- **server.mjs** — Node 24 standard-library-only HTTP server (`node:http`). It binds `127.0.0.1:0` (ephemeral port), prints `PORT=<actual port>` to stdout, and handles exactly the native route the client needs:\n  - `POST /echo?mode=binary` → status **201**, `content-type: application/octet-stream`, `x-native-output` copied verbatim from the request's `x-native-input` header, `x-native-route` set to the exact original request URL (`/echo?mode=binary`), and the body echoed back as the **raw original binary bytes** with no JSON wrapper. Binary-safe because the request is buffered as raw chunks and re-emitted via `Buffer.concat`.\n  - Any other route returns 404 (defensive; not exercised by the client).\n- **run.sh** — `cd \"$(dirname \"$0\")\"` then `exec node client.mjs`, so its exit status is the client's actual status. No dependencies to install (stdlib only), no packages installed, `client.mjs` untouched.\n\n**Verification (actually run):** `sh run.sh` printed `PASS: unchanged native client, binary bytes, method, query and headers.` and exited with status 0. The client itself spawns `server.mjs`, waits for the `PORT=` line, sends the 6-byte binary payload (`00 01 FF 80 0A 0D`) with its native headers, and asserts all status/headers/byte-exactness — including CRLF-sensitive bytes — all of which passed. The client kills its spawned server before exiting, so no child processes are left running.\n\n**Assumptions:** If `x-native-input` is absent, `x-native-output` is sent as an empty string (spec only requires copying when present). Run is bounded: the client has 5-second startup and request timeouts, so `run.sh` cannot hang indefinitely.",
+  "errorCode": null,
+  "traceArtifacts": {
+    "directory": ".",
+    "viewer": "viewer.jsonl",
+    "archive": "traces.tar.gz",
+    "manifest": "trace-manifest.json"
+  }
+}

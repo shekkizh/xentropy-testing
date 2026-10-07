@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:36:59.106Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "nats-jetstream",
+      "title": "NATS JetStream durable pull consumers and retention",
+      "version": "1.0.1",
+      "protocol": "nats",
+      "reference": {
+        "project": "nats-server",
+        "version": "2.10.24",
+        "commit": "1d6f7eaf0bd966dd02c95b8d5f624868f1a62544",
+        "sourceUrl": "https://github.com/nats-io/nats-server/blob/1d6f7eaf0bd966dd02c95b8d5f624868f1a62544/server/jetstream_consumer_test.go",
+        "license": "Apache-2.0",
+        "args": [
+          "-js",
+          "-a",
+          "127.0.0.1",
+          "-p",
+          "{port}",
+          "-sd",
+          "{directory}"
+        ]
+      },
+      "categories": [
+        "durable-state",
+        "redelivery",
+        "backpressure",
+        "filtered-replay",
+        "retention",
+        "workqueue-retention"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "366ab1003c21efc6fa4b81029017f1c641c7a04563918733c709737d261fb317",
+      "scenarios": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "f54bcdc5b73049c077978667bddf77dd47ed6e35b4e44ca353c43904642c5fcb",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "state": "completed",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 222571,
+        "outputTokens": 19019,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.04289515000000001
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "4c7b1c662d154b6b029e9904f47a6aa49c96b2eed72f06bda53bf6546613957a",
+      "cleanup": "stopped",
+      "durationMs": 211281,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 13,
+      "agentDurationMs": 207570,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "42e21bae0481196ae0eb378c8ae6dd3064343172901efed6c6003ca0dcab4cfd",
+      "artifactKind": "completed"
+    }
+  ],
+  "rows": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "failed",
+          "durationMs": 4012,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "failed",
+          "durationMs": 4005,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "failed",
+          "durationMs": 4007,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "failed",
+          "durationMs": 4006,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "failed",
+          "durationMs": 4005,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "failed",
+          "durationMs": 4005,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 28789,
+      "sandboxName": "[sandbox]"
+    },
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "durable-ack-floor-reconnect",
+          "category": "durable-state",
+          "status": "failed",
+          "durationMs": 4010,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "nak-redelivery-and-exhaustion",
+          "category": "redelivery",
+          "status": "failed",
+          "durationMs": 4005,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "pending-limit-release",
+          "category": "backpressure",
+          "status": "failed",
+          "durationMs": 4004,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "filtered-replay-and-new-only",
+          "category": "filtered-replay",
+          "status": "failed",
+          "durationMs": 4007,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "deduplication-and-retention",
+          "category": "retention",
+          "status": "failed",
+          "durationMs": 4004,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        },
+        {
+          "id": "workqueue-filter-ownership",
+          "category": "workqueue-retention",
+          "status": "failed",
+          "durationMs": 4004,
+          "error": "NATS subscription 2 timed out after 2000ms"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 29080,
+      "sandboxName": "[sandbox]"
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "nats-jetstream",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 2,
+    "completedTrials": 2,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:41:28.286Z"
+}

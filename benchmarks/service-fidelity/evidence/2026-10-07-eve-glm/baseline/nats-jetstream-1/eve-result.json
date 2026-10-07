@@ -1,0 +1,24 @@
+{
+  "state": "failed",
+  "model": "zai/glm-5.3-flash",
+  "observedModels": [
+    "zai/glm-5.3-flash"
+  ],
+  "usage": {
+    "inputTokens": 18683,
+    "outputTokens": 5156,
+    "cacheReadTokens": 2304,
+    "cacheWriteTokens": 0,
+    "costUsd": 0.00510397
+  },
+  "durationMs": 227328,
+  "toolCalls": 5,
+  "summary": null,
+  "errorCode": "execution_failed",
+  "traceArtifacts": {
+    "directory": "[LOCAL_ARTIFACT]",
+    "viewer": "viewer.jsonl",
+    "events": "events.jsonl",
+    "manifest": "manifest.json"
+  }
+}

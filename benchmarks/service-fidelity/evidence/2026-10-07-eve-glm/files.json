@@ -1,0 +1,570 @@
+{
+  "format": "xentropy-eve-evidence-index",
+  "files": [
+    {
+      "file": "README.md",
+      "bytes": 8036,
+      "sha256": "73bd32186570a2e8601f5bcc3b13c2c28a3b8512e483ba53b622b4e8a60c12ca"
+    },
+    {
+      "file": "baseline/baseline-a-report.json",
+      "bytes": 15149,
+      "sha256": "11e349115c8e506b891bf07d9fd138bdbb6ff2e1209b29b933c47f5580fff52b"
+    },
+    {
+      "file": "baseline/baseline-b-report.json",
+      "bytes": 22444,
+      "sha256": "8ec4a8e3349f44acc359b32b90161dbad4f06adf1564e741e6d2b7e591679f41"
+    },
+    {
+      "file": "baseline/baseline-c-report.json",
+      "bytes": 5713,
+      "sha256": "648c2e72c9b192c0e3b813666ee290fd2fc273f0a9097ce66ff6c8bf3d7c0b4e"
+    },
+    {
+      "file": "baseline/nats-jetstream-1/eve-result.json",
+      "bytes": 511,
+      "sha256": "f39fc5fe0bd16b88ffed291114e5acb71e3a81a62daa1863410c8deb64e9cc13"
+    },
+    {
+      "file": "baseline/nats-jetstream-1/traces.tar.gz",
+      "bytes": 613566,
+      "sha256": "c227c6126f0b35ccd59663b9af357e51884614d4ba780b8941ff85b3adf5af15"
+    },
+    {
+      "file": "baseline/nats-routing-1/eve-result.json",
+      "bytes": 489,
+      "sha256": "1306d64dd4127b9b6b2ced224268f2665a9ba9eeeb40bb181bbed8e2a9c5c62a"
+    },
+    {
+      "file": "baseline/nats-routing-1/traces.tar.gz",
+      "bytes": 601750,
+      "sha256": "28f0403605070d7d10a9a9edfab9d673f4f9e9469939abb9bfcd1b8c6eafca86"
+    },
+    {
+      "file": "baseline/summary.json",
+      "bytes": 6660,
+      "sha256": "d817abbb26bf0926906aa2d32d631e4494471e8d58abf890a67a1cf8988fef16"
+    },
+    {
+      "file": "baseline/valkey-expiry-pubsub-1/candidate.json",
+      "bytes": 51447,
+      "sha256": "2dbb3c3d0b8c8c2d41d37da910423fa913c6b98a92c268e4a498ce8a4cc91fa3"
+    },
+    {
+      "file": "baseline/valkey-expiry-pubsub-1/eve-result.json",
+      "bytes": 512,
+      "sha256": "6f695007f3b44a6257062676c85dd29a0580c37cc239de7765f7c10eee70c968"
+    },
+    {
+      "file": "baseline/valkey-expiry-pubsub-1/traces.tar.gz",
+      "bytes": 512393,
+      "sha256": "dd73dd0f498db19b5484ece7342effd8dca3a56b1f62f912d5050f01853aa522"
+    },
+    {
+      "file": "baseline/valkey-streams-1/candidate.json",
+      "bytes": 19656,
+      "sha256": "6814d6d9816e39715ba1ba3860cb7d69c56d24d501f7669409a839e70c0fd566"
+    },
+    {
+      "file": "baseline/valkey-streams-1/eve-result.json",
+      "bytes": 509,
+      "sha256": "751d7137b17b1076e42aae9ea2bd52a92021b8c816797c521d8c88e7d97fad76"
+    },
+    {
+      "file": "baseline/valkey-streams-1/traces.tar.gz",
+      "bytes": 606930,
+      "sha256": "d2ce8a5bbc8d81bf15c0c9314920b10598ed52477dc4874ba1a85b98b036e696"
+    },
+    {
+      "file": "baseline/valkey-transactions-1/candidate.json",
+      "bytes": 35764,
+      "sha256": "42da5eaac3fa7d84a95c39cc8ad4698b3c6a38cb691cc95c8f105017d7130d42"
+    },
+    {
+      "file": "baseline/valkey-transactions-1/eve-result.json",
+      "bytes": 494,
+      "sha256": "2a79d104ece59c07636dc198dc193f58b039d17f9d0b707bc1a550c8ad85dff7"
+    },
+    {
+      "file": "baseline/valkey-transactions-1/traces.tar.gz",
+      "bytes": 334727,
+      "sha256": "d7028016989e255ebf9569042456f47b3b74565af017fd6f7eb5d4b908ac933e"
+    },
+    {
+      "file": "baseline-calibration.json",
+      "bytes": 95273,
+      "sha256": "71a716d2f9fd6ccbded0f69968f98e56bbead3777c283f0cadcc8a270957484e"
+    },
+    {
+      "file": "configuration/baseline/agent.ts",
+      "bytes": 1310,
+      "sha256": "a09c740e4ca77b226a573ba58fe4c95feecaeab6e1912ba124a50ac2867ed30d"
+    },
+    {
+      "file": "configuration/baseline/configuration.json",
+      "bytes": 1018,
+      "sha256": "ac20bff2fc0962aede5cf140921dfcbbf3029df771983fff2dddd156937b9201"
+    },
+    {
+      "file": "configuration/baseline/instructions.ts",
+      "bytes": 197,
+      "sha256": "498e661adea3f3ad2d17c67cb91c33191081a84ccddc1100861d190f6e10f177"
+    },
+    {
+      "file": "configuration/baseline/shell-tool.ts",
+      "bytes": 531,
+      "sha256": "d9838d1dfee3eeb6b56b3ddfb7991133da4784ad262a113f466ab62c9679ddfc"
+    },
+    {
+      "file": "configuration/baseline/shell.mjs",
+      "bytes": 2619,
+      "sha256": "6ca01122c70405819ef0fa07a1c4fc99d08840cd36bcd905c21c359cf9cb4f4f"
+    },
+    {
+      "file": "configuration/final/agent.ts",
+      "bytes": 1373,
+      "sha256": "d6b4d63ccb4e0957fd42dfbef71b20ae6e239f85e2a6494d05b12a2a3f1420d3"
+    },
+    {
+      "file": "configuration/final/configuration.json",
+      "bytes": 993,
+      "sha256": "aca27c7d1cf15f08a731fafb07ae643b02e41209617b838603c31199b539f701"
+    },
+    {
+      "file": "configuration/final/instructions.ts",
+      "bytes": 1699,
+      "sha256": "0dd9355a999b2227dbb97d6a16b9e56a9530c6f21dad2633c06a2f6fdf7f095b"
+    },
+    {
+      "file": "configuration/final/shell-tool.ts",
+      "bytes": 965,
+      "sha256": "a689258394e8d3e1756412b16e064a8b159b51587a672eda5981c0e3fa92e071"
+    },
+    {
+      "file": "configuration/final/shell.mjs",
+      "bytes": 5441,
+      "sha256": "135973029dce029a4db165383ed16f7aa296cf952ceebd7d7201d83a83ee6299"
+    },
+    {
+      "file": "configuration/low-reasoning/agent.ts",
+      "bytes": 1373,
+      "sha256": "d6b4d63ccb4e0957fd42dfbef71b20ae6e239f85e2a6494d05b12a2a3f1420d3"
+    },
+    {
+      "file": "configuration/low-reasoning/configuration.json",
+      "bytes": 924,
+      "sha256": "704768a41f7444178bfe99b64bec569a1d525c2a1bc93cd864d9648c577ffbca"
+    },
+    {
+      "file": "configuration/low-reasoning/instructions.ts",
+      "bytes": 1249,
+      "sha256": "eec9f17d38ada3695f819d5933ee93bac252842bf048793152193be5ccf6edf7"
+    },
+    {
+      "file": "configuration/low-reasoning/shell-tool.ts",
+      "bytes": 531,
+      "sha256": "d9838d1dfee3eeb6b56b3ddfb7991133da4784ad262a113f466ab62c9679ddfc"
+    },
+    {
+      "file": "configuration/low-reasoning/shell.mjs",
+      "bytes": 2619,
+      "sha256": "6ca01122c70405819ef0fa07a1c4fc99d08840cd36bcd905c21c359cf9cb4f4f"
+    },
+    {
+      "file": "final/bounded-nats-jetstream-report.json",
+      "bytes": 7164,
+      "sha256": "19f6db19d421dc1e3502ad015e9df0c960e27e383ccf3cb0a69265e89e992ba9"
+    },
+    {
+      "file": "final/bounded-nats-routing-report.json",
+      "bytes": 6008,
+      "sha256": "109beb90621d190a558fbb0a8ffe0e5f2cfe707d1d4511369c5ed3f35ff1eeae"
+    },
+    {
+      "file": "final/bounded-valkey-expiry-pubsub-report.json",
+      "bytes": 7299,
+      "sha256": "08f83dfffb56aa5b303b0453e6c74bced7f62398d3d032a2cdc731f9ffa7666d"
+    },
+    {
+      "file": "final/bounded-valkey-streams-report.json",
+      "bytes": 9541,
+      "sha256": "96badf97865b4097381a8f4b90c1bd8d2673c0b0268c52fa063a869d73287072"
+    },
+    {
+      "file": "final/bounded-valkey-transactions-report.json",
+      "bytes": 6962,
+      "sha256": "013ea9f574d3e6767bad4ca410cf6f4a6ef033a1bace937c1948790909bc35f9"
+    },
+    {
+      "file": "final/nats-jetstream-1/candidate.json",
+      "bytes": 41820,
+      "sha256": "d04970fb6a7e41df7634e698e008eceee480f00c225413823c0477e4c0aea38b"
+    },
+    {
+      "file": "final/nats-jetstream-1/eve-result.json",
+      "bytes": 4469,
+      "sha256": "854e89a72b27f63a0c2017bd7cc7a7eb4658d5dd913684a4694088b06eb36eef"
+    },
+    {
+      "file": "final/nats-jetstream-1/traces.tar.gz",
+      "bytes": 425745,
+      "sha256": "eacb00865fd05c59cfd486edaf67cfbb739dcd00ea01eaa6a2935a95a989eb0a"
+    },
+    {
+      "file": "final/nats-routing-1/candidate.json",
+      "bytes": 30755,
+      "sha256": "e220f3bfd406f1497191f974f0f0d3953e518c52f997d487ec395cc899fc6b1a"
+    },
+    {
+      "file": "final/nats-routing-1/eve-result.json",
+      "bytes": 3358,
+      "sha256": "6b73862caaad7a3fb45fa8330b3af31ed66f24ab9af1b7287acc050b9cc0031e"
+    },
+    {
+      "file": "final/nats-routing-1/traces.tar.gz",
+      "bytes": 711200,
+      "sha256": "02370c24edb25fe8b58767eef54f98c73bcd17d2694c5dd019b894b61fe6fe18"
+    },
+    {
+      "file": "final/summary.json",
+      "bytes": 6713,
+      "sha256": "d31d2f42b7dbfd0b00e5677521394191382f41b385ef6bebb294dfd8079049d7"
+    },
+    {
+      "file": "final/valkey-expiry-pubsub-1/candidate.json",
+      "bytes": 34759,
+      "sha256": "04b713d13af9d76d953ebc9b92bed0ad6443536992fd5fac3657c7f8eb10035b"
+    },
+    {
+      "file": "final/valkey-expiry-pubsub-1/eve-result.json",
+      "bytes": 3346,
+      "sha256": "b5d3577333d6644ce79b76edd65a35eea211b18bd536fc130b5dfbffa261774f"
+    },
+    {
+      "file": "final/valkey-expiry-pubsub-1/traces.tar.gz",
+      "bytes": 640092,
+      "sha256": "355430f03654fdc38d37ebd05b925ab836ef477c48f1de72d839fb4e950ac3b0"
+    },
+    {
+      "file": "final/valkey-streams-1/candidate.json",
+      "bytes": 39936,
+      "sha256": "f1e3c55e38ce799104f9cf87d7d4f050a4580ea46fe87a5ef00b3c839cb5fb2c"
+    },
+    {
+      "file": "final/valkey-streams-1/eve-result.json",
+      "bytes": 4198,
+      "sha256": "194c80eee23710fc131351b4bbe6674678762ecb971d5f5ba0d78f67bfd8fae2"
+    },
+    {
+      "file": "final/valkey-streams-1/traces.tar.gz",
+      "bytes": 615716,
+      "sha256": "6ed11644e23763cdfa0a909543d330a0c33e5ec11e95f8a426e7b5d11fa619f5"
+    },
+    {
+      "file": "final/valkey-transactions-1/candidate.json",
+      "bytes": 20872,
+      "sha256": "2a96eec7a427dc5b84337f573bc7dfb8a31bcd20f0fe5e3cb3ee76570fb9433a"
+    },
+    {
+      "file": "final/valkey-transactions-1/eve-result.json",
+      "bytes": 3165,
+      "sha256": "37fef62a38d726f0221d99c37480cad4489b55c27f08ce59510c7e6dd2a521d1"
+    },
+    {
+      "file": "final/valkey-transactions-1/traces.tar.gz",
+      "bytes": 501152,
+      "sha256": "feaf88e62a37e33d9a34e03914b530c074a42c4f91ae14b7a50f9de45bd293b3"
+    },
+    {
+      "file": "final-calibration.json",
+      "bytes": 95271,
+      "sha256": "2a3fca246907e8de93b11a95f2a999f869b9bfaf5baef7e66a0eaae350ef3dcf"
+    },
+    {
+      "file": "low-reasoning/final-a-report.json",
+      "bytes": 34954,
+      "sha256": "a7d3c2202cf70051125cad8797ee4d8939698bd81298fbde785d60caac9e98e7"
+    },
+    {
+      "file": "low-reasoning/final-b-report.json",
+      "bytes": 40808,
+      "sha256": "2b6bdee92da314e4234a79f69ff9543c0e73163baacef83c660aba352aa17279"
+    },
+    {
+      "file": "low-reasoning/final-c-report.json",
+      "bytes": 13036,
+      "sha256": "08f0d2ce3c830d5999892fbf6a2d4ef90b683960c0628fcef56591092dbb8635"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-1/candidate.json",
+      "bytes": 53987,
+      "sha256": "85d09e1c1608f08280c20a1b5f1496c337fe9085dde7200321ac50765d34d6d3"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-1/eve-result.json",
+      "bytes": 513,
+      "sha256": "fd144aa58fd078e994eb617d714e1d5a1373e8249ec5219695d3842dfd159bc8"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-1/traces.tar.gz",
+      "bytes": 721346,
+      "sha256": "10805aabb2ca84b500cb71399d2b61b0db3769b87b1a9b2772dd2a3688d7f7cb"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-2/candidate.json",
+      "bytes": 50770,
+      "sha256": "9f1897face133b446d97c15b3ecd9e5a67568a338badae35ae323a6ae5a2866f"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-2/eve-result.json",
+      "bytes": 501,
+      "sha256": "59c0fc48b293b1aa1dbc182a5c325dd40b485af05f8dd5838156cfb001ca7880"
+    },
+    {
+      "file": "low-reasoning/nats-jetstream-2/traces.tar.gz",
+      "bytes": 629739,
+      "sha256": "67e0d7de307082c555d5099d06fb56d4d435ca95e5bafbb7106b9b152fb9fdee"
+    },
+    {
+      "file": "low-reasoning/nats-routing-1/candidate.json",
+      "bytes": 29365,
+      "sha256": "0f36619fd8631446879d71978430f39069728aabb873d96cdfb7d73fc4d1149b"
+    },
+    {
+      "file": "low-reasoning/nats-routing-1/eve-result.json",
+      "bytes": 499,
+      "sha256": "7028cd24b42939c35ba0d7b7bd601a7976fa439a6437aadbb2b682a36b9cb31a"
+    },
+    {
+      "file": "low-reasoning/nats-routing-1/traces.tar.gz",
+      "bytes": 271606,
+      "sha256": "70ad18f746bfa588b0495321d4129f1a0e90a6133e45bf45b3d8e8859682ee80"
+    },
+    {
+      "file": "low-reasoning/nats-routing-2/candidate.json",
+      "bytes": 29105,
+      "sha256": "793c8f5fbd1c099c668bd6c46586d7bc63dbc29c7a2859158504ee2719cd4c3a"
+    },
+    {
+      "file": "low-reasoning/nats-routing-2/eve-result.json",
+      "bytes": 510,
+      "sha256": "e2f9a0fa62878d4b78d86487298810d0be70e0f4c6db250c0fee048eb7ae49a5"
+    },
+    {
+      "file": "low-reasoning/nats-routing-2/traces.tar.gz",
+      "bytes": 505523,
+      "sha256": "b02fd80a3f12378f742aaf6a8fb09df8c7c045d56e34119fea33352998a9cab1"
+    },
+    {
+      "file": "low-reasoning/summary.json",
+      "bytes": 10391,
+      "sha256": "930d37ee113431555e0ef7f33a07d8493c79b8353e037d1b3829c5e34890db1b"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-1/candidate.json",
+      "bytes": 28811,
+      "sha256": "82e6ad81d31e50ec03fe7d010aafeb9c3fae6a8d5d208ad15d4f744061dbe85d"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-1/eve-result.json",
+      "bytes": 504,
+      "sha256": "9a088483d91cafbdef9ccbc5c24d934672f4cabd9207844764431f082b80d4fa"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-1/traces.tar.gz",
+      "bytes": 135815,
+      "sha256": "e0a25732a1f4301078cb32c93e5b86f11eb995187c596c31d36f7ac13a442c29"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-2/candidate.json",
+      "bytes": 27480,
+      "sha256": "02e44ade4d454cb43042e090a5b7c4c85f8bc12467c9d1a07157c78e4b238915"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-2/eve-result.json",
+      "bytes": 503,
+      "sha256": "315d537ca9008313d576c95043281b19cc56bd5df82e013b64c0fb2b563e316b"
+    },
+    {
+      "file": "low-reasoning/valkey-expiry-pubsub-2/traces.tar.gz",
+      "bytes": 160467,
+      "sha256": "e9ebcf4078acbb2c6f291725d0c8592497a933862a9a5735dbdaf387d927c169"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-1/candidate.json",
+      "bytes": 44497,
+      "sha256": "1501d01d57c7d6df9c14f0bb989221e61c14e0ac2ebb478c558b637234f2bcd9"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-1/eve-result.json",
+      "bytes": 508,
+      "sha256": "8212e999e172773d0b0fc1052dccd947d3603db546172657eb1afbf5cd274433"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-1/traces.tar.gz",
+      "bytes": 321781,
+      "sha256": "7312260e18a35ce763c2771422680b096e30f684684776897ce4d0627387ae3a"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-2/candidate.json",
+      "bytes": 33158,
+      "sha256": "92cd16a1b753c974c655c3841bde44fa72d4d3e6de05724464c9e462557045e9"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-2/eve-result.json",
+      "bytes": 503,
+      "sha256": "569c6162732cf0193237358e28aaf7b267864aa908abfa024befdee66dc58346"
+    },
+    {
+      "file": "low-reasoning/valkey-streams-2/traces.tar.gz",
+      "bytes": 189591,
+      "sha256": "f180d31907cf1346b7ca90fdc1597c6d2dd48ebbd5c515618ae2ef8ab7c179b6"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-1/candidate.json",
+      "bytes": 14209,
+      "sha256": "2fd18f38b5ba99d549592cb087687000b34e3810ac9610695a8f0485ec02ae6d"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-1/eve-result.json",
+      "bytes": 503,
+      "sha256": "2d4e267ecd01ea09840eb011695801c8c772c2d3793cde968a90e70b8b62fd66"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-1/traces.tar.gz",
+      "bytes": 148069,
+      "sha256": "5ffb3dc4fa9a7fa9fc4918da37876732b3df6a0e61b470743f660e55fd0599f0"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-2/candidate.json",
+      "bytes": 22494,
+      "sha256": "46e68fe3fb14c0f34ad5f8cc45ecd56182ae913544b5907778b69537b8f943a4"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-2/eve-result.json",
+      "bytes": 490,
+      "sha256": "b02a178a2f9920821fdebe68c138db6ac0ea266a7d580707e41d8f121fff9e16"
+    },
+    {
+      "file": "low-reasoning/valkey-transactions-2/traces.tar.gz",
+      "bytes": 96606,
+      "sha256": "b014943257c149618afc62331562ec2ffa029a451266f8c9f003865381ba7710"
+    },
+    {
+      "file": "low-reasoning-calibration.json",
+      "bytes": 95265,
+      "sha256": "cc52d45f1be799277954c885c809d02e161930301ba0a9f36e893bb63556efac"
+    },
+    {
+      "file": "remote-service/README.md",
+      "bytes": 4689,
+      "sha256": "36fbc8df765e3e21b3c5ed977fbaceb4eaecbd2ec0a7b89c9c921e62a5ef2883"
+    },
+    {
+      "file": "remote-service/hosted-workspace/report.json",
+      "bytes": 3263,
+      "sha256": "391714ce80bc9b0638d532f436d71415014b0793d057f1b524e4bcea67d1e172"
+    },
+    {
+      "file": "remote-service/hosted-workspace/result.json",
+      "bytes": 2759,
+      "sha256": "39790dd477ba6ceb077185285b61aefa2d8b77d77f4ed132eb4797140dab1e0d"
+    },
+    {
+      "file": "remote-service/hosted-workspace/trace-manifest.json",
+      "bytes": 8198,
+      "sha256": "72551434f5b2f9cced8c3af6ac91dd8965d187df3cb51f39974b71fc45299e31"
+    },
+    {
+      "file": "remote-service/hosted-workspace/traces.tar.gz",
+      "bytes": 87570,
+      "sha256": "50064a182a1a9ca50d08aed727700adf5eb5276958879e7a440e7c19417f4b5e"
+    },
+    {
+      "file": "remote-service/hosted-workspace/viewer-validation.json",
+      "bytes": 398,
+      "sha256": "3c69493a4c912c6ebe8b8e6e98cb23d933b6379ba872a46c6d28fc5b3b03bd8e"
+    },
+    {
+      "file": "remote-service/hosted-workspace/viewer.jsonl",
+      "bytes": 201677,
+      "sha256": "50699789eb96e43e7c019a398a9e3bd2b4fabb2bfa58d87168f607f59e9ce844"
+    },
+    {
+      "file": "remote-service/index.json",
+      "bytes": 2843,
+      "sha256": "358560eefb8114deeb39cf5920b6b0084c4cc074b53228ea94e1756f51f515eb"
+    },
+    {
+      "file": "remote-service/manifest.json",
+      "bytes": 3453,
+      "sha256": "08e3e6ff0b8a16b7ead89a0e6e7d89cee8bd58aacbe613d44404a2978cb8b2fb"
+    },
+    {
+      "file": "remote-service/service-api/report.json",
+      "bytes": 1539,
+      "sha256": "71fdec3048d57c80867ee6f877d9dd0f254dd04f7c6468a6b5ae49c5077fe335"
+    },
+    {
+      "file": "remote-service/service-api/result.json",
+      "bytes": 2232,
+      "sha256": "1ce47a016e5172597abd4da381deaa60c6c4e39f2ce11a64560ad63c9a05f492"
+    },
+    {
+      "file": "remote-service/service-api/trace-manifest.json",
+      "bytes": 5421,
+      "sha256": "d4ce3e6a6aa028e4d19aa846010afa227d5b28cca2a0f56f82c6cb830857dcec"
+    },
+    {
+      "file": "remote-service/service-api/traces.tar.gz",
+      "bytes": 31662,
+      "sha256": "3596043c969503c0cd507f5e8da96bc527a1d88a10e0cdf2f53e751153fc6af6"
+    },
+    {
+      "file": "remote-service/service-api/viewer-validation.json",
+      "bytes": 397,
+      "sha256": "3fb63b8b8f59b8ba885c4443520d7818f2d5648e2f412d35065f87cdf0ec250d"
+    },
+    {
+      "file": "remote-service/service-api/viewer.jsonl",
+      "bytes": 40752,
+      "sha256": "de2446c16d08e1fe67615198578f8a3f1d369c00ab225dc90c4a0170f47af452"
+    },
+    {
+      "file": "remote-service/service-api-final/report.json",
+      "bytes": 1537,
+      "sha256": "f13d0845f957bf40e3c73942b5c58d8e9ebb64e69827f36d31afdc237bb4ffd1"
+    },
+    {
+      "file": "remote-service/service-api-final/result.json",
+      "bytes": 1122,
+      "sha256": "7c9cafffb5bc4c4eb756358c1e2e37d22677e114daafeb49c6236903e4956a29"
+    },
+    {
+      "file": "remote-service/service-api-final/trace-manifest.json",
+      "bytes": 4655,
+      "sha256": "fa11e7ae7eab0b2003852dbfca5a0ee4b2095bf75bc14f4596dc2c5233b303a9"
+    },
+    {
+      "file": "remote-service/service-api-final/traces.tar.gz",
+      "bytes": 23907,
+      "sha256": "762532a7b3aadbcd207f8cd96f59ffd7648e18823a01a997bc025f5b09b52f47"
+    },
+    {
+      "file": "remote-service/service-api-final/viewer-validation.json",
+      "bytes": 396,
+      "sha256": "007c1741804194b4c9847903f8ecfccc7ee3ea7dabf1908b73b3f3e7113a9a68"
+    },
+    {
+      "file": "remote-service/service-api-final/viewer.jsonl",
+      "bytes": 27463,
+      "sha256": "a6690c1be1791fa51a02e18c1850cfdfae284b742933751f7837f518e87ad06a"
+    },
+    {
+      "file": "shell-timeout-probe.json",
+      "bytes": 509,
+      "sha256": "0cdb460ebd033299dc997d7fdbe804fc2a4f853a2c8f0553a40e22ac7f0234ae"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "model": "zai/glm-5.3-flash",
+  "provider": "Vercel AI Gateway",
+  "eveVersion": "0.71.2",
+  "reasoning": "low (requested)",
+  "limits": {
+    "prepareSeconds": 240,
+    "maxOutputTokensPerSession": 32000,
+    "maxInputTokensPerSession": 600000,
+    "maxModelSteps": 80,
+    "toolLifecycleSeconds": 20,
+    "finalResponseReserveSeconds": 45
+  },
+  "provenance": "Copied from final frozen adapter after live supervisor/descendant timeout probes and offline checks passed.",
+  "files": {
+    "shell-tool.ts": "a689258394e8d3e1756412b16e064a8b159b51587a672eda5981c0e3fa92e071",
+    "agent.ts": "d6b4d63ccb4e0957fd42dfbef71b20ae6e239f85e2a6494d05b12a2a3f1420d3",
+    "shell.mjs": "135973029dce029a4db165383ed16f7aa296cf952ceebd7d7201d83a83ee6299",
+    "instructions.ts": "0dd9355a999b2227dbb97d6a16b9e56a9530c6f21dad2633c06a2f6fdf7f095b"
+  },
+  "connectionAccounting": "Guest supervisor subtracts elapsed connection time measured by a monotonic clock from the independent host tool budget."
+}

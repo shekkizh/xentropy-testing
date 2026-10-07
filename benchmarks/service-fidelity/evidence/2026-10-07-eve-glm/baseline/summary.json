@@ -1,0 +1,254 @@
+{
+  "phase": "baseline",
+  "model": "zai/glm-5.3-flash",
+  "sourceReports": [
+    "baseline-a-report.json",
+    "baseline-b-report.json",
+    "baseline-c-report.json"
+  ],
+  "suiteHashes": [
+    "01fb980242f78f547765523daac05830764068aab446083f55fd11322cc30ab2",
+    "59b7c898a9c4cdb56b32a9dd94a0050b3d1e7878bb58119e6b80da45bd939bb8"
+  ],
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attemptsPerTask": 1,
+  "taskCount": 5,
+  "preparationCount": 5,
+  "completedPreparations": 0,
+  "primary": {
+    "tasks": [
+      {
+        "task": "nats-jetstream",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-transactions",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-expiry-pubsub",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-streams",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "nats-routing",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 10,
+    "completedTrials": 10,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 2,
+    "comparisonEligible": false,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "workflowChecks": {
+    "passed": 0,
+    "total": 66
+  },
+  "artifactDiagnostics": {
+    "includesFailedPreparationCheckpoints": true,
+    "passed": 14,
+    "total": 66,
+    "checkpointTrials": 6,
+    "executedChecks": 44
+  },
+  "preparations": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "execution_failed",
+      "durationMs": 232555,
+      "agentDurationMs": 227328,
+      "usage": {
+        "inputTokens": 18683,
+        "outputTokens": 5156,
+        "cacheReadTokens": 2304,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.00510397
+      },
+      "toolCalls": 5,
+      "cleanup": "stopped"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "durationMs": 244649,
+      "agentDurationMs": 240405,
+      "usage": {
+        "inputTokens": 57953,
+        "outputTokens": 19960,
+        "cacheReadTokens": 0,
+        "costUsd": 0.01867295,
+        "partial": true
+      },
+      "toolCalls": 7,
+      "cleanup": "stopped",
+      "artifactKind": "deadline-checkpoint"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "input_required",
+      "durationMs": 163867,
+      "agentDurationMs": 159952,
+      "usage": {
+        "inputTokens": 122811,
+        "outputTokens": 32116,
+        "cacheReadTokens": 33024,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.03051677
+      },
+      "toolCalls": 8,
+      "cleanup": "stopped",
+      "artifactKind": "deadline-checkpoint"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "durationMs": 244581,
+      "agentDurationMs": 240799,
+      "usage": {
+        "inputTokens": 120472,
+        "outputTokens": 20953,
+        "cacheReadTokens": 44544,
+        "costUsd": 0.023202019999999997,
+        "partial": true
+      },
+      "toolCalls": 7,
+      "cleanup": "stopped",
+      "artifactKind": "deadline-checkpoint"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "durationMs": 244673,
+      "agentDurationMs": 240591,
+      "usage": {
+        "inputTokens": 3548,
+        "outputTokens": 62,
+        "cacheReadTokens": 0,
+        "costUsd": 0.0005632,
+        "partial": true
+      },
+      "toolCalls": 2,
+      "cleanup": "stopped"
+    }
+  ],
+  "providerTelemetry": {
+    "inputTokens": 323467,
+    "outputTokens": 78247,
+    "cacheReadTokens": 79872,
+    "reportedCostUsd": 0.07805891,
+    "preparationsWithUsage": 5,
+    "partialUsagePreparations": 3,
+    "invoiceCostUsd": null,
+    "sandboxCostUsd": null
+  },
+  "cleanup": {
+    "preparations": [
+      "stopped",
+      "stopped",
+      "stopped",
+      "stopped",
+      "stopped"
+    ],
+    "grading": [],
+    "checkpoints": [
+      "stopped",
+      "stopped",
+      "stopped",
+      "stopped",
+      "stopped",
+      "stopped"
+    ]
+  },
+  "notes": [
+    "Native Eve development evidence; no matched-budget comparison or general superiority claim.",
+    "Primary preparation failures remain failures even when a checkpoint passes grading.",
+    "Provider-reported cost telemetry is not an invoice or total Sandbox cost.",
+    "Source hashes changed during baseline launcher development; these reports cannot establish a frozen comparative result."
+  ],
+  "archives": [
+    {
+      "task": "nats-jetstream",
+      "attempt": 1,
+      "file": "nats-jetstream-1/traces.tar.gz",
+      "bytes": 613566,
+      "sha256": "c227c6126f0b35ccd59663b9af357e51884614d4ba780b8941ff85b3adf5af15"
+    },
+    {
+      "task": "valkey-transactions",
+      "attempt": 1,
+      "file": "valkey-transactions-1/traces.tar.gz",
+      "bytes": 334727,
+      "sha256": "d7028016989e255ebf9569042456f47b3b74565af017fd6f7eb5d4b908ac933e"
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "file": "valkey-expiry-pubsub-1/traces.tar.gz",
+      "bytes": 512393,
+      "sha256": "dd73dd0f498db19b5484ece7342effd8dca3a56b1f62f912d5050f01853aa522"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "file": "valkey-streams-1/traces.tar.gz",
+      "bytes": 606930,
+      "sha256": "d2ce8a5bbc8d81bf15c0c9314920b10598ed52477dc4874ba1a85b98b036e696"
+    },
+    {
+      "task": "nats-routing",
+      "attempt": 1,
+      "file": "nats-routing-1/traces.tar.gz",
+      "bytes": 601750,
+      "sha256": "28f0403605070d7d10a9a9edfab9d673f4f9e9469939abb9bfcd1b8c6eafca86"
+    }
+  ],
+  "strictTaskSuccess": {
+    "passed": 0,
+    "total": 5,
+    "passRate": 0.0,
+    "definition": "Every workflow on every planned seed and preparation passed with a completed preparation."
+  }
+}

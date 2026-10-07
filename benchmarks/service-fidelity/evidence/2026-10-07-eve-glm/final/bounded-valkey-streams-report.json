@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:36:56.588Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "valkey-streams",
+      "title": "Stream worker recovery and retention",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "consumer-state",
+        "failure-recovery",
+        "retention-and-recovery",
+        "blocking-concurrency",
+        "protocol-and-delivery-count"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e",
+      "scenarios": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "f54bcdc5b73049c077978667bddf77dd47ed6e35b4e44ca353c43904642c5fcb",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "state": "completed",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 416243,
+        "outputTokens": 26030,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.07545145
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "cb9fb004e99e4c763b9fb359d7da56407fe93c8c6b5292b8171491d90b0cf30e",
+      "cleanup": "stopped",
+      "durationMs": 207977,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 20,
+      "agentDurationMs": 203737,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "a776ed72cda0b579793465e382aa9d4494fa70b8f0964f0a54ed667f04a3f091",
+      "artifactKind": "completed"
+    }
+  ],
+  "rows": [
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 11,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 5,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 7,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "failed",
+          "durationMs": 2,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "failed",
+          "durationMs": 43,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "failed",
+          "durationMs": 45,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 4675,
+      "sandboxName": "[sandbox]"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 10,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 5,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 5,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "failed",
+          "durationMs": 3,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "failed",
+          "durationMs": 2,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "failed",
+          "durationMs": 43,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "failed",
+          "durationMs": 44,
+          "error": "expected RESP array, received bulk\n\n'bulk' !== 'array'\n"
+        }
+      ],
+      "executed": true,
+      "cleanup": "stopped",
+      "durationMs": 4388,
+      "sandboxName": "[sandbox]"
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "valkey-streams",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 2,
+    "completedTrials": 2,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:40:33.646Z"
+}

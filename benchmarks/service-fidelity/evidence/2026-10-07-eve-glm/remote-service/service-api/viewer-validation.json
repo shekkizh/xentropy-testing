@@ -1,0 +1,11 @@
+{
+  "records": 111,
+  "assistantMessages": 1,
+  "toolBubbles": 6,
+  "reasoningBubbles": 3,
+  "userMessages": 1,
+  "pageErrors": 0,
+  "viewerSource": "shekkizh-website/public/agent-trace.html",
+  "method": "Headless Chromium loaded viewer HTML locally and uploaded the original real JSONL; all visible assistant messages verified against source; no browser errors.",
+  "visibleBrowserTab": false
+}

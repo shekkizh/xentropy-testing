@@ -1,0 +1,693 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "2.0.0",
+  "startedAt": "2026-10-07T06:10:35.973Z",
+  "mode": "run",
+  "adapter": "eve",
+  "model": "zai/glm-5.3-flash",
+  "seeds": [
+    "1",
+    "29"
+  ],
+  "attempts": 1,
+  "tasks": [
+    {
+      "id": "valkey-expiry-pubsub",
+      "title": "Expiring leases and pub/sub subscriptions",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/expire.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "lease-state",
+        "expiration-and-concurrency",
+        "pubsub-state",
+        "pubsub-routing",
+        "protocol-framing"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "aae27d9db5f461f30a77f456d6ad6ad311e989da776093b080daa936f182d34a",
+      "scenarios": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state"
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency"
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state"
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing"
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing"
+        }
+      ]
+    },
+    {
+      "id": "valkey-streams",
+      "title": "Stream worker recovery and retention",
+      "version": "1.2.0",
+      "protocol": "resp2",
+      "reference": {
+        "project": "valkey",
+        "version": "8.0.1",
+        "commit": "4fbab5740bfef66918d6c2950dd2b3b4e07815a2",
+        "sourceUrl": "https://github.com/valkey-io/valkey/blob/4fbab5740bfef66918d6c2950dd2b3b4e07815a2/tests/unit/type/stream-cgroups.tcl",
+        "license": "BSD-3-Clause"
+      },
+      "categories": [
+        "consumer-state",
+        "failure-recovery",
+        "retention-and-recovery",
+        "blocking-concurrency",
+        "protocol-and-delivery-count"
+      ],
+      "limits": {
+        "prepareSeconds": 240,
+        "verifySeconds": 60
+      },
+      "hash": "9159c87c822fd1ce534ad0ef9e9a491588397dbca4b5b61f3193dd412fb9996e",
+      "scenarios": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state"
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery"
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state"
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery"
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency"
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count"
+        }
+      ]
+    }
+  ],
+  "references": [],
+  "suiteHash": "01fb980242f78f547765523daac05830764068aab446083f55fd11322cc30ab2",
+  "runtime": {
+    "image": "vercel/sandbox/node:24",
+    "vcpus": 2,
+    "candidate": "Node.js standard library",
+    "modelSeconds": 240,
+    "modelTokenCapEqual": false,
+    "reasoningEffort": "adapter-default (not normalized)"
+  },
+  "preparations": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "input_required",
+      "usage": {
+        "inputTokens": 122811,
+        "outputTokens": 32116,
+        "cacheReadTokens": 33024,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.03051677
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "faf133c69be4f9af1edd80964d49e1ccefce002aa5221a2d5746f9bea8474e1a",
+      "cleanup": "stopped",
+      "durationMs": 163867,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 8,
+      "agentDurationMs": 159952,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "96d03dfd2168c353d45fc4c272d19e54619406503814c26d4f0c57522ade5fc8",
+      "artifactKind": "deadline-checkpoint"
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "state": "failed",
+      "errorCode": "timeout",
+      "usage": {
+        "inputTokens": 120472,
+        "outputTokens": 20953,
+        "cacheReadTokens": 44544,
+        "costUsd": 0.023202019999999997,
+        "partial": true
+      },
+      "model": "zai/glm-5.3-flash",
+      "adapter": "eve",
+      "promptHash": "cb9fb004e99e4c763b9fb359d7da56407fe93c8c6b5292b8171491d90b0cf30e",
+      "cleanup": "stopped",
+      "durationMs": 244581,
+      "sandboxName": "[sandbox]",
+      "observedModels": [
+        "zai/glm-5.3-flash"
+      ],
+      "toolCalls": 7,
+      "agentDurationMs": 240799,
+      "traceArtifacts": {
+        "directory": "eve-result.traces",
+        "viewer": "viewer.jsonl",
+        "events": "events.jsonl",
+        "manifest": "manifest.json"
+      },
+      "bundleHash": "2cf63ff44e74218ff2e738639ad0358e643bd58714ee6f8d26025bd9848aa46f",
+      "artifactKind": "deadline-checkpoint"
+    }
+  ],
+  "rows": [
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 6,
+            "error": "unexpected RESP error for sUbScRiBe: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for DEL: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for SET: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 31,
+            "error": "unexpected RESP error for SET: ERR Protocol error: invalid RESP2 framing"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4239,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-expiry-pubsub",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "disconnect-quit-and-no-subscription-backlog",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "conditional-lease-and-persist-preserve-value",
+          "category": "lease-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+          "category": "expiration-and-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "subscriptions-are-idempotent-and-connection-local",
+          "category": "pubsub-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "overlapping-pattern-and-direct-subscriptions",
+          "category": "pubsub-routing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "binary-payloads-fragmented-frames-and-expiration",
+          "category": "protocol-framing",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "disconnect-quit-and-no-subscription-backlog",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 9,
+            "error": "unexpected RESP error for sUbScRiBe: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "conditional-lease-and-persist-preserve-value",
+            "category": "lease-state",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for DEL: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "expiration-invalidates-watch-and-allows-lease-reacquisition",
+            "category": "expiration-and-concurrency",
+            "status": "failed",
+            "durationMs": 1,
+            "error": "unexpected RESP error for SET: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "subscriptions-are-idempotent-and-connection-local",
+            "category": "pubsub-state",
+            "status": "failed",
+            "durationMs": 3,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "overlapping-pattern-and-direct-subscriptions",
+            "category": "pubsub-routing",
+            "status": "failed",
+            "durationMs": 2,
+            "error": "unexpected RESP error for SUBSCRIBE: ERR Protocol error: invalid RESP2 framing"
+          },
+          {
+            "id": "binary-payloads-fragmented-frames-and-expiration",
+            "category": "protocol-framing",
+            "status": "failed",
+            "durationMs": 33,
+            "error": "unexpected RESP error for SET: ERR Protocol error: invalid RESP2 framing"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4201,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "1",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4325,
+        "sandboxName": "[sandbox]"
+      }
+    },
+    {
+      "task": "valkey-streams",
+      "attempt": 1,
+      "seed": "29",
+      "outcomes": [
+        {
+          "id": "history-count-ranges-and-duplicate-binary-fields",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "elapsed-idle-positive-claim-threshold-and-reset",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "autoclaim-scan-cap-and-mixed-eligibility",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "consumer-ownership-history-and-idempotent-ack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "recovery-cursor-cleans-deleted-pending-entries",
+          "category": "failure-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "groups-have-independent-offsets-and-noack",
+          "category": "consumer-state",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "exact-trim-retains-pending-until-claim",
+          "category": "retention-and-recovery",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+          "category": "blocking-concurrency",
+          "status": "preparation_failed",
+          "durationMs": 0
+        },
+        {
+          "id": "stream-id-order-binary-fields-and-claim-justid",
+          "category": "protocol-and-delivery-count",
+          "status": "preparation_failed",
+          "durationMs": 0
+        }
+      ],
+      "executed": false,
+      "checkpoint": {
+        "outcomes": [
+          {
+            "id": "history-count-ranges-and-duplicate-binary-fields",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "elapsed-idle-positive-claim-threshold-and-reset",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "autoclaim-scan-cap-and-mixed-eligibility",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "consumer-ownership-history-and-idempotent-ack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "recovery-cursor-cleans-deleted-pending-entries",
+            "category": "failure-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "groups-have-independent-offsets-and-noack",
+            "category": "consumer-state",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "exact-trim-retains-pending-until-claim",
+            "category": "retention-and-recovery",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "blocking-reader-wakes-and-deletion-invalidates-group",
+            "category": "blocking-concurrency",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          },
+          {
+            "id": "stream-id-order-binary-fields-and-claim-justid",
+            "category": "protocol-and-delivery-count",
+            "status": "failed",
+            "durationMs": 0,
+            "error": "Server exited before readiness"
+          }
+        ],
+        "executed": true,
+        "cleanup": "stopped",
+        "durationMs": 4451,
+        "sandboxName": "[sandbox]"
+      }
+    }
+  ],
+  "summary": {
+    "tasks": [
+      {
+        "task": "valkey-expiry-pubsub",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      },
+      {
+        "task": "valkey-streams",
+        "trials": 2,
+        "attempts": 1,
+        "strictSuccessRate": 0,
+        "allSeedSuccessRate": 0,
+        "categoryMacroScore": 0
+      }
+    ],
+    "provisional": false,
+    "expectedTrials": 4,
+    "completedTrials": 4,
+    "strictMacroSuccessRate": 0,
+    "allSeedMacroSuccessRate": 0,
+    "categoryMacroScore": 0,
+    "infrastructureErrors": 0,
+    "comparisonEligible": true,
+    "costUsd": null,
+    "costPerSuccessfulTaskUsd": null,
+    "costNote": "Provider invoices and sandbox active-CPU usage are not available here. Token counts are telemetry, not billed cost."
+  },
+  "finishedAt": "2026-10-07T06:17:41.663Z"
+}

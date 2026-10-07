@@ -11,7 +11,8 @@ An operator must deploy the persistent execution runtime. See [deployment](hosti
 no backend origin is currently configured for the static production site. On the
 remote workspace page, sign in or create an account with Clerk, enter the deployed
 runtime's HTTPS origin, and connect. The signed-in account menu manages the profile
-and sign-out. The browser obtains a fresh session token for each management request;
+and sign-out. The browser requests the current valid session token for each management request,
+using Clerk’s SDK cache and automatic refresh as needed;
 it does not save that token in workspace drafts or exports. The connection displays
 the free subscription's remaining credits and reset time. Local execution retains
 its existing Codex login and does not use Clerk.

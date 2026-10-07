@@ -493,12 +493,12 @@ const browserClerkKey = `pk_test_${Buffer.from('accounts.example.test$').toStrin
 function clerkSession(subject: any, user = 'user-a', session = 'session-a') {
   let tokens = 0;
   subject.state.authConfigured = true; subject.state.authKey = browserClerkKey; subject.state.authIssuer = 'https://accounts.example.test';
-  subject.state.clerk = {user: {id: user}, session: {id: session, getToken: async (options: any) => {assert.equal(options.skipCache, true); return `session-token-${++tokens}`;}}};
+  subject.state.clerk = {user: {id: user}, session: {id: session, getToken: async (options: any) => {assert.equal(options, undefined); return `session-token-${++tokens}`;}}};
   return () => tokens;
 }
 function clerkCapabilities() {return {...remoteCapabilities, authentication: {mode: 'clerk', publishableKey: browserClerkKey, issuer: 'https://accounts.example.test'}};}
 
-test('Clerk discovers the selected runtime anonymously, then obtains a fresh token for every remote request', async () => {
+test('Clerk discovers the selected runtime anonymously, then requests the current session token for every remote request', async () => {
   const calls: any[] = [];
   const subject = intake({fetch: async (url: string, options: any) => {
     calls.push({url, options});

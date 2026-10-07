@@ -293,7 +293,7 @@ async function apiRequest(path, method = 'GET', body, options = {}, remote = sta
   assertCurrent();
   let token = remote?.token;
   if (remote?.authentication === 'clerk') {
-    try {token = await state.clerk.session.getToken({skipCache: true});}
+    try {token = await state.clerk.session.getToken();}
     catch {throw new Error('Your account session could not be refreshed. Sign in again or retry when connected.');}
   }
   assertCurrent();

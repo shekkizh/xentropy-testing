@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { configurePlatform, connectOperator } from './fixtures.js';
 
 for (const viewport of [{name: 'desktop', width: 1440, height: 1000}, {name: 'mobile', width: 390, height: 844}]) {
   test(`${viewport.name} hosted credits retain small operation prices and refresh after exhaustion`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    await configurePlatform(page, 'https://credit-runtime.example');
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     const token = 'xent_s_browser-credit-test';
@@ -34,18 +36,14 @@ for (const viewport of [{name: 'desktop', width: 1440, height: 1000}, {name: 'mo
       await route.fulfill({status, contentType: 'application/json', body: JSON.stringify(result)});
     });
     await page.goto('/services');
-    await expect(page.locator('#runtime-state')).toHaveText('Connected to local runtime');
-    await page.getByText('Connect hosted runtime', {exact: true}).click();
-    await page.getByLabel('Runtime origin', {exact: true}).fill('https://credit-runtime.example');
-    await page.getByLabel('Service credential', {exact: true}).fill(token);
-    await page.getByRole('button', {name: 'Connect', exact: true}).click();
+    await connectOperator(page, token);
     await expect(page.locator('#hosted-plan')).toHaveText('Free subscription · $0/month');
     await expect(page.locator('#hosted-monthly-credits')).toHaveText('$5.00');
     await expect(page.locator('#hosted-remaining-credits')).toHaveText('$5.00');
     await expect(page.locator('#hosted-credit-reset')).toHaveText('2026-11-01 UTC');
     await expect(page.locator('#operation-credit-help')).toContainText('Prepare (priced-model): $0.000001 credits');
     await expect(page.locator('#operation-credit-help')).toContainText('Run: $0.001234 credits');
-    await page.getByRole('button', {name: 'Prepare with Codex', exact: true}).click();
+    await page.getByRole('button', {name: 'Prepare workspace', exact: true}).click();
     await expect(page.locator('#hosted-remaining-credits')).toHaveText('$4.999999');
     await expect(page.locator('#record-state')).toHaveText('ready');
     await page.getByRole('button', {name: 'Run workspace', exact: true}).click();

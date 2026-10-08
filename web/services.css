@@ -67,8 +67,6 @@ input::placeholder,textarea::placeholder{color:var(--muted-foreground);opacity:.
 .hint{margin:8px 0 14px}
 .form-section>label:last-of-type,.form-section .hint:last-child{margin-bottom:0}
 .form-section .hint{margin-bottom:0}
-#local-intake label:last-of-type{margin-bottom:8px}
-#local-paths{min-height:75px}
 .context-help,.launch-options,.execution-help,.workspace-description{font-size:13px;color:var(--muted-foreground)}
 .context-help{margin-top:12px}
 summary{width:fit-content;max-width:100%;border-radius:3px}
@@ -128,7 +126,6 @@ summary:hover{color:var(--foreground)}
 .hosted-connection summary{font-size:13px;font-weight:550}
 .hosted-connection form,.hosted-connection #hosted-connected{margin-top:17px;max-width:620px}
 .hosted-connection label{margin-bottom:13px}
-#hosted-origin-label{font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}
 #recover-request{margin:2px 0 14px}
 #record-hosting,.operation-credit-help{overflow-wrap:anywhere}
 .hosted-credits{padding:13px 14px;border:1px solid var(--border);border-radius:7px;background:var(--card)}
@@ -138,7 +135,6 @@ summary:hover{color:var(--foreground)}
 .hosted-credits dt{color:var(--muted-foreground)}
 .hosted-credits dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .hosted-credits .hint{margin-bottom:0}
-.local-runtime-help{margin:13px 0 0;font-size:12px;overflow-wrap:anywhere}
 .workspace-content>footer{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:22px;font-size:12px;color:var(--muted-foreground)}
 #workspace-library,#setup-title{scroll-margin-top:22px}
 @media(min-width:1550px){.workspace-content{padding:35px 45px}.workspace-topbar{padding-inline:45px}}

@@ -1,7 +1,9 @@
 # Xentropy
 
-Try the interactive checkout demo at `/demo` without creating a workspace or
-connecting a runtime. The example runs entirely in your browser. The product site,
+Explore runnable gRPC checkout and asynchronous order-recovery examples at `/demo`.
+Follow [the workflow tutorial](docs/workflow-demos.md) to run a baseline, prepare a
+replacement dependency, and inspect real test results. The introductory browser
+simulation remains available separately on that page. The product site,
 workspace editor, and readable `/docs` share navigation and global design tokens.
 See [the shared UI guide](docs/design-system.md) for component conventions.
 

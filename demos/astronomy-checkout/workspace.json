@@ -1,0 +1,39 @@
+{
+  "name": "Astronomy Shop checkout: replace payment over gRPC",
+  "instructionsFile": "instructions.md",
+  "command": [
+    "sh",
+    "run.sh",
+    "candidate/server.mjs"
+  ],
+  "files": [
+    ".gitignore",
+    "README.md",
+    "instructions.md",
+    "package.json",
+    "package-lock.json",
+    "run.sh",
+    "grpc.mjs",
+    "verify.mjs",
+    "services/store.mjs",
+    "services/shipping.mjs",
+    "services/checkout.mjs",
+    "reference/payment.mjs",
+    "reference/upstream-oracle.mjs",
+    "upstream/demo.proto",
+    "upstream/LICENSE",
+    "upstream/NOTICE.md",
+    "upstream/charge.js",
+    "upstream/payment-package.json",
+    "upstream/shipping-main.rs",
+    "evidence/baseline.json",
+    "workspace.json"
+  ],
+  "starterExclude": [
+    "reference",
+    "upstream/charge.js",
+    "upstream/shipping-main.rs",
+    "upstream/payment-package.json",
+    "evidence"
+  ]
+}

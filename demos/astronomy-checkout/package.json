@@ -1,0 +1,1 @@
+{"name":"astronomy-checkout-replacement-demo","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"test":"node verify.mjs","demo":"sh run.sh"},"dependencies":{"@grpc/grpc-js":"1.12.6","@grpc/proto-loader":"0.8.0","simple-card-validator":"1.1.0"}}

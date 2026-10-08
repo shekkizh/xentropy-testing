@@ -8,7 +8,7 @@ import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '../com
 import { documents } from '../docs-content';
 import '../docs.css';
 
-const preferredOrder = ['service-workspaces', 'skill', 'api-reference', 'sandbox-service', 'service-boundary', 'hosting', 'architecture', 'managed-wedge-roadmap', 'sandbox-pricing-research'];
+const preferredOrder = ['workflow-demos', 'service-workspaces', 'skill', 'api-reference', 'sandbox-service', 'service-boundary', 'hosting', 'architecture', 'managed-wedge-roadmap', 'sandbox-pricing-research'];
 const entries = Object.entries(documents).sort(([a], [b]) => {
   const first = preferredOrder.indexOf(a), second = preferredOrder.indexOf(b);
   return (first < 0 ? preferredOrder.length : first) - (second < 0 ? preferredOrder.length : second) || a.localeCompare(b);

@@ -49,7 +49,7 @@ export async function createPlatform(options: { directory: string; port: number;
     return reply.type('text/html').send(localHtml(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8')));
   });
   const uiPages: Record<string, string> = {
-    '/demo': 'Interactive demo', '/product': 'Product', '/docs': 'Documentation',
+    '/demo': 'Workflow demos', '/docs/workflow-demos': 'Workflow tutorials', '/product': 'Product', '/docs': 'Documentation',
     '/docs/service-workspaces': 'Service workspaces', '/docs/sandbox-service': 'Hosted execution',
     '/docs/api-reference': 'Agent API', '/docs/service-boundary': 'Execution boundaries', '/docs/hosting': 'Operator setup',
     '/docs/managed-wedge-roadmap': 'Roadmap', '/docs/architecture': 'Architecture',
@@ -95,12 +95,27 @@ export async function createPlatform(options: { directory: string; port: number;
       return reply.code(404).send({ error: 'The local plugin archive has not been built. Run npm run build, or download it from https://xentropy.tech/resources/xentropy-plugin.zip.' });
     }
   });
+  for (const demo of ['astronomy-checkout', 'order-fulfillment']) {
+    for (const file of ['report.json', 'viewer.jsonl', 'prepared.workspace.json', 'trace-manifest.json', 'sha256.json']) app.get(`/resources/evidence/workflow-demos/${demo}/${file}`, async (_request, reply) => {
+      try {return reply.type(file.endsWith('.jsonl') ? 'application/x-ndjson' : 'application/json').send(await readFile(new URL(`../../docs/evidence/workflow-demos/${demo}/${file}`, import.meta.url)));}
+      catch (error) {if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; return reply.code(404).send({error:'Recorded run evidence is not available.'});}
+    });
+    for (const extension of ['zip', 'workspace.json']) app.get(`/resources/demos/${demo}.${extension}`, async (_request, reply) => {
+      try {
+        const artifact = await readFile(new URL(`../../dist/resources/demos/${demo}.${extension}`, import.meta.url));
+        return reply.header('content-disposition', `attachment; filename="${demo}.${extension}"`).type(extension === 'zip' ? 'application/zip' : 'application/json').send(artifact);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        return reply.code(404).send({error: 'Build demo downloads with npm run build.'});
+      }
+    });
+  }
   app.get('/resources/xentropy_agent.py', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/scripts/xentropy_agent.py', import.meta.url), 'utf8')));
   app.get('/resources/skill.md', async (_request, reply) => reply.type('text/plain').send((await readFile(new URL('../../skills/xentropy-workflows/SKILL.md', import.meta.url), 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)')));
   app.get('/resources/api-reference.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../skills/xentropy-workflows/references/api.md', import.meta.url), 'utf8')));
   app.get('/resources/service-workspaces.md', async (_request, reply) => reply.type('text/plain').send(await readFile(new URL('../../docs/service-workspaces.md', import.meta.url), 'utf8')));
   for (const path of ['/sandbox', '/sandbox/']) app.get(path, async (_request, reply) => reply.type('text/html').send(localHtml(await readFile(new URL('../../resources/sandbox.html', import.meta.url), 'utf8')).replace('href="/style.css"', 'href="/showcase.css"')));
-  for (const name of ['sandbox-service', 'service-boundary', 'hosting', 'managed-wedge-roadmap', 'sandbox-pricing-research']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
+  for (const name of ['workflow-demos', 'sandbox-service', 'service-boundary', 'hosting', 'managed-wedge-roadmap', 'sandbox-pricing-research']) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));
   app.get('/resources/evidence/platform-dogfood-2026-10-06.json', async (_request, reply) => reply.type('application/json').send(await readFile(new URL('../../docs/evidence/platform-dogfood-2026-10-06.json', import.meta.url), 'utf8')));
   app.get('/api/bootstrap', async () => ({ csrf, runtime }));
   app.get('/api/capabilities', async () => ({ execution: 'local', provider: runtime.provider, billing: false,

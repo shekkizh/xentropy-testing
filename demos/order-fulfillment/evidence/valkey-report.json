@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "demo": "order-fulfillment",
+  "mode": "valkey",
+  "status": "passed",
+  "startedAt": "2026-10-08T03:30:44.435Z",
+  "finishedAt": "2026-10-08T03:30:45.339Z",
+  "runtime": {
+    "node": "v26.7.0",
+    "dependency": "external Valkey binary; see accompanying version evidence",
+    "docker": false
+  },
+  "transport": "native RESP2 over localhost TCP",
+  "clientSha256": "0e0f19c4fc2b255f2da3394659f12e0011bba0ac36705e21218c8e1409bcdc71",
+  "assertions": [
+    {
+      "name": "native TCP dependency is a separate process",
+      "status": "passed"
+    },
+    {
+      "name": "RESP parser accepts fragmented native frames",
+      "status": "passed"
+    },
+    {
+      "name": "RESP pipeline preserves response order",
+      "status": "passed"
+    },
+    {
+      "name": "duplicate group returns RESP BUSYGROUP error",
+      "status": "passed"
+    },
+    {
+      "name": "SIGKILL before commit leaves stock and receipt untouched",
+      "status": "passed"
+    },
+    {
+      "name": "unacknowledged delivery enters PEL with owner and count",
+      "status": "passed"
+    },
+    {
+      "name": "positive idle threshold prevents premature recovery",
+      "status": "passed"
+    },
+    {
+      "name": "eligible XCLAIM transfers ownership and increments delivery count",
+      "status": "passed"
+    },
+    {
+      "name": "redelivery after precommit crash fulfills once",
+      "status": "passed"
+    },
+    {
+      "name": "precommit recovery ACK removes its pending entry",
+      "status": "passed"
+    },
+    {
+      "name": "SIGKILL after commit preserves durable application effect before ACK",
+      "status": "passed"
+    },
+    {
+      "name": "broker SIGKILL/restart preserves stream and PEL ownership",
+      "status": "passed"
+    },
+    {
+      "name": "broker restart preserves consumer group",
+      "status": "passed"
+    },
+    {
+      "name": "application dedup handles redelivery after commit without second debit",
+      "status": "passed"
+    },
+    {
+      "name": "two independent worker processes complete 14 unique orders",
+      "status": "passed"
+    },
+    {
+      "name": "application transaction prevents duplicate inventory debit",
+      "status": "passed"
+    },
+    {
+      "name": "application dedup detects three intentionally duplicated jobs",
+      "status": "passed"
+    },
+    {
+      "name": "all delivered jobs are acknowledged after recovery",
+      "status": "passed"
+    },
+    {
+      "name": "two crashed deliveries are redelivered over native TCP",
+      "status": "passed"
+    },
+    {
+      "name": "broker stream retains 17 jobs",
+      "status": "passed"
+    },
+    {
+      "name": "PEL drains after recovery and duplicate processing",
+      "status": "passed"
+    },
+    {
+      "name": "XACK is idempotent and returns zero when already acknowledged",
+      "status": "passed"
+    },
+    {
+      "name": "acknowledgments survive a second dependency SIGKILL/restart",
+      "status": "passed"
+    },
+    {
+      "name": "durable group cursor prevents replay of acknowledged jobs after restart",
+      "status": "passed"
+    }
+  ],
+  "summary": {
+    "assertions": 24,
+    "uniqueOrders": 14,
+    "retainedJobs": 17,
+    "workerDeliveries": 19,
+    "duplicateApplicationsPrevented": 4,
+    "inventoryRemaining": 68,
+    "pending": 0
+  },
+  "failures": [
+    "worker SIGKILL before transaction",
+    "worker SIGKILL after durable commit before ACK",
+    "dependency SIGKILL with pending delivery"
+  ],
+  "limits": [
+    "Single stream workload; no blocking reads, expiry, trim, replication, cluster, AUTH or TLS",
+    "Application SQLite dedup covers the inventory and receipt transaction; external shipping/payment effects need their own durable idempotency boundary",
+    "No claim of broker exactly-once delivery or full Valkey equivalence"
+  ],
+  "events": [
+    {
+      "event": "received",
+      "consumer": "failed-before",
+      "id": "1791430244499-0",
+      "orderId": "order-before"
+    },
+    {
+      "event": "pause",
+      "boundary": "before-commit",
+      "id": "1791430244499-0",
+      "orderId": "order-before"
+    },
+    {
+      "event": "received",
+      "consumer": "recovered-before",
+      "id": "1791430244499-0",
+      "orderId": "order-before"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "recovered-before",
+      "id": "1791430244499-0",
+      "orderId": "order-before"
+    },
+    {
+      "event": "acked",
+      "consumer": "recovered-before",
+      "id": "1791430244499-0",
+      "orderId": "order-before"
+    },
+    {
+      "event": "done",
+      "consumer": "recovered-before"
+    },
+    {
+      "event": "received",
+      "consumer": "failed-after",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "failed-after",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "pause",
+      "boundary": "after-commit",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "received",
+      "consumer": "recovered-after",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "duplicate",
+      "consumer": "recovered-after",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "acked",
+      "consumer": "recovered-after",
+      "id": "1791430244771-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "done",
+      "consumer": "recovered-after"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430244988-0",
+      "orderId": "order-1"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430244988-0",
+      "orderId": "order-1"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430244993-0",
+      "orderId": "order-2"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430244993-0",
+      "orderId": "order-2"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430244988-0",
+      "orderId": "order-1"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430244993-0",
+      "orderId": "order-2"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430244998-0",
+      "orderId": "order-3"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430244998-0",
+      "orderId": "order-3"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245003-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430245003-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430244998-0",
+      "orderId": "order-3"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245003-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245008-0",
+      "orderId": "order-5"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430245008-0",
+      "orderId": "order-5"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245013-0",
+      "orderId": "order-6"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430245013-0",
+      "orderId": "order-6"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245008-0",
+      "orderId": "order-5"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245013-0",
+      "orderId": "order-6"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245018-0",
+      "orderId": "order-7"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430245018-0",
+      "orderId": "order-7"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245023-0",
+      "orderId": "order-8"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430245023-0",
+      "orderId": "order-8"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245018-0",
+      "orderId": "order-7"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245023-0",
+      "orderId": "order-8"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245027-0",
+      "orderId": "order-9"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430245027-0",
+      "orderId": "order-9"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245032-0",
+      "orderId": "order-10"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430245032-0",
+      "orderId": "order-10"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245027-0",
+      "orderId": "order-9"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245032-0",
+      "orderId": "order-10"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245037-0",
+      "orderId": "order-11"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-a",
+      "id": "1791430245037-0",
+      "orderId": "order-11"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245042-0",
+      "orderId": "order-12"
+    },
+    {
+      "event": "fulfilled",
+      "consumer": "warehouse-b",
+      "id": "1791430245042-0",
+      "orderId": "order-12"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245037-0",
+      "orderId": "order-11"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245042-0",
+      "orderId": "order-12"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245047-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "duplicate",
+      "consumer": "warehouse-a",
+      "id": "1791430245047-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-b",
+      "id": "1791430245051-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "duplicate",
+      "consumer": "warehouse-b",
+      "id": "1791430245051-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245047-0",
+      "orderId": "order-after"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-b",
+      "id": "1791430245051-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "done",
+      "consumer": "warehouse-b"
+    },
+    {
+      "event": "received",
+      "consumer": "warehouse-a",
+      "id": "1791430245055-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "duplicate",
+      "consumer": "warehouse-a",
+      "id": "1791430245055-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "acked",
+      "consumer": "warehouse-a",
+      "id": "1791430245055-0",
+      "orderId": "order-4"
+    },
+    {
+      "event": "done",
+      "consumer": "warehouse-a"
+    },
+    {
+      "event": "done",
+      "consumer": "post-restart"
+    }
+  ]
+}

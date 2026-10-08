@@ -7,18 +7,19 @@ import { randomUUID } from 'node:crypto';
 // Exercise the shipped intake code without browser startup or a duplicate implementation.
 function intake(overrides: Record<string, unknown> = {}) {
   const elements = new Map<string, any>();
+  const node = () => ({value: '', textContent: '', hidden: false, focused: false, dataset: {}, style: {}, children: [] as any[], attributes: {} as Record<string, string>, classList: {toggle() {}, add() {}, remove() {}}, replaceChildren(...values: any[]) {this.children = values;}, append(...values: any[]) {this.children.push(...values);}, add(value: any) {this.children.push(value);}, click() {}, focus() {this.focused = true;}, setAttribute(key: string, value: string) {this.attributes[key] = value;}});
   const element = (selector: string) => {
-    if (!elements.has(selector)) elements.set(selector, { value: '', textContent: '', hidden: false, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, replaceChildren() {}, append() {}, add() {}, click() {}, setAttribute() {} });
+    if (!elements.has(selector)) elements.set(selector, node());
     return elements.get(selector);
   };
   const context = vm.createContext({
-    document: { querySelector: element, createElement: () => ({ setAttribute() {}, append() {} }), addEventListener() {} },
-    localStorage: { setItem() {} }, history: {replaceState() {}}, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {}, URL, AbortSignal, AbortController, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
+    document: { querySelector: element, createElement: node, addEventListener() {} },
+    localStorage: { setItem() {} }, history: {replaceState() {}}, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {constructor(public text: string, public value: string) {}}, URL, URLSearchParams, AbortSignal, AbortController, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
   });
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection, consumeAuthIntent, openAuth, openRequestedAuth};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection, consumeAuthIntent, openAuth, openRequestedAuth, refreshActivity, refreshHistory, refreshAnalytics, loadRunDetail, renderActivity, renderTimestampedLogs, renderHistoryFiles, selectedHistoryFile, resetActivity, wire};', context);
   context.intake.state.serviceOrigin = 'https://runtime.example';
   return { ...context.intake, element };
 }
@@ -214,6 +215,7 @@ test('a hosted request remains cancellable while its synchronous response is pen
     if (url.endsWith('/capabilities')) return response(remoteCapabilities);
     if (url.endsWith('/subscription')) return response(remoteSubscription());
     if (url.endsWith('/workspaces')) return response([remoteRecord('ready')]);
+    if (!url.endsWith('/run')) return response({records: [], nextCursor: null});
     admitted(); return pending;
   }});
   await subject.connectHosted('xent_s_test');
@@ -366,6 +368,7 @@ test('fresh preparation refreshes prices, preserves the selected model, and show
     }
     if (url.endsWith('/subscription')) return response(remoteSubscription(used));
     if (url.endsWith('/workspaces')) return response([remoteRecord()]);
+    if (!url.endsWith('/prepare')) return response({records: [], nextCursor: null});
     posts++; body = JSON.parse(options.body); used = 250000;
     return response({callId: 'prepared', record: remoteRecord('ready'), charge: {amountMicroUsd: 250000, rateVersion: 'c'.repeat(64), period: '2026-10'}});
   }});
@@ -473,6 +476,7 @@ test('unknown server failures remain ambiguous and retain their original admissi
       if (url.endsWith('/capabilities')) return response(remoteCapabilities);
       if (url.endsWith('/subscription')) return response(remoteSubscription());
       if (url.endsWith('/workspaces')) return response([remoteRecord('ready')]);
+      if (!url.endsWith('/run')) return response({records: [], nextCursor: null});
       posts++; return response({...failure, error: 'Execution outcome is uncertain.'}, failure.status);
     }});
     await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
@@ -501,10 +505,11 @@ test('Clerk discovers the configured platform anonymously, then requests the cur
   }});
   const tokenCount = clerkSession(subject);
   await subject.connectHosted('xent_s_ignored');
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls[0].options.headers, undefined); assert.equal(calls[0].options.credentials, 'omit'); assert.equal(calls[0].options.redirect, 'error');
-  assert.equal(tokenCount(), 3); assert.equal(subject.state.remote.token, undefined);
-  assert.deepEqual(calls.slice(1).map(call => call.options.headers.authorization), ['Bearer session-token-1', 'Bearer session-token-2', 'Bearer session-token-3']);
-  await subject.apiRequest('/subscription'); assert.equal(tokenCount(), 4);
+  assert.equal(tokenCount(), 5); assert.equal(subject.state.remote.token, undefined);
+  assert.deepEqual(calls.slice(1).map(call => call.options.headers.authorization), ['Bearer session-token-1', 'Bearer session-token-2', 'Bearer session-token-3', 'Bearer session-token-4', 'Bearer session-token-5']);
+  await subject.apiRequest('/subscription'); assert.equal(tokenCount(), 6);
   subject.renderConnection();
   assert.equal(subject.element('#hosted-credential-label').hidden, true); assert.equal(subject.element('#hosted-credential').required, false); assert.equal(subject.element('#hosted-credential').disabled, true);
   assert.equal(subject.element('#hosted-user-button').hidden, false);
@@ -543,7 +548,7 @@ test('Clerk null tokens and unauthorized sessions disconnect without falling bac
   for (const expiry of ['null-token', 'unauthorized']) {
     let calls = 0, expired = false;
     const subject = intake({fetch: async (url: string) => {calls++; return expired ? response({error: 'Session expired'}, 401) : response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);}});
-    clerkSession(subject); await subject.connectHosted(''); const connectedCalls = calls; expired = true;
+    clerkSession(subject); await subject.connectHosted(''); await new Promise(resolve => setImmediate(resolve)); const connectedCalls = calls; expired = true;
     if (expiry === 'null-token') subject.state.clerk.session.getToken = async () => null;
     await assert.rejects(() => subject.apiRequest('/subscription'));
     assert.equal(subject.state.remote, null); assert.equal(subject.state.records.length, 0);
@@ -753,4 +758,178 @@ test('a temporary token refresh error preserves an uncertain request and its rec
   assert.equal(subject.state.attempt.ambiguous, true);
   assert.equal(subject.state.sessionExpired, false);
   assert.match(subject.state.remote.subscriptionError, /unavailable/);
+});
+
+const runSummary = (id = 'run-1', overrides: Record<string, unknown> = {}) => ({id, workspaceId: 'remote-1', workspaceName: 'Native service', operation: 'run', state: 'completed', outcome: 'passed', model: null, startedAt: '2026-10-08T10:00:00.000Z', finishedAt: '2026-10-08T10:00:02.000Z', durationMs: 2000, charge: {amountMicroUsd: 100000}, inferenceUsage: null, errorCode: null, version: 'a'.repeat(64), ...overrides});
+const analyticsTotals = (overrides: Record<string, unknown> = {}) => ({operations: 2, runs: 1, preparations: 1, passed: 1, failed: 0, cancelled: 0, running: 0, indeterminate: 0, unknown: 0, passRate: 100, averageDurationMs: 2000, creditsMicroUsd: 600000, unpricedOperations: 0, ...overrides});
+const workflowAnalytics = (overrides: Record<string, unknown> = {}) => ({days: 30, from: '2026-09-08T10:00:00.000Z', totals: analyticsTotals(), workspaces: [{workspaceId: 'remote-1', name: 'Native service', ...analyticsTotals(), lastRunAt: '2026-10-08T10:00:00.000Z'}], daily: [{date: '2026-10-08', runs: 1, passed: 1, failed: 0, cancelled: 0}], ...overrides});
+const runDetail = (id = 'run-1', overrides: Record<string, unknown> = {}) => ({...runSummary(id), command: ['sh', 'run.sh'], output: 'Original test output', error: null, events: [{at: '2026-10-08T10:00:00.000Z', type: 'started', message: 'Run admitted'}], inputSpec: {...spec([encoded('original.cbor', 'AP+A')]), command: ['sh', 'run.sh']}, resultSpec: {...spec([encoded('result.cbor', 'oWF4AQ==')]), command: ['sh', 'run.sh']}, hosting: {cleanup: 'stopped'}, ...overrides});
+function activitySubject(fetch: (url: string, options: any) => Promise<unknown>) {
+  const subject = intake({fetch});
+  subject.state.remote = {origin: 'https://runtime.example', token: 'xent_s_activity', controller: new AbortController(), capabilities: remoteCapabilities};
+  subject.state.records = [remoteRecord('ready')]; subject.state.selected = 'remote-1';
+  return subject;
+}
+
+test('activity transport allowlists only known query values and read-only endpoints', async () => {
+  let calls = 0;
+  const subject = activitySubject(async () => {calls++; return response({records: [], nextCursor: null});});
+  assert.equal(subject.remotePath('/runs?limit=20&before=run-1&workspaceId=remote-1&operation=run&outcome=passed'), '/v1/runs?limit=20&before=run-1&workspaceId=remote-1&operation=run&outcome=passed');
+  assert.equal(subject.remotePath('/analytics?days=all&workspaceId=remote-1'), '/v1/analytics?days=all&workspaceId=remote-1');
+  assert.equal(subject.remotePath('/runs/run-1'), '/v1/runs/run-1');
+  for (const path of ['/runs/../subscription', '/runs/run-1?token=x', '/runs?token=x', '/runs?limit=0', '/runs?limit=101', '/runs?operation=delete', '/runs?workspaceId=../../private', '/runs?outcome=completed', '/runs?limit=20&limit=20', '/analytics?days=1', '/analytics?before=run-1', '/analytics#private', '/runs?workspaceId=a%2Fb']) assert.throws(() => subject.remotePath(path), path);
+  await assert.rejects(() => subject.apiRequest('/runs?limit=20', 'POST'), /read-only/);
+  await assert.rejects(() => subject.apiRequest('/analytics?days=30', 'DELETE'), /read-only/);
+  assert.equal(calls, 0);
+});
+
+test('history pagination preserves filters, appends distinct attempts, and stays separate from the current workspace', async () => {
+  const calls: string[] = [];
+  const subject = activitySubject(async url => {calls.push(url); return response(url.includes('before=') ? {records: [runSummary(), runSummary('older-run')], nextCursor: null} : {records: [runSummary()], nextCursor: 'run-1'});});
+  subject.state.activity.workspaceId = 'remote-1'; subject.state.activity.operation = 'run'; subject.state.activity.outcome = 'passed';
+  await subject.refreshHistory(); const firstEntry = subject.element('#history-list').children[0]; await subject.refreshHistory(true);
+  assert.deepEqual(Array.from(subject.state.activity.records, (run: any) => run.id), ['run-1', 'older-run']);
+  assert.match(calls[1], /limit=20&before=run-1&workspaceId=remote-1&operation=run&outcome=passed/);
+  assert.equal(subject.state.selected, 'remote-1'); assert.equal(subject.state.records[0].state, 'ready');
+  assert.equal(subject.element('#history-more').hidden, true);
+  assert.equal(subject.element('#history-list').children[0], firstEntry, 'Loading older attempts preserves existing list entries.');
+});
+
+test('unchanged activity polling preserves history focus targets, log scroll, and selected historical files', async () => {
+  const logs = [{at: '2026-10-08T10:00:00.001Z', stream: 'stdout', text: 'Original captured output'}];
+  const subject = activitySubject(async url => response(url.includes('/analytics') ? workflowAnalytics() : runDetail('run-1', {logs, outputTruncated: false})));
+  subject.state.records.push({...remoteRecord('ready'), id: 'remote-2', name: 'Other workspace'});
+  subject.state.activity.records = [runSummary()]; subject.state.activity.historyLoaded = true;
+  await subject.refreshAnalytics(); subject.renderActivity();
+  const historyEntry = subject.element('#history-list').children[0], workspaceOption = subject.element('#activity-workspace').children[1], analyticsRow = subject.element('#analytics-workspaces').children[0];
+  await subject.loadRunDetail('run-1', true);
+  assert.equal(subject.element('#history-inspector').focused, true, 'Selecting a run focuses the named inspector.');
+  assert.equal(historyEntry.children[0].attributes['aria-pressed'], 'true');
+  subject.element('#history-file-source').value = 'result'; subject.renderHistoryFiles();
+  subject.element('#history-log-stream').value = 'stdout'; subject.renderTimestampedLogs();
+  const metadata = subject.element('#history-detail-metadata').children[0], logEntry = subject.element('#history-timestamped-logs').children[0], fileOption = subject.element('#history-file-select').children[0];
+  subject.element('#history-timestamped-logs').scrollTop = 24;
+  subject.state.selected = 'remote-2'; subject.state.records[1].state = 'running';
+  subject.renderActivity(); subject.renderActivity();
+  assert.equal(subject.element('#history-list').children[0], historyEntry);
+  assert.equal(subject.element('#activity-workspace').children[1], workspaceOption);
+  assert.equal(subject.element('#analytics-workspaces').children[0], analyticsRow);
+  assert.equal(subject.element('#history-detail-metadata').children[0], metadata);
+  assert.equal(subject.element('#history-timestamped-logs').children[0], logEntry);
+  assert.equal(subject.element('#history-timestamped-logs').scrollTop, 24);
+  assert.equal(subject.element('#history-file-select').children[0], fileOption);
+  assert.equal(subject.element('#history-file-source').value, 'result'); assert.equal(subject.selectedHistoryFile().content, 'oWF4AQ==');
+  subject.wire(); subject.element('#close-history-detail').onclick();
+  assert.equal(historyEntry.children[0].focused, true, 'Closing details returns focus to its original history entry.');
+  assert.equal(historyEntry.children[0].attributes['aria-pressed'], 'false'); assert.equal(subject.element('#history-detail-content').hidden, true);
+});
+
+test('changing history filters and detail selection ignores out-of-order responses', async () => {
+  let finishHistory: (value: unknown) => void = () => {}, finishDetail: (value: unknown) => void = () => {};
+  const subject = activitySubject(async url => {
+    if (url.includes('outcome=failed')) return response({records: [runSummary('failed-run', {outcome: 'failed'})], nextCursor: null});
+    if (url.includes('/runs?')) return new Promise(resolve => {finishHistory = resolve;});
+    if (url.endsWith('/runs/run-1')) return new Promise(resolve => {finishDetail = resolve;});
+    return response(runDetail('newer-run', {output: 'Current detail'}));
+  });
+  const oldHistory = subject.refreshHistory(); subject.state.activity.outcome = 'failed'; await subject.refreshHistory();
+  finishHistory(response({records: [runSummary('stale-run')], nextCursor: null})); await oldHistory;
+  assert.deepEqual(Array.from(subject.state.activity.records, (run: any) => run.id), ['failed-run']);
+  const oldDetail = subject.loadRunDetail('run-1'); await subject.loadRunDetail('newer-run');
+  finishDetail(response(runDetail('run-1', {output: 'Stale detail'}))); await oldDetail;
+  assert.equal(subject.state.activity.detail.id, 'newer-run'); assert.equal(subject.element('#history-detail-output').textContent, 'Current detail');
+});
+
+test('historical input and result inspection preserves exact bytes without replacing the workspace or draft', async () => {
+  const subject = activitySubject(async () => response(runDetail('run-1', {workspaceName: '<script>untrusted</script>', output: '<img src=x onerror=alert(1)>', version: 'b'.repeat(64)})));
+  subject.state.files = [encoded('draft.txt', 'ZA==')]; subject.state.inspectedFiles = [encoded('latest.txt', 'bA==')];
+  await subject.loadRunDetail('run-1');
+  assert.equal(subject.element('#history-detail-name').textContent, '<script>untrusted</script>');
+  assert.equal(subject.element('#history-detail-output').textContent, '<img src=x onerror=alert(1)>');
+  assert.match(subject.element('#history-detail-version').textContent, new RegExp('b'.repeat(64)));
+  assert.equal(subject.selectedHistoryFile().content, 'AP+A'); assert.match(subject.element('#history-file-preview').textContent, /Binary file/);
+  subject.element('#history-file-source').value = 'result'; subject.renderHistoryFiles();
+  assert.equal(subject.selectedHistoryFile().content, 'oWF4AQ==');
+  assert.equal(subject.state.selected, 'remote-1'); assert.equal(subject.state.files[0].path, 'draft.txt'); assert.equal(subject.state.inspectedFiles[0].path, 'latest.txt');
+});
+
+test('legacy history states missing evidence honestly and analytics keep uncertain outcomes outside pass rate', async () => {
+  const totals = analyticsTotals({runs: 3, passed: 0, unknown: 2, indeterminate: 1, passRate: null, averageDurationMs: null});
+  const subject = activitySubject(async url => response(url.includes('/analytics') ? workflowAnalytics({totals, workspaces: [], daily: []}) : runDetail('legacy-run', {outcome: 'unknown', output: null, events: [], version: null, inputSpec: null, resultSpec: null, command: []})));
+  await subject.refreshAnalytics(); await subject.loadRunDetail('legacy-run');
+  assert.equal(subject.element('#analytics-pass-rate').textContent, 'No measured runs'); assert.equal(subject.element('#analytics-duration').textContent, 'Unavailable');
+  assert.match(subject.element('#analytics-context').textContent, /1 uncertain · 2 unknown/);
+  assert.match(subject.element('#history-detail-output').textContent, /No console output was retained/);
+  assert.match(subject.element('#history-detail-version').textContent, /not retained/);
+  assert.equal(subject.element('#history-detail-events-empty').hidden, false); assert.equal(subject.element('#history-files-section').hidden, true);
+  assert.match(subject.element('#history-logs-status').textContent, /not retained/); assert.equal(subject.element('#history-log-stream').disabled, true);
+  assert.match(subject.element('#history-output-retention').textContent, /completeness.*unknown/);
+});
+
+test('timestamped logs filter captured streams without inventing line timestamps or changing workspace files', async () => {
+  const logs = [
+    {at: '2026-10-08T10:00:00.001Z', stream: 'stdout', text: 'first line\nsecond line'},
+    {at: '2026-10-08T10:00:00.002Z', stream: 'stderr', text: '<script>error</script>'},
+    {at: '2026-10-08T10:00:00.003Z', stream: 'agent', text: 'Prepared original files'},
+  ];
+  const subject = activitySubject(async () => response(runDetail('run-1', {logs, outputTruncated: true})));
+  subject.state.files = [encoded('draft.txt', 'ZA==')]; subject.state.inspectedFiles = [encoded('latest.txt', 'bA==')];
+  await subject.loadRunDetail('run-1');
+  const entries = subject.element('#history-timestamped-logs').children;
+  assert.equal(entries.length, 3, 'A multiline chunk keeps its one captured timestamp.');
+  assert.equal(entries[0].children[0].children[0].dateTime, logs[0].at);
+  assert.equal(entries[0].children[1].textContent, 'first line\nsecond line');
+  assert.equal(entries[1].children[1].textContent, '<script>error</script>');
+  assert.match(subject.element('#history-output-retention').textContent, /retention limit/);
+  for (const stream of ['stdout', 'stderr', 'agent']) {
+    subject.element('#history-log-stream').value = stream; subject.renderTimestampedLogs();
+    assert.equal(subject.element('#history-timestamped-logs').children.length, 1);
+    assert.equal(subject.element('#history-timestamped-logs').children[0].children[1].textContent, logs.find(log => log.stream === stream)?.text);
+  }
+  subject.element('#history-log-stream').value = ''; subject.renderTimestampedLogs();
+  assert.equal(subject.element('#history-timestamped-logs').children.length, 3);
+  assert.equal(subject.state.files[0].path, 'draft.txt'); assert.equal(subject.state.inspectedFiles[0].path, 'latest.txt'); assert.equal(subject.state.selected, 'remote-1');
+});
+
+test('invalid optional structured logs do not hide retained console output', async () => {
+  const subject = activitySubject(async () => response(runDetail('run-1', {logs: [{at: 'invalid time', stream: 'private', text: 'Malformed stream'}], outputTruncated: false})));
+  await subject.loadRunDetail('run-1');
+  assert.equal(subject.element('#history-detail-content').hidden, false);
+  assert.equal(subject.element('#history-detail-output').textContent, 'Original test output');
+  assert.match(subject.element('#history-logs-status').textContent, /Timestamped logs could not be read/);
+  assert.equal(subject.element('#history-detail-error-box').hidden, true); assert.equal(subject.element('#history-output-retention').hidden, true);
+  assert.equal(subject.element('#history-timestamped-logs').children.length, 0);
+});
+
+test('activity errors expose independent retry states while workspace execution remains available', async () => {
+  const subject = activitySubject(async () => response({error: 'History unavailable xent_s_activity'}, 503));
+  subject.state.operation = {kind: 'run', id: 'remote-1'};
+  await subject.refreshActivity();
+  assert.equal(subject.state.records[0].state, 'ready'); assert.equal(subject.state.selected, 'remote-1'); assert.equal(subject.state.operation.kind, 'run'); assert.equal(subject.state.busy, false);
+  assert.equal(subject.element('#analytics-error-box').hidden, false); assert.equal(subject.element('#history-error-box').hidden, false);
+  assert.equal(subject.element('#history-error').textContent.includes('xent_s_activity'), false);
+  assert.equal(subject.element('#retry-history').disabled, false); assert.equal(subject.element('#retry-analytics').disabled, false);
+});
+
+test('account changes clear saved evidence and reject late history, analytics, and detail responses', async () => {
+  let pending = false;
+  const finishes = new Map<string, (value: unknown) => void>();
+  const subject = activitySubject(async url => {
+    if (pending) return new Promise(resolve => {finishes.set(new URL(url).pathname, resolve);});
+    if (url.includes('/analytics')) return response(workflowAnalytics());
+    if (url.includes('/runs?')) return response({records: [runSummary()], nextCursor: null});
+    return response(runDetail('run-1', {output: 'Private account evidence', logs: [{at: '2026-10-08T10:00:00.001Z', stream: 'stdout', text: 'Private log'}], outputTruncated: false}));
+  });
+  clerkSession(subject); Object.assign(subject.state.remote, {authentication: 'clerk', userId: 'user-a', sessionId: 'session-a'});
+  await subject.refreshActivity(); await subject.loadRunDetail('run-1');
+  assert.equal(subject.element('#history-detail-output').textContent, 'Private account evidence');
+  pending = true;
+  const oldAnalytics = subject.refreshAnalytics(), oldHistory = subject.refreshHistory(), oldDetail = subject.loadRunDetail('run-1');
+  await new Promise(resolve => setImmediate(resolve));
+  clerkSession(subject, 'user-b', 'session-b'); subject.resetHostedSession();
+  finishes.get('/v1/analytics')?.(response(workflowAnalytics())); finishes.get('/v1/runs')?.(response({records: [runSummary('private-old-run')], nextCursor: null})); finishes.get('/v1/runs/run-1')?.(response(runDetail('run-1', {output: 'Private account evidence'})));
+  await Promise.all([oldAnalytics, oldHistory, oldDetail]);
+  assert.equal(subject.state.activity.analytics, null); assert.equal(subject.state.activity.detail, null); assert.equal(subject.state.activity.records.length, 0);
+  assert.equal(subject.element('#history-detail-output').textContent, ''); assert.equal(subject.element('#history-timestamped-logs').children.length, 0); assert.equal(subject.element('#history-logs-status').textContent, ''); assert.equal(subject.element('#history-list').children.length, 0); assert.equal(subject.element('#analytics-workspaces').children.length, 0);
+  assert.equal(subject.element('#analytics-content').hidden, true); assert.equal(subject.element('#history-detail-content').hidden, true); assert.equal(subject.element('#activity-workspace').disabled, true);
 });

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isIP } from 'node:net';
-import { ServiceWorkspaceManager, type ServiceWorkspaceSpec, type ServiceRecord } from '../platform/service-workspaces.js';
+import { ServiceWorkspaceManager, normalizeWorkspaceLogs, scrubWorkspaceOutput, type ServiceWorkspaceSpec, type ServiceRecord, type WorkspaceLog } from '../platform/service-workspaces.js';
 import { HostedExecutionError } from './errors.js';
 import type { EvePreparationResult } from '../eve/prepare.js';
 import { prepareHostedEveWorkspace } from './eve-workspace.js';
@@ -103,8 +103,14 @@ async function parseResult(value: unknown, original: ServiceWorkspaceSpec, opera
   try { spec = await validateHostedServiceSpec(data.spec); }
   catch { throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned invalid workspace artifacts.'); }
   const scrub = (text: string) => apiKey ? text.replaceAll(apiKey, '[redacted]') : text;
+  let logs: WorkspaceLog[] | undefined;
+  try {
+    if (record.logs !== undefined) logs = normalizeWorkspaceLogs(record.logs, scrub, apiKey ? [apiKey] : []);
+    if (record.outputTruncated !== undefined && typeof record.outputTruncated !== 'boolean') throw new Error('Invalid truncation evidence.');
+  } catch { throw new HostedExecutionError('invalid_workspace_result', 'The hosted worker returned invalid workspace logs.'); }
   return { record: { id: record.id, name: record.name, instructions: record.instructions, command: [...record.command], state: record.state,
-    output: scrub(record.output), ...(record.error ? { error: scrub(record.error) } : {}), startedAt: record.startedAt, finishedAt: record.finishedAt }, spec };
+    output: scrubWorkspaceOutput(record.output, record.logs, logs, scrub), ...(logs ? { logs } : {}), ...(record.outputTruncated !== undefined ? { outputTruncated: record.outputTruncated } : {}),
+    ...(record.error ? { error: scrub(record.error) } : {}), startedAt: record.startedAt, finishedAt: record.finishedAt }, spec };
 }
 
 /** Auth, durable credit reservations, idempotency, and storage belong to the service caller. */

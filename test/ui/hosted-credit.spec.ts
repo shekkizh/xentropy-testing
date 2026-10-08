@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { configurePlatform, connectOperator } from './fixtures.js';
+import { emptyActivityResponse, configurePlatform, connectOperator } from './fixtures.js';
 
 for (const viewport of [{name: 'desktop', width: 1440, height: 1000}, {name: 'mobile', width: 390, height: 844}]) {
   test(`${viewport.name} hosted credits retain small operation prices and refresh after exhaustion`, async ({ page }) => {
@@ -32,6 +32,7 @@ for (const viewport of [{name: 'desktop', width: 1440, height: 1000}, {name: 'mo
         posts++; usedMicroUsd = 5000000; status = 402;
         result = {code: 'credits_exhausted', error: 'Monthly credits are exhausted.'};
       } else if (path === '/v1/workspaces/credit-workspace') result = record;
+      else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
       else throw new Error(`Unexpected hosted request: ${path}`);
       await route.fulfill({status, contentType: 'application/json', body: JSON.stringify(result)});
     });

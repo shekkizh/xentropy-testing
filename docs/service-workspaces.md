@@ -108,6 +108,9 @@ keys in this mode. Accounts cannot list or access one another's workspaces.
 | `GET /v1/plans` | Configured operation credit prices |
 | `GET /v1/subscription` | Account subscription, balance, and reset time |
 | `GET /v1/usage` | Operation history and charges |
+| `GET /v1/runs` | Account history; `limit`, `before`, `workspaceId`, `operation`, and `outcome` filters |
+| `GET /v1/runs/:id` | Historical input/result files, version, outcome, logs, lifecycle events, and credits |
+| `GET /v1/analytics` | Actual run outcomes, duration, credits, workspace comparison, and daily counts; `days=30` or `all`, optional `workspaceId` |
 
 Files use `{path, content, encoding: "base64", executable?}`; UTF-8 content may use
 `utf8` or omit encoding. The `files` response preserves content, encoding, and
@@ -154,6 +157,29 @@ that quoted price. If the outcome is unknown, repeat the original operation and
 parameters with `--idempotency-key SAME_KEY`; the helper never
 retries automatically. Read [the agent API](/docs/api-reference) for all commands.
 
+## Run history and analytics
+
+The **Activity** section shows all your workspaces or one selected workspace.
+Choose the last 30 days or all time for analytics, then inspect preparation and
+run attempts with outcome filters and pagination. Each detail view keeps its
+original input hash, instructions, command, input/result files, credits, model
+usage when reported, output, and admission/terminal events. Inspecting a historical
+file never replaces the current workspace or browser draft.
+
+New native command runs retain timestamped stdout and stderr entries. Preparation
+can retain agent-summary entries when the executor provides them. These are captured
+output chunks and operation events; arbitrary scripts do not automatically provide
+named workflow-step traces. Console text is bounded to 64 KiB and stream logs to
+64 KiB of text and 256 entries. Truncation is shown explicitly. Older operations
+show missing versions, timestamps, or retention details as unknown.
+
+The pass rate is passed runs divided by passed plus failed runs. Preparations,
+cancelled, running, indeterminate, and unknown outcomes are excluded from that
+rate. Average duration uses run attempts with a recorded duration. Credit totals
+include both preparation and run admissions; missing historical prices are counted
+separately. A completed API request can contain a failed workflow and is counted
+using its actual result. Activity clears when the account disconnects or changes.
+
 ## Operator configuration
 
 Run one persistent managed control plane using `npm run build` then
@@ -164,6 +190,9 @@ through the deployment's secret/configuration store:
 
 | Variable | Purpose |
 | --- | --- |
+| `DATABASE_URL` | Private Neon/PostgreSQL connection; enables durable account/workspace/run storage |
+| `DATABASE_URL_UNPOOLED` | Optional direct connection override; takes precedence over `DATABASE_URL` |
+| `XENTROPY_SERVICE_DATABASE_SCHEMA` | Optional isolated database schema; defaults to `xentropy` |
 | `XENTROPY_HOSTED_SANDBOX=vercel` | Select sandbox provider |
 | `XENTROPY_SERVICE_WORKSPACES=1` | Enable hosted generic execution |
 | `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID` | Complete external-host Sandbox authentication; Vercel-hosted environments may instead use `VERCEL_OIDC_TOKEN` |

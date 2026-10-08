@@ -36,7 +36,15 @@ mutation retry.
 - `GET /v1/plans`: public subscription and operation tariffs.
 - `GET /v1/capabilities`: public runtime configuration and preparation availability.
 - `GET /v1/subscription`: account status and remaining credits.
-- `GET /v1/usage?limit=100&before=CURSOR`: operation history with pagination.
+- `GET /v1/usage?limit=100&before=CURSOR`: operation charges with pagination.
+- `GET /v1/runs?limit=20&before=CURSOR`: account run/preparation history; optional
+  `workspaceId`, `operation=prepare|run`, and `outcome` filters.
+- `GET /v1/runs/:id`: immutable input/result artifacts, input hash, actual outcome,
+  console output, timestamped stream logs when retained, lifecycle events, and charge.
+- `GET /v1/analytics?days=30`: account/workspace analytics; `days=all` or integers
+  1–365, optional `workspaceId`. Pass rate uses passed/(passed+failed) run outcomes,
+  excluding preparation, cancelled, running, indeterminate, and unknown results.
+  Credits include all admitted operations. Legacy missing evidence stays unknown.
 - `GET /v1/workspaces`: list owned records.
 - `POST /v1/workspaces`: create from `{name, instructions, files, command?}`.
 - `GET /v1/workspaces/:id`: state and output.

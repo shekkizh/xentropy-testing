@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, rm, readdir, mkdir, symlink } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { ServiceWorkspaceManager, serviceProcessEnvironment, SERVICE_FILE_LIMIT, type ServiceRecord, type ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
+import { ServiceWorkspaceManager, normalizeWorkspaceLogs, scrubWorkspaceOutput, serviceProcessEnvironment, SERVICE_FILE_LIMIT, type ServiceRecord, type ServiceWorkspaceSpec } from '../src/platform/service-workspaces.js';
 import { CodexWorkspaceAgent } from '../src/platform/service-agent.js';
 
 async function manager(options?: ConstructorParameters<typeof ServiceWorkspaceManager>[1]) {
@@ -24,6 +24,71 @@ async function until(instance: ServiceWorkspaceManager, id: string, predicate: (
   assert.fail(`Workspace did not reach the expected state: ${JSON.stringify(await instance.get(id))}`);
 }
 const finished = (record: ServiceRecord) => !['running', 'preparing'].includes(record.state);
+
+test('run logs retain timestamped stdout/stderr, reset between attempts, and identify truncated output', async () => {
+  const context = await manager({ maxOutputBytes: 1024 });
+  try {
+    const record = await context.instance.create(spec({ command: [process.execPath, '-e', "console.log('checked output'); console.error('dependency warning'); setTimeout(() => {}, 30)"] }));
+    await context.instance.start(record.id);
+    const first = await until(context.instance, record.id, finished);
+    assert.equal(first.state, 'passed'); assert.equal(first.outputTruncated, false);
+    assert.ok(first.logs?.some(log => log.stream === 'stdout' && log.text.includes('checked output')));
+    assert.ok(first.logs?.some(log => log.stream === 'stderr' && log.text.includes('dependency warning')));
+    for (const log of first.logs!) assert.ok(Date.parse(log.at) >= Date.parse(first.startedAt!) && Date.parse(log.at) <= Date.parse(first.finishedAt!));
+    await context.instance.start(record.id);
+    const second = await until(context.instance, record.id, finished);
+    assert.equal(second.logs?.filter(log => log.text.includes('checked output')).length, 1, 'Each run begins with fresh log evidence.');
+    const loud = await context.instance.create(spec({ command: [process.execPath, '-e', "process.stdout.write('€'.repeat(20000))"] }));
+    await context.instance.start(loud.id);
+    const truncated = await until(context.instance, loud.id, finished);
+    assert.equal(truncated.outputTruncated, true);
+    assert.ok(Buffer.byteLength(truncated.output) <= 1024); assert.equal(truncated.output.includes('\uFFFD'), false);
+    assert.ok(truncated.logs!.reduce((size, log) => size + Buffer.byteLength(log.text), 0) <= 1024);
+    assert.ok(truncated.logs!.length <= 256); assert.ok(truncated.logs!.every(log => !log.text.includes('\uFFFD')));
+  } finally { await context.close(); }
+});
+
+test('structured log validation rejects oversized or invalid metadata and removes unknown fields', () => {
+  const at = '2026-10-08T00:00:00Z';
+  assert.deepEqual(normalizeWorkspaceLogs([{ at, stream: 'stdout', text: 'operator-secret', privateField: 'never-forward' }], text => text.replaceAll('operator-secret', '[redacted]')),
+    [{ at, stream: 'stdout', text: '[redacted]' }]);
+  for (const value of [{}, [{at,stream:'invalid',text:'data'}], [{at:'invalid',stream:'stdout',text:'data'}], [{at,stream:'stdout',text:'x'.repeat(65537)}], Array.from({length:257},()=>({at,stream:'stdout',text:''}))]) {
+    assert.throws(() => normalizeWorkspaceLogs(value), /Invalid workspace stream logs/);
+  }
+});
+test('near-limit logs remain bounded and unchanged through repeated redaction validation', () => {
+  const at = '2026-10-08T00:00:00Z', secret = 'abcdefghijklmnopqrst';
+  const original = [...secret].map(text => ({ at, stream: 'stdout' as const, text }));
+  original.push({ at, stream: 'stdout', text: 'x'.repeat(64 * 1024 - secret.length) });
+  assert.equal(original.reduce((size, log) => size + Buffer.byteLength(log.text), 0), 64 * 1024);
+  const scrub = (text: string) => text.replaceAll(secret, '[redacted]');
+  const once = normalizeWorkspaceLogs(original, scrub, [secret]);
+  assert.equal(once.length, original.length);
+  assert.ok(once.every((log, index) => log.at === original[index].at && log.stream === original[index].stream && log.text === '[redacted]'));
+  assert.ok(once.reduce((size, log) => size + Buffer.byteLength(log.text), 0) <= 64 * 1024);
+  assert.deepEqual(normalizeWorkspaceLogs(once, scrub, [secret]), once);
+  assert.deepEqual(normalizeWorkspaceLogs(normalizeWorkspaceLogs(once)), once);
+  const unicode = [{ at, stream: 'stderr' as const, text: 'é'.repeat(32768) }];
+  const expanded = normalizeWorkspaceLogs(unicode, text => text.replaceAll('é', '[redacted]'));
+  assert.deepEqual(expanded, [{ at, stream: 'stderr', text: '[redacted]' }]);
+  assert.deepEqual(normalizeWorkspaceLogs(expanded), expanded);
+});
+test('combined-output redaction merges original spans without reprocessing markers or exceeding the output limit', () => {
+  const at = '2026-10-08T00:00:00Z', secret = 'read-credentials';
+  const chunks = [...secret].map(text => ({ at, stream: 'stdout' as const, text }));
+  const scrub = (text: string) => text.replaceAll(secret, '[redacted]');
+  const normalized = normalizeWorkspaceLogs(chunks, scrub, [secret]);
+  assert.equal(scrubWorkspaceOutput(`[redacted]:${secret}`, chunks, normalized, scrub), '[redacted]:[redacted]');
+  const overlaps = ['abc', 'bcab'].map(text => ({ at, stream: 'stdout' as const, text }));
+  assert.equal(scrubWorkspaceOutput('abcabc', overlaps, overlaps.map(log => ({ ...log, text: '[redacted]' })), text => text), '[redacted]');
+  for (const [text, output] of [['q', 'q '.repeat(32768)], ['é', 'é '.repeat(21845)]]) {
+    const original = [{ at, stream: 'stdout' as const, text }];
+    const result = scrubWorkspaceOutput(output, original, [{ ...original[0], text: '[redacted]' }], value => value);
+    assert.equal(result, '[redacted]'); assert.ok(Buffer.byteLength(result) <= 64 * 1024);
+  }
+  assert.equal(scrubWorkspaceOutput('q'.repeat(65536), undefined, undefined, text => text.replaceAll('q', '[redacted]')), '[redacted]');
+  assert.equal(scrubWorkspaceOutput('plain\0[redacted] output', undefined, undefined, text => text), 'plain\0[redacted] output');
+});
 async function processGone(pid: number) {
   for (let attempt = 0; attempt < 100; attempt++) {
     try { process.kill(pid, 0); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ESRCH') return; throw error; }

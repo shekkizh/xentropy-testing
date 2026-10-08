@@ -2,10 +2,11 @@ import { clerkIssuer, createClerkServiceAuthenticator, type ClerkServiceAuthenti
 import Fastify, { type FastifyRequest } from 'fastify';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { runHostedServiceWorkspace, validateHostedServiceSpec, type HostedServiceWorkspaceOptions, type HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
-import type { ServiceWorkspaceFile, ServiceWorkspaceSpec, ServiceRecord } from '../platform/service-workspaces.js';
+import { normalizeWorkspaceLogs, scrubWorkspaceOutput, type ServiceWorkspaceFile, type ServiceWorkspaceSpec, type ServiceRecord } from '../platform/service-workspaces.js';
 import { CREDIT_CHARGE_POLICY, creditPricing, modelCreditTariffs, planCatalog, runCreditTariff, servicePlan } from './plans.js';
 import { HostedExecutionError } from '../hosting/errors.js';
 import { creditBalance, credentialHash, ServiceStore, type ServiceAccount, type ServiceCall, type ServiceData, type StoredServiceWorkspace } from './store.js';
+import { RUN_OUTCOMES, runAnalytics, runDetail, runOutcome, runSummary } from './history.js';
 
 class ServiceError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly retryAfter?: number) { super(message); }
@@ -13,6 +14,8 @@ class ServiceError extends Error {
 type WorkspaceExecutor = (request: Parameters<typeof runHostedServiceWorkspace>[0], options: HostedServiceWorkspaceOptions) => Promise<HostedServiceWorkspaceResult>;
 export interface ServiceOptions {
   directory: string;
+  databaseUrl?: string;
+  databaseSchema?: string;
   clerk?: ClerkServiceAuthentication;
   workspaces: HostedServiceWorkspaceOptions; workspaceExecutor?: WorkspaceExecutor;
   browserOrigins?: readonly string[]; allowLocalBrowserOrigins?: boolean;
@@ -24,7 +27,18 @@ const CONTROL_BODY_BYTES = 16 * 1024;
 const WORKSPACE_TIMEOUT_MS = 240_000;
 const WORKSPACE_BODY_BYTES = 16 * 1024 * 1024;
 const workspacePath = (path: string) => /^\/v1\/workspaces(?:\/|$)/.test(path);
-const browserPath = (path: string) => workspacePath(path) || ['/v1/capabilities', '/v1/subscription', '/v1/usage'].includes(path);
+const browserPath = (path: string) => workspacePath(path) || /^\/v1\/runs(?:\/|$)/.test(path) || ['/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/analytics'].includes(path);
+function historyQuery(query: Record<string, unknown>, allowed: string[]) {
+  if (Object.entries(query).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string' || !value.length)) {
+    throw new ServiceError(400, 'invalid_query', 'Use supported history filters with one nonempty value each.');
+  }
+  for (const name of ['workspaceId', 'before']) if (query[name] !== undefined && !/^[a-zA-Z0-9_-]{1,128}$/.test(query[name] as string)) {
+    throw new ServiceError(400, 'invalid_query', `Use a valid ${name}.`);
+  }
+}
+function appendLifecycleEvent(call: ServiceCall, at: string, type: string, message: string) {
+  call.events = [...(call.events ?? []), { at, type, message }].slice(-32);
+}
 function approvedBrowserOrigins(options: ServiceOptions) {
   return new Set((options.browserOrigins ?? []).map(value => {
     let url;
@@ -65,7 +79,7 @@ export async function createService(options: ServiceOptions) {
   const provider = options.workspaces.preparationProvider === 'eve' ? 'eve' : 'codex-cli';
   const prepareRates = tariffs.filter(rate => allowedModels.has(rate.model));
   const pricing = creditPricing(prepareRates, runRate);
-  const store = await ServiceStore.open(options.directory);
+  const store = await ServiceStore.open(options.directory, { databaseUrl: options.databaseUrl, schema: options.databaseSchema });
   const app = Fastify({ logger: false, bodyLimit: CONTROL_BODY_BYTES, requestTimeout: WORKSPACE_TIMEOUT_MS + 30_000 });
   const now = options.now ?? (() => new Date());
   const workspaceExecutor = options.workspaceExecutor ?? runHostedServiceWorkspace;
@@ -122,13 +136,13 @@ export async function createService(options: ServiceOptions) {
     }
     if (!['/v1/plans', '/v1/capabilities'].includes(path)) await authenticateAccount(request);
   });
-  for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage']) app.options(path, async (_request, reply) => reply.code(204).send());
+  for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/runs', '/v1/runs/*', '/v1/analytics']) app.options(path, async (_request, reply) => reply.code(204).send());
   app.get('/v1/plans', async () => ({ ...planCatalog(prepareRates, runRate), ...(clerkAuthenticate ? { assignment: 'clerk-self-service' } : {}) }));
   app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && preparationKey?.trim() && prepareRates.length)),
     service: 'native-workspaces', auth: clerkAuthenticate ? 'clerk-session' : 'operator-issued-bearer', authentication: options.clerk ? { mode: 'clerk', publishableKey: options.clerk.publishableKey, issuer: clerkIssuer(options.clerk.publishableKey) } : { mode: 'operator-issued-bearer' }, provider, sandboxProvider: 'vercel',
     isolation: 'per-workspace-microvm', persistentProcesses: false, billingActive: false,
     subscriptions: { free: 'available', paid: 'coming-soon' }, models: [...allowedModels], pricing, chargePolicy: CREDIT_CHARGE_POLICY, configurationOnly: true,
-    storage: 'single-process-persistent-volume', limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
+    storage: store.storage, limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
     serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled && runRate), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && preparationKey?.trim()) && prepareRates.length > 0,
       execution: 'bounded-native-workflow', path: '/v1/workspaces', seconds: WORKSPACE_TIMEOUT_MS / 1000, cleanupSeconds: 30, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024,
       maxInstructionsBytes: 256 * 1024, requestBytes: WORKSPACE_BODY_BYTES, schemasRequired: false, publicPorts: false, persistentProcesses: false,
@@ -153,6 +167,41 @@ export async function createService(options: ServiceOptions) {
     if (request.query.before && cursor < 0) throw new ServiceError(400, 'invalid_cursor', 'Unknown usage cursor.');
     const page = calls.slice(cursor + 1, cursor + 1 + limit);
     return { records: page.map(usageView), nextCursor: calls.length > cursor + 1 + page.length ? page.at(-1)?.id : null, billingActive: false };
+  });
+  app.get<{ Querystring: { limit?: string; before?: string; workspaceId?: string; operation?: string; outcome?: string } }>('/v1/runs', async request => {
+    const account = accountFor(request), query = request.query;
+    historyQuery(query, ['limit', 'before', 'workspaceId', 'operation', 'outcome']);
+    const limit = Number(query.limit ?? 20);
+    if (!/^[0-9]+$/.test(query.limit ?? '20') || !Number.isInteger(limit) || limit < 1 || limit > 100) throw new ServiceError(400, 'invalid_limit', 'History limit must be between 1 and 100.');
+    if (query.operation !== undefined && !['prepare', 'run'].includes(query.operation)) throw new ServiceError(400, 'invalid_operation', 'Operation must be prepare or run.');
+    if (query.outcome !== undefined && !RUN_OUTCOMES.some(value => value === query.outcome)) throw new ServiceError(400, 'invalid_outcome', 'Use a supported execution outcome.');
+    if (query.workspaceId !== undefined) workspaceFor(account, query.workspaceId);
+    const calls = store.snapshot().calls.filter(call => call.accountId === account.id
+      && (!query.workspaceId || call.workspaceId === query.workspaceId)
+      && (!query.operation || call.operation === query.operation)
+      && (!query.outcome || runOutcome(call) === query.outcome)).reverse();
+    const cursor = query.before ? calls.findIndex(call => call.id === query.before) : -1;
+    if (query.before && cursor < 0) throw new ServiceError(400, 'invalid_cursor', 'Unknown history cursor for these filters.');
+    const page = calls.slice(cursor + 1, cursor + 1 + limit);
+    return { records: page.map(call => runSummary(call, account)), nextCursor: calls.length > cursor + 1 + page.length ? page.at(-1)!.id : null };
+  });
+  app.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>('/v1/runs/:id', async request => {
+    const account = accountFor(request);
+    historyQuery(request.query, []);
+    const call = store.snapshot().calls.find(call => call.accountId === account.id && call.id === request.params.id);
+    if (!call) throw new ServiceError(404, 'run_not_found', 'Unknown run.');
+    return runDetail(call, account);
+  });
+  app.get<{ Querystring: { days?: string; workspaceId?: string } }>('/v1/analytics', async request => {
+    const account = accountFor(request), query = request.query;
+    historyQuery(query, ['days', 'workspaceId']);
+    const days = query.days === 'all' ? null : Number(query.days ?? 30);
+    if (days !== null && (!/^[0-9]+$/.test(query.days ?? '30') || !Number.isInteger(days) || days < 1 || days > 365)) throw new ServiceError(400, 'invalid_days', 'Days must be all or an integer between 1 and 365.');
+    if (query.workspaceId !== undefined) workspaceFor(account, query.workspaceId);
+    const from = days === null ? null : new Date(now().getTime() - days * 86_400_000).toISOString();
+    const calls = store.snapshot().calls.filter(call => call.accountId === account.id
+      && (!query.workspaceId || call.workspaceId === query.workspaceId) && (from === null || call.startedAt >= from));
+    return runAnalytics(calls, account, days, from);
   });
   async function admit(request: FastifyRequest, account: ServiceAccount, fingerprint: string, controller: AbortController,
     fields: Pick<ServiceCall, 'model' | 'workspaceId' | 'operation'>, creditRateVersion: string | undefined,
@@ -249,9 +298,13 @@ export async function createService(options: ServiceOptions) {
       const workspace = workspaceFor(data.accounts.find(value => value.id === account.id)!, id);
       if (['preparing', 'running'].includes(workspace.record.state)) throw new ServiceError(409, 'workspace_busy', 'This workspace already has an active operation.');
     }, (data, call) => {
-      const record = workspaceFor(data.accounts.find(value => value.id === account.id)!, id).record;
+      const workspace = workspaceFor(data.accounts.find(value => value.id === account.id)!, id);
+      call.inputSpec = structuredClone(workspace.spec);
+      call.inputRevision = credentialHash(canonical(call.inputSpec));
+      appendLifecycleEvent(call, call.startedAt, 'admitted', `${operation === 'prepare' ? 'Preparation' : 'Run'} admitted; workspace input captured.`);
+      const record = workspace.record;
       record.state = operation === 'prepare' ? 'preparing' : 'running'; record.startedAt = call.startedAt; record.output = '';
-      delete record.error; delete record.finishedAt;
+      delete record.error; delete record.finishedAt; delete record.logs; delete record.outputTruncated;
       // Register cancellation in the same admission turn as the busy state;
       // there must not be a persisted running record without its controller.
       workspaceControls.set(controlKey, tracking);
@@ -264,11 +317,12 @@ export async function createService(options: ServiceOptions) {
     let result: HostedServiceWorkspaceResult | undefined;
     let failure: ServiceCall['error'];
     let failureHosting: ServiceCall['failureHosting'];
+    const secrets = [options.workspaces.apiKey, options.workspaces.gatewayApiKey, options.workspaces.sandboxCredentials?.token].filter((key): key is string => Boolean(key));
+    const scrub = (text: string) => secrets.reduce((value, key) => value.replaceAll(key, '[redacted]'), text);
     try {
-      const spec = workspaceFor(store.snapshot().accounts.find(value => value.id === account.id)!, id).spec;
+      const spec = call.call.inputSpec!;
       controller.signal.throwIfAborted();
       const completed = await workspaceExecutor({ spec, operation, model, signal: controller.signal }, { ...options.workspaces!, timeoutMs: Math.min(options.workspaces?.timeoutMs ?? WORKSPACE_TIMEOUT_MS, WORKSPACE_TIMEOUT_MS) });
-      const scrub = (text: string) => [options.workspaces.apiKey, options.workspaces.gatewayApiKey, options.workspaces.sandboxCredentials?.token].reduce<string>((value, key) => key ? value.replaceAll(key, '[redacted]') : value, text);
       // The provider may finish cleanup after this request was cancelled. Retain
       // its terminal hosting evidence before checking the request outcome.
       failureHosting = { ...completed.hosting, sandboxName: scrub(completed.hosting.sandboxName) };
@@ -276,15 +330,19 @@ export async function createService(options: ServiceOptions) {
       const savedSpec = await validateHostedServiceSpec(completed.spec);
       if (savedSpec.name !== spec.name || savedSpec.instructions !== spec.instructions || canonical(savedSpec.command) !== canonical(spec.command)
           || !(operation === 'prepare' ? ['ready', 'failed', 'cancelled'] : ['passed', 'failed', 'cancelled']).includes(completed.record.state)
-          || typeof completed.record.output !== 'string') throw new Error('Invalid workspace result.');
+          || typeof completed.record.output !== 'string'
+          || (completed.record.outputTruncated !== undefined && typeof completed.record.outputTruncated !== 'boolean')) throw new Error('Invalid workspace result.');
+      const logs = completed.record.logs === undefined ? undefined : normalizeWorkspaceLogs(completed.record.logs, scrub, secrets);
       controller.signal.throwIfAborted();
       const record: ServiceRecord = { id, name: savedSpec.name, instructions: savedSpec.instructions, command: [...savedSpec.command!],
-        state: completed.record.state, output: scrub(completed.record.output), startedAt: call.call.startedAt, finishedAt: now().toISOString(),
+        state: completed.record.state, output: scrubWorkspaceOutput(completed.record.output, completed.record.logs, logs, scrub), startedAt: call.call.startedAt, finishedAt: now().toISOString(),
+        ...(logs !== undefined ? { logs } : {}),
+        ...(completed.record.outputTruncated !== undefined ? { outputTruncated: completed.record.outputTruncated } : {}),
         ...(typeof completed.record.error === 'string' ? { error: scrub(completed.record.error) } : {}) };
       result = { record, spec: savedSpec, hosting: failureHosting, ...(completed.preparation ? { preparation: completed.preparation } : {}) };
     } catch (error) {
       if (error instanceof HostedExecutionError && error.hosting) {
-        failureHosting = { ...error.hosting, sandboxName: [options.workspaces.apiKey, options.workspaces.gatewayApiKey].reduce<string>((value, key) => key ? value.replaceAll(key, '[redacted]') : value, error.hosting.sandboxName) };
+        failureHosting = { ...error.hosting, sandboxName: scrub(error.hosting.sandboxName) };
       }
       failure = controller.signal.aborted
         ? { status: 504, code: 'hosted_workspace_aborted', message: 'Hosted workspace execution was cancelled or reached its deadline.' }
@@ -306,6 +364,9 @@ export async function createService(options: ServiceOptions) {
           entry.workspaceResult = structuredClone(result);
           workspace.record = result!.record; workspace.spec = result!.spec;
         }
+        const outcome = runOutcome(entry);
+        appendLifecycleEvent(entry, entry.finishedAt, outcome, failure ? failure.message
+          : operation === 'prepare' ? `Workspace preparation returned ${outcome}.` : `Workspace command returned ${outcome}.`);
       });
     } catch {
       closing = true;

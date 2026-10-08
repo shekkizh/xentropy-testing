@@ -2,8 +2,11 @@
 
 Deploy the static `dist/` site and a single persistent Node.js 24 control plane.
 The site drafts workspaces and uses one configured HTTPS platform endpoint.
-It contains no serverless execution gateway. Do not place the control-plane ledger
-on ephemeral storage or run multiple writers against it.
+It contains no serverless execution gateway. Configure `DATABASE_URL` to retain
+accounts, workspaces, input versions, and run evidence in Neon/PostgreSQL. A direct
+database session holds an exclusive ownership lock; run one control plane per
+database schema. Without a database URL, the existing private file ledger remains
+available and requires persistent storage.
 
 ```sh
 npm ci
@@ -12,7 +15,9 @@ npm run build
 npm run start:service
 ```
 
-Set `XENTROPY_SERVICE_DATA_DIR` to a private persistent directory. For
+Set `XENTROPY_SERVICE_DATA_DIR` to a private persistent directory for Eve traces
+and the optional file ledger. Set the backend `DATABASE_URL` to the Neon connection
+URL; `DATABASE_URL_UNPOOLED` takes precedence when configured. For
 browser users, configure the matching Clerk publishable and secret keys plus exact
 frontend origins before serving. A verified Clerk session provisions the user's
 free account automatically; no account-creation CLI step or operator key is needed.
@@ -56,18 +61,19 @@ production domain `clerk.xentropy.tech`. If changing Clerk domains, update
 `vercel.json` as well as the publishable key. Production now serves a live Clerk
 publishable key; local validation used development keys.
 
-As of 2026-10-07, the Vercel project hosts the static site and has Clerk/Gateway
-keys, but no deployed execution backend or runtime origin has been configured.
+As of 2026-10-08, the Vercel project hosts the static site and has Neon,
+Clerk, and Gateway keys, but no deployed execution backend or runtime origin has
+been configured.
 Setting keys does not deploy that backend. Provision a Node.js 24 host with a
 persistent private volume, a single service process, and HTTPS termination before
 claiming remote execution is available.
 
-Wrapping this server in Vercel Functions is not a deployment shortcut: its file
-ledger, process lock, active cancellation state, and Eve processes require a
-persistent owner. Functions also have a [4.5 MB request/response limit](https://vercel.com/docs/functions/limitations),
+Wrapping this server in Vercel Functions is not a deployment shortcut: its active cancellation state and Eve processes require a persistent owner.
+The PostgreSQL adapter preserves that ownership with a dedicated database session;
+it does not provide distributed execution ownership for stateless Functions. Functions also have a [4.5 MB request/response limit](https://vercel.com/docs/functions/limitations),
 which conflicts with the current file-transfer envelope. An all-serverless version
 would require transactional shared persistence, distributed operation ownership,
-and object-storage transfers. That migration is not implemented.
+and object-storage transfers. That execution migration is not implemented.
 
 Configure Sandbox authentication, exact browser origins, and optional preparation
 using the variable table in [the workspace guide](service-workspaces.md#operator-configuration).
@@ -111,6 +117,49 @@ The next UTC month resets normally. Older component-ledger formats are rejected
 without changing files; use a new directory and accounts for those.
 After a crash, confirm no process owns a data directory before removing its lock.
 Restart marks interrupted operations indeterminate and never silently reruns them.
+
+## Neon storage and migration
+
+The backend creates a dedicated `xentropy` schema with `accounts`, `workspaces`,
+`runs`, and `ledger_state` tables. Account records contain Clerk identifiers,
+plan metadata, or legacy credential hashes. Workspace records contain instructions,
+commands, files, and current state. Run records retain immutable input snapshots,
+input hashes, result snapshots, stream logs, lifecycle events, credit reservations,
+and idempotency metadata. They contain user source material and must remain private.
+The connection URL is never included in static assets, API responses, or trace reports.
+
+Use the standard verified-TLS Neon connection URL. The adapter resolves a Neon
+`-pooler` hostname to its direct endpoint because [session ownership requires a
+direct connection](https://neon.com/docs/get-started/connect-neon). It never reconnects
+automatically after losing ownership or receiving an ambiguous write result;
+restart the control plane to recover retained evidence. A second process is refused
+before it can change the database. `XENTROPY_SERVICE_DATABASE_SCHEMA` optionally
+selects a separate schema for an isolated environment.
+
+To move an existing file ledger, stop its control plane, configure `DATABASE_URL`,
+keep the existing `XENTROPY_SERVICE_DATA_DIR`, and run:
+
+```sh
+npm run service:account -- migrate-to-neon
+```
+
+Import requires an empty database ledger, takes the same exclusive file lock,
+preserves historical operation order and evidence, and leaves the original file
+unchanged. It refuses an existing database rather than replacing records. There is
+no automatic file-to-database import or fallback after a configured database fails.
+Version 2 input is migrated using the existing conservative credit policy.
+
+`npm run test:neon` performs opt-in real database verification in a unique temporary
+schema and removes only that schema afterwards. It covers account isolation, native
+command stdout/stderr, input versions, actual pass/failure analytics, restart,
+idempotent replay, pagination, interrupted admissions, and exclusive ownership.
+No model inference or Vercel Sandbox allocation is involved in this verification.
+
+The current control plane loads the ledger into memory and writes only changed rows
+in transactions. Run lists and analytics omit artifact payloads, but total retained
+artifacts still affect owner memory. Large-scale operation requires database-native
+history queries and external artifact storage; this adapter retains the current
+single-owner execution model.
 
 ## Clerk session renewal validation
 

@@ -631,3 +631,40 @@ test('a Clerk account change aborts a pending connection and lets the new accoun
   assert.equal(subject.state.connecting, false); assert.equal(subject.state.busy, false);
   assert.equal(subject.state.remote.userId, 'user-b'); assert.equal(subject.state.records[0].id, 'remote-1');
 });
+
+
+test('example loading cannot mix its instructions with an in-flight file upload in either completion order', async () => {
+  for (const first of ['example', 'upload']) {
+    let finishExample: (value: string) => void = () => {}, finishRead: (value: ArrayBuffer) => void = () => {};
+    const exampleText = new Promise<string>(resolve => {finishExample = resolve;});
+    const fileBytes = new Promise<ArrayBuffer>(resolve => {finishRead = resolve;});
+    const subject = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment'}, fetch: async () => ({ok: true, text: () => exampleText})});
+    subject.element('#workspace-name').value = 'My draft'; subject.element('#workspace-instructions').value = 'My instructions';
+    subject.state.command = ['node', 'old-client.js']; subject.state.files = [encoded('old-client.js')];
+    const loading = subject.loadExample();
+    const uploading = subject.addFiles([{name: 'new-client.js', size: 1, arrayBuffer: () => fileBytes}]);
+    const example = JSON.stringify({name: 'Example', instructions: 'Example instructions', command: ['sh', 'run-example.sh'], files: [encoded('run-example.sh')]});
+    if (first === 'example') {finishExample(example); await loading; finishRead(Uint8Array.of(1).buffer); await uploading;}
+    else {finishRead(Uint8Array.of(1).buffer); await uploading; finishExample(example); await loading;}
+    assert.equal(subject.element('#workspace-name').value, 'My draft');
+    assert.equal(subject.element('#workspace-instructions').value, 'My instructions');
+    assert.deepEqual(Array.from(subject.state.command), ['node', 'old-client.js']);
+    assert.deepEqual(Array.from(subject.state.files, (entry: any) => entry.path), ['old-client.js', 'new-client.js']);
+  }
+});
+
+test('folder traversal protects the draft before its first asynchronous directory batch', async () => {
+  let finishExample: (value: string) => void = () => {}, finishBatch: (value: unknown[]) => void = () => {};
+  const exampleText = new Promise<string>(resolve => {finishExample = resolve;});
+  const subject = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment'}, fetch: async () => ({ok: true, text: () => exampleText})});
+  subject.element('#workspace-name').value = 'My folder draft'; subject.state.files = [encoded('old-client.js')];
+  const loading = subject.loadExample();
+  let batches = 0;
+  const root = {name: 'service', isDirectory: true, isFile: false, createReader: () => ({readEntries: (resolve: (value: unknown[]) => void) => {if (batches++ === 0) finishBatch = resolve; else resolve([]);}})};
+  subject.wireDropZone();
+  const dropping = subject.element('#context-dropzone').ondrop(dropEvent([{kind: 'file', webkitGetAsEntry: () => root}]));
+  finishExample(JSON.stringify({name: 'Example', instructions: 'Example', files: [encoded('run-example.sh')]})); await loading;
+  finishBatch([droppedFile('new-client.js', [1])]); await dropping;
+  assert.equal(subject.element('#workspace-name').value, 'My folder draft');
+  assert.deepEqual(Array.from(subject.state.files, (entry: any) => entry.path), ['old-client.js', 'new-client.js']);
+});

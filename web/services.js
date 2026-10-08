@@ -82,6 +82,8 @@ function checkIntakeBudget(files) {
   if (state.files.reduce((sum, file) => sum + bytes(file), 0) + files.reduce((sum, file) => sum + file.size, 0) > 8 * 1024 * 1024) throw new Error('Selected files exceed the 8 MiB limit.');
 }
 async function addFiles(files, omitted = {}) {
+  // Protect the current draft before reading bytes, while an example may be loading.
+  state.draftRevision++;
   const suppliedCount = files.length;
   files = files.filter(file => !file.webkitRelativePath || !excludedContextFile(file.webkitRelativePath.split('/').slice(1).join('/')));
   const skipped = suppliedCount - files.length + (omitted.files ?? 0);
@@ -176,6 +178,8 @@ function wireDropZone() {
     if (state.busy) {message('Wait for the current operation before adding files.'); return;}
     let dropped; try {dropped = captureDroppedItems(event.dataTransfer);} catch (error) {message(error.message, true); return;}
     return action(async () => {
+      // Folder traversal can await many batches before addFiles starts.
+      state.draftRevision++;
       zone.setAttribute('aria-busy', 'true');
       try {const {files, omitted} = await readDroppedFiles(dropped); await addFiles(files, omitted);}
       finally {zone.setAttribute('aria-busy', 'false');}

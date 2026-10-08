@@ -1,7 +1,7 @@
 /* Service payloads remain files and native traffic. JSON is only the control-plane envelope. */
 const $ = selector => document.querySelector(selector);
 const storageKey = 'xentropy.service-draft.v2';
-const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null};
+const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, connectionError: null, sessionExpired: false, requestedAuth: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
 const validPath = path => typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/^[a-z]:/i.test(path) && !/[\\\x00-\x1f]/.test(path) && !path.split('/').some(part => !part || ['.', '..', '.git', '.codex'].includes(part.normalize('NFC').toLowerCase()));
@@ -192,25 +192,47 @@ function wireDropZone() {
 function sameClerkSession(remote) {
   return Boolean(state.clerk?.session && state.clerk?.user && state.clerk.session.id === remote.sessionId && state.clerk.user.id === remote.userId);
 }
-function resetHostedSession() {
+function resetHostedSession(reason = null, expired = false) {
   if (state.remote?.authentication !== 'clerk' && state.pendingRemote?.authentication !== 'clerk') return;
   state.remote?.controller?.abort(); state.pendingRemote?.controller?.abort();
   state.pendingRemote = null; state.connecting = false; state.actionId++;
+  state.connectionError = reason; state.sessionExpired = expired;
   resetConnectionRecords(); state.remote = null; state.busy = false; $('#available-models').replaceChildren();
   $('#model').value = '';
   renderConnection(); renderRecords();
 }
 function renderHostedAccount() {
-  $('#hosted-account').hidden = !state.authConfigured;
+  const signedIn = Boolean(state.clerk?.session && state.clerk?.user), ready = Boolean(state.clerk && !state.authError);
+  $('#hosted-account').hidden = !state.authConfigured || (signedIn && !state.sessionExpired) || Boolean(state.authError);
+  $('#hosted-sign-up').hidden = state.sessionExpired;
+  $('#hosted-sign-in').textContent = state.sessionExpired ? 'Sign in again' : 'Sign in';
+  $('#hosted-sign-in').classList.toggle('primary', state.sessionExpired);
+  $('#hosted-sign-in').disabled = $('#hosted-sign-up').disabled = !ready;
+  $('#reload-sign-in').hidden = !state.authError;
+  $('#hosted-user-button').hidden = !signedIn;
+  $('#account-identity').hidden = !signedIn;
+  const user = state.clerk?.user;
+  $('#account-identity').textContent = signedIn ? user.primaryEmailAddress?.emailAddress || user.fullName || user.username || 'Your account' : '';
+  $('#account-title').textContent = !state.authConfigured ? state.serviceOrigin ? 'Operator workspace' : 'Account access unavailable' : state.authError ? 'Account sign-in unavailable' : state.sessionExpired ? 'Sign in again to continue' : signedIn ? 'Welcome back' : 'Build with Xentropy';
+  $('#hosted-auth-status').textContent = !state.authConfigured ? state.serviceOrigin ? 'This deployment uses operator access. Your draft stays on this device until you create a workspace.' : 'Account sign-in is not configured for this deployment. You can still explore examples and edit a draft.' : state.authError ?? (state.sessionExpired ? 'Your account session has expired. Sign in again; your draft is still here.' : signedIn ? 'Signed in. Your workspaces are private to this account.' : ready ? 'Create an account to save workspaces and run your tests. Already have an account? Sign in.' : 'Loading secure account sign-in…');
   $('#hosted-credential-label').hidden = state.authConfigured;
   $('#hosted-credential').required = !state.authConfigured;
   $('#hosted-credential').disabled = state.authConfigured;
-  $('#hosted-credential-help').textContent = state.authConfigured ? 'Sign in to create, prepare, and run workspaces on the platform. You can edit a draft before signing in.' : 'Operator access: enter the credential for this configured platform. It stays in this tab’s memory and is cleared when you disconnect or reload.';
-  const signedIn = Boolean(state.clerk?.session && state.clerk?.user);
-  $('#hosted-auth-status').textContent = state.authError ?? (signedIn ? 'Signed in · hosted workspaces belong to your account.' : state.clerk ? 'Sign in or create an account for hosted execution.' : 'Loading account sign-in…');
-  $('#hosted-sign-in').hidden = $('#hosted-sign-up').hidden = signedIn;
-  $('#hosted-sign-in').disabled = $('#hosted-sign-up').disabled = !state.clerk || Boolean(state.authError);
-  $('#hosted-user-button').hidden = !signedIn;
+}
+function consumeAuthIntent() {
+  const url = new URL(location.href), intent = url.searchParams.get('auth');
+  if (!['sign-in', 'sign-up'].includes(intent)) return;
+  state.requestedAuth = intent;
+  url.searchParams.delete('auth'); history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
+function openAuth(intent) {
+  if (!state.clerk || state.authError || (state.clerk.session && state.clerk.user && !state.sessionExpired)) return;
+  const failed = () => {state.authError = 'Account sign-in could not open. Reload sign-in to try again. Your draft is still here.'; renderConnection();};
+  try {Promise.resolve(intent === 'sign-up' ? state.clerk.openSignUp() : state.clerk.openSignIn()).catch(failed);} catch {failed();}
+}
+function openRequestedAuth() {
+  const intent = state.requestedAuth; state.requestedAuth = null;
+  if (intent) openAuth(intent);
 }
 function loadClerkScript(src, key) {
   return new Promise((resolve, reject) => {
@@ -238,14 +260,16 @@ async function initializeHostedAuth() {
     state.authIssuer = `https://${host}`;
     await loadClerkScript(`${state.authIssuer}/npm/@clerk/ui@1/dist/ui.browser.js`);
     await loadClerkScript(`${state.authIssuer}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, key);
-    await window.Clerk.load({ui: {ClerkUI: window.__internal_ClerkUICtor}, signInFallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href});
+    let accountTimer;
+    try {await Promise.race([window.Clerk.load({ui: {ClerkUI: window.__internal_ClerkUICtor}, signInFallbackRedirectUrl: location.href, signUpFallbackRedirectUrl: location.href}), new Promise((_, reject) => {accountTimer = setTimeout(() => reject(new Error('Account sign-in could not load. Reload sign-in to try again. Your draft is still here.')), 20000);})]);}
+    finally {clearTimeout(accountTimer);}
     state.clerk = window.Clerk;
-    $('#hosted-sign-in').onclick = () => state.clerk.openSignIn();
-    $('#hosted-sign-up').onclick = () => state.clerk.openSignUp();
     state.clerk.addListener(() => {
       if ((state.remote?.authentication === 'clerk' && !sameClerkSession(state.remote)) || (state.pendingRemote?.authentication === 'clerk' && !sameClerkSession(state.pendingRemote))) resetHostedSession();
       const mounted = state.clerk.session && state.clerk.user ? `${state.clerk.user.id}:${state.clerk.session.id}` : null;
       if (mounted !== state.mountedUser) {
+        message(mounted ? '' : 'Signed out. Your draft is still on this device.');
+        state.sessionExpired = false; state.connectionError = null; state.autoSession = null;
         if (state.mountedUser) state.clerk.unmountUserButton($('#hosted-user-button'));
         state.mountedUser = mounted;
         if (mounted) state.clerk.mountUserButton($('#hosted-user-button'));
@@ -255,11 +279,12 @@ async function initializeHostedAuth() {
     });
     renderConnection();
     autoConnectHosted();
+    openRequestedAuth();
   } catch (error) {state.authError = error.message; renderConnection();}
 }
 function autoConnectHosted() {
   const session = state.clerk?.session && state.clerk?.user ? `${state.clerk.user.id}:${state.clerk.session.id}` : null;
-  if (!session || !state.serviceOrigin || state.remote || state.connecting || state.busy || state.autoSession === session) return;
+  if (!session || state.sessionExpired || state.authError || !state.serviceOrigin || state.remote || state.connecting || state.busy || state.autoSession === session) return;
   state.autoSession = session;
   action(() => connectHosted()).finally(() => {
     const currentSession = state.clerk?.session && state.clerk?.user ? `${state.clerk.user.id}:${state.clerk.session.id}` : null;
@@ -288,10 +313,10 @@ async function apiRequest(path, method = 'GET', body, options = {}, remote = sta
   let token = remote?.token;
   if (remote?.authentication === 'clerk') {
     try {token = await state.clerk.session.getToken();}
-    catch {throw new Error('Your account session could not be refreshed. Sign in again or retry when connected.');}
+    catch {assertCurrent(); throw new Error('Your account connection could not be refreshed. Retry the request.');}
   }
   assertCurrent();
-  if (remote?.authentication === 'clerk' && !token) {resetHostedSession(); throw new Error('Sign in again before using hosted execution.');}
+  if (remote?.authentication === 'clerk' && !token) {resetHostedSession(null, true); throw new Error('Your account session has expired. Sign in again to continue.');}
   const url = new URL(remotePath(path), remote.origin).href;
   const signals = [options.signal, remote?.controller?.signal].filter(Boolean);
   const signal = signals.length ? AbortSignal.any(signals) : undefined;
@@ -305,7 +330,7 @@ async function apiRequest(path, method = 'GET', body, options = {}, remote = sta
   let value; try {value = await response.json();} catch {throw new Error('The platform returned an unreadable response.');}
   assertCurrent();
   if (!response.ok) {
-    if (remote?.authentication === 'clerk' && response.status === 401) resetHostedSession();
+    if (remote?.authentication === 'clerk' && response.status === 401) resetHostedSession('The platform could not verify your account. Retry connection.');
     const reason = typeof value.error === 'string' ? value.error : value.error?.message ?? `Request failed (${response.status}).`;
     const error = new Error(token ? reason.replaceAll(token, '[credential removed]') : reason); error.status = response.status;
     if (typeof value.code === 'string') error.code = value.code;
@@ -387,21 +412,25 @@ async function refreshSubscription(remote = state.remote, epoch = state.epoch) {
   renderCredits();
 }
 function renderConnection() {
-  const hosted = Boolean(state.remote), configured = Boolean(state.serviceOrigin);
-  $('#hosted-connect-form').hidden = hosted || !configured;
+  const hosted = Boolean(state.remote), configured = Boolean(state.serviceOrigin), signedIn = Boolean(state.clerk?.session && state.clerk?.user);
+  const operator = configured && !state.authConfigured;
+  $('#hosted-connection').hidden = !operator;
+  $('#hosted-connect-form').hidden = hosted || !operator;
   $('#hosted-connected').hidden = !hosted;
-  $('#connection-summary').textContent = hosted ? 'Platform account connected' : configured ? 'Platform account' : 'Platform unavailable';
-  $('#connect-hosted').textContent = state.connecting ? 'Connecting…' : state.authConfigured ? 'Retry connection' : 'Connect';
-  $('#connect-hosted').disabled = !configured || state.busy || state.connecting || Boolean(state.operation) || (state.authConfigured && (!state.clerk?.session || Boolean(state.authError)));
-  renderHostedAccount();
+  $('#credits-help').hidden = hosted;
+  $('#connection-summary').textContent = hosted ? 'Operator access connected' : 'Operator access';
+  $('#connect-hosted').textContent = state.connecting ? 'Connecting…' : 'Connect';
+  $('#connect-hosted').disabled = !operator || state.busy || state.connecting || Boolean(state.operation);
+  $('#disconnect-hosted').hidden = !operator || !hosted;
   $('#disconnect-hosted').disabled = state.busy || Boolean(state.operation);
-  $('#runtime-help').hidden = hosted;
-  $('#runtime-help strong').textContent = configured ? state.authConfigured ? 'Sign in to build on Xentropy.' : 'Operator access required.' : 'Platform execution is unavailable.';
-  $('#runtime-help-action').textContent = configured ? 'Account access' : 'Explore examples';
-  $('#runtime-help-action').href = configured ? '#runtime-settings' : '/demo';
-  $('#runtime-help p').textContent = configured ? state.authConfigured ? 'Your draft stays on this device until you create a workspace. Sign in to prepare and run it on the platform.' : 'This deployment uses operator access. Enter your service credential below to create and run a workspace.' : 'This deployment does not have a platform endpoint configured. You can explore examples and edit a draft; creating, preparing, and running workspaces is unavailable.';
+  renderHostedAccount();
+  $('#runtime-help').hidden = hosted || (configured && !state.connecting && !state.connectionError);
+  $('#runtime-help strong').textContent = !configured ? 'Platform execution is unavailable.' : state.connecting ? 'Connecting to your workspaces…' : 'The platform connection failed.';
+  $('#runtime-help p').textContent = !configured ? 'This deployment does not have a platform endpoint configured. You can edit a draft, but creating, preparing, and running workspaces is unavailable.' : state.connecting ? 'Your account is ready. Loading your workspaces and credits.' : `${state.connectionError} Your draft is still on this device.`;
+  $('#retry-connection').hidden = !state.authConfigured || Boolean(state.authError) || !signedIn || state.sessionExpired || !configured || !state.connectionError || state.connecting;
+  $('#retry-connection').disabled = state.busy || state.connecting || Boolean(state.operation);
   $('#execution-title').textContent = 'Platform execution';
-  $('#runtime-state').textContent = hosted ? 'Connected to Xentropy' : state.connecting ? 'Connecting to Xentropy…' : !configured ? 'Platform unavailable' : state.authConfigured ? 'Sign in to continue' : 'Operator access required';
+  $('#runtime-state').textContent = hosted ? 'Connected to Xentropy' : !configured ? 'Platform unavailable' : state.connecting ? 'Connecting to Xentropy…' : state.sessionExpired ? 'Session expired' : state.connectionError ? 'Platform connection failed' : signedIn ? 'Waiting for platform connection' : state.authError ? 'Account sign-in unavailable' : state.authConfigured ? 'Sign in to continue' : 'Operator access required';
   $('#workspace-empty p').textContent = hosted && !state.remote.capabilities.serviceWorkspaces.prepareAvailable ? 'Create a workspace from runnable files and run its command on the platform. Preparation is currently unavailable.' : 'Create or select a workspace to prepare its files and run your tests on the platform.';
   const seconds = state.remote?.capabilities.serviceWorkspaces.seconds ?? 240;
   $('#hosted-limits').textContent = `Runs last up to ${seconds} seconds. Run your service and test client together; there is no persistent public endpoint. Recover a disconnected request without starting another run.`;
@@ -414,7 +443,7 @@ async function connectHosted(token = '') {
   if (!state.serviceOrigin) throw new Error('Platform execution is unavailable: no endpoint is configured.');
   if (state.connecting) return;
   const remote = {origin: state.serviceOrigin, capabilities: null, controller: new AbortController()};
-  state.pendingRemote = remote; state.connecting = true; renderConnection();
+  state.pendingRemote = remote; state.connecting = true; state.connectionError = null; renderConnection();
   try {
     const epoch = state.epoch;
     if (state.authConfigured) {
@@ -439,10 +468,11 @@ async function connectHosted(token = '') {
     records.forEach(responseRecord);
     if (epoch !== state.epoch || (remote.authentication === 'clerk' && !sameClerkSession(remote))) throw new Error('The connection changed. Reconnect to continue.');
     remote.capabilities = capabilities; remote.subscription = subscription; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
-    setHostedModels(capabilities, false); $('#hosted-connection').open = true;
+    setHostedModels(capabilities, false); if (!state.authConfigured) $('#hosted-connection').open = true;
     renderConnection(); renderRecords(); schedulePoll();
     message('Connected to Xentropy. Create a workspace when your instructions and files are ready.');
-  } finally {if (state.pendingRemote === remote) {state.pendingRemote = null; state.connecting = false; renderConnection();}}
+  } catch (error) {if (state.pendingRemote === remote) state.connectionError = error.message || 'Could not reach the platform. Try again.'; throw error;}
+  finally {if (state.pendingRemote === remote) {state.pendingRemote = null; state.connecting = false; renderConnection();}}
 }
 async function disconnectHosted() {
   const uncertain = Boolean(state.attempt?.ambiguous);
@@ -592,7 +622,10 @@ function renderPreview() {
   } catch {$('#file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect with an appropriate reader. Original bytes are preserved.`;}
 }
 function wire() {
-  $('#open-runtime-settings').onclick = $('#runtime-help-action').onclick = () => {$('#hosted-connection').open = true;};
+  $('#hosted-sign-in').onclick = () => openAuth('sign-in');
+  $('#hosted-sign-up').onclick = () => openAuth('sign-up');
+  $('#reload-sign-in').onclick = () => {saveDraft(); location.reload();};
+  $('#retry-connection').onclick = () => action(() => connectHosted());
   $('#model').oninput = renderCredits;
   wireDropZone();
   $('#hosted-connect-form').onsubmit = event => {event.preventDefault(); const token = $('#hosted-credential').value; $('#hosted-credential').value = ''; action(() => connectHosted(token));};
@@ -632,7 +665,7 @@ async function loadExample() {
   } catch (error) {message(error.message ?? 'The example could not be loaded.', true);}
 }
 async function initialize() {
-  wire(); renderConnection();
+  wire(); consumeAuthIntent(); renderConnection();
   try {const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); if (saved) {const spec = normalizeSpec(saved); restoreDraft(spec); $('#draft-state').textContent = 'Draft restored on this device';}}
   catch {message('The saved browser draft could not be restored. Add your instructions and files to begin again.', true);}
   renderDraft();

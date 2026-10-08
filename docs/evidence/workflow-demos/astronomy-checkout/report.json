@@ -1,0 +1,78 @@
+{
+  "demo": "astronomy-checkout",
+  "startedAt": "2026-10-08T03:24:57.617Z",
+  "modelInference": true,
+  "passed": true,
+  "operations": [
+    {
+      "operation": "prepare",
+      "state": "ready",
+      "output": "Done. Summary:\n\n**Implementation** — `candidate/server.mjs` (new; the only candidate file): a gRPC payment service built with the supplied `grpc.mjs` helpers.\n- Registers `proto.PaymentService.service` (unchanged `upstream/demo.proto`) with a unary `charge` handler; binds 127.0.0.1 via `serve(server, config.port)`, announces `{ready:true,port}` and handles SIGTERM.\n- Logs `received` event (service/method/userId/amount + helper's `atNs`) before any validation.\n- Card validation with `simple-card-validator@1.1.0`: only valid VISA/MasterCard accepted; bad checksum, unsupported brand, expired (past current calendar month), or month not in 1–12 → `INVALID_ARGUMENT`.\n- Money constraint: exact BigInt `toNanos` on Money; requires `currencyCode: 'USD'`, nonnegative units, nanos 0–999999999, total > 0; otherwise `INVALID_ARGUMENT` with no capture.\n- Faults: `payment-unavailable` → `UNAVAILABLE` before capture; `payment-delay` → call intentionally left pending (checkout's 350 ms deadline expires, never captured).\n- Success: fresh UUID transaction id, `captured` journal event with `lastFour` only (never full PAN/CVV), returns `{ transactionId }`.\n\n**Verification** — ran `sh run.sh candidate/server.mjs` (twice, plus once with a broken HOME): `sh run.sh candidate/server.mjs` reports `\"status\": \"passed\"` with exit 0. All scenarios passed: committed checkout (USD 293.125 and the MasterCard/Canada/quantity-4 USD 46.5 case), and every failure path (invalid checksum, unsupported brand, expired card, quote rejection, payment-unavailable, payment deadline, carrier failure after capture, empty cart, negative amount). The verifier itself spawns the four services and tears them down; no processes were left running.\n\n**Note on dependency install**: dependencies are not exported, so `run.sh` reruns `npm ci`; I added a small root `.npmrc` (readable via `npm`'s project config) pointing npm's cache and logs into the workspace so the install works even when HOME is unavailable — no supplied files were modified.",
+      "error": null,
+      "durationMs": 75575,
+      "cleanup": "stopped",
+      "preparation": {
+        "provider": "eve",
+        "model": "zai/glm-5.3-flash",
+        "observedModels": [
+          "zai/glm-5.3-flash"
+        ],
+        "usage": {
+          "inputTokens": 87561,
+          "outputTokens": 2314,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.014291149999999999
+        },
+        "durationMs": 69420,
+        "toolCalls": 10,
+        "traceId": "prepare-Mv4zEE"
+      }
+    },
+    {
+      "operation": "run",
+      "state": "passed",
+      "output": "\nadded 35 packages in 884ms\nnpm notice\nnpm notice New major version of npm available! 11.17.0 -> 12.2.0\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0\nnpm notice To update run: npm install -g npm@12.2.0\nnpm notice\n{\n  \"demo\": \"astronomy-checkout\",\n  \"status\": \"passed\",\n  \"assertions\": 66,\n  \"scenarios\": [\n    {\n      \"name\": \"successful-mixed-basket\",\n      \"outcome\": \"committed\",\n      \"chargedUsd\": \"293.125\"\n    },\n    {\n      \"name\": \"invalid-card\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 3,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"unsupported-card\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 3,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"expired-card\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 3,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"quote-rejected\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 3,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"gateway-unavailable\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 14,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"payment-deadline\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 4,\n      \"paymentCaptured\": false\n    },\n    {\n      \"name\": \"carrier-after-payment\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 14,\n      \"paymentCaptured\": true\n    },\n    {\n      \"name\": \"mastercard-canada\",\n      \"outcome\": \"committed\",\n      \"chargedUsd\": \"46.5\"\n    },\n    {\n      \"name\": \"empty-cart\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 9\n    },\n    {\n      \"name\": \"negative-amount\",\n      \"outcome\": \"stopped\",\n      \"grpcCode\": 3\n    }\n  ],\n  \"protocol\": \"gRPC / HTTP2 using pinned oteldemo protobuf\",\n  \"serverProcesses\": 4,\n  \"upstreamOracle\": null,\n  \"implementation\": \"candidate payment replacement\"\n}\n",
+      "error": null,
+      "durationMs": 7434,
+      "cleanup": "stopped"
+    }
+  ],
+  "inputHashes": {
+    ".gitignore": "850a44faba627dfb982d48fc5a5271e3a601f2a27652a206f3aa6027ad0115db",
+    "README.md": "e9a78b5b7302de54c83586cf9dcd7346a66a04be0b966fa8a84f2d810c87a485",
+    "instructions.md": "f503b3e3f40c76cdc9eef426e325fe436cfac61f270bd417d1896b09842a17b8",
+    "package.json": "9295980ed4df0921446be3e5f8582e4677d24113296b1ad6965b24418a8138e1",
+    "package-lock.json": "d03c3215717f7de0e5b285787b31f8b5b46c63c5786634e605ce35a35a977269",
+    "run.sh": "355644ba3fad57844fec30a9242f35da18873b7a5098790c7890b1e031e6c2e6",
+    "grpc.mjs": "37d04e73a9362022f5ae3f9a119565f69b396d116ddcd9cf06cf2b1ac32105df",
+    "verify.mjs": "8a3972feac01f21c2f0f29069437bdbddc98e74c55bb6dd58a9873d412c78a43",
+    "services/store.mjs": "20d84597ea686beac9603a6e4a2f7816b6debb381939a4e283a82e658252dcf4",
+    "services/shipping.mjs": "3d76bd823338839722457ede9d5c8f628b202744fdee0bec8df338b1da64f87e",
+    "services/checkout.mjs": "599a5cc15d0e4d8ab3a1adb706b6521a6f0f6e5bbe0d716b3c0db114ac23e2dc",
+    "upstream/demo.proto": "28e2c4badedcbed88543afdafc8c60f9d9e9e5cc499ee3b7098a6438d3deaf85",
+    "upstream/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "upstream/NOTICE.md": "43952c9b8fe894de5bc4c676d5d76e17c8b011d0e7b8cf6973a2636f8df42295",
+    "workspace.json": "db24ee95970e8d58bfb58328e6a0ebd506585768be283fa6d28ee0bcfc5e1103"
+  },
+  "originalFilesUnchanged": true,
+  "finishedAt": "2026-10-08T03:26:20.668Z",
+  "inputHashesAfterRun": {
+    ".gitignore": "850a44faba627dfb982d48fc5a5271e3a601f2a27652a206f3aa6027ad0115db",
+    "README.md": "e9a78b5b7302de54c83586cf9dcd7346a66a04be0b966fa8a84f2d810c87a485",
+    "instructions.md": "f503b3e3f40c76cdc9eef426e325fe436cfac61f270bd417d1896b09842a17b8",
+    "package.json": "9295980ed4df0921446be3e5f8582e4677d24113296b1ad6965b24418a8138e1",
+    "package-lock.json": "d03c3215717f7de0e5b285787b31f8b5b46c63c5786634e605ce35a35a977269",
+    "run.sh": "355644ba3fad57844fec30a9242f35da18873b7a5098790c7890b1e031e6c2e6",
+    "grpc.mjs": "37d04e73a9362022f5ae3f9a119565f69b396d116ddcd9cf06cf2b1ac32105df",
+    "verify.mjs": "8a3972feac01f21c2f0f29069437bdbddc98e74c55bb6dd58a9873d412c78a43",
+    "services/store.mjs": "20d84597ea686beac9603a6e4a2f7816b6debb381939a4e283a82e658252dcf4",
+    "services/shipping.mjs": "3d76bd823338839722457ede9d5c8f628b202744fdee0bec8df338b1da64f87e",
+    "services/checkout.mjs": "599a5cc15d0e4d8ab3a1adb706b6521a6f0f6e5bbe0d716b3c0db114ac23e2dc",
+    "upstream/demo.proto": "28e2c4badedcbed88543afdafc8c60f9d9e9e5cc499ee3b7098a6438d3deaf85",
+    "upstream/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "upstream/NOTICE.md": "43952c9b8fe894de5bc4c676d5d76e17c8b011d0e7b8cf6973a2636f8df42295",
+    "workspace.json": "db24ee95970e8d58bfb58328e6a0ebd506585768be283fa6d28ee0bcfc5e1103"
+  },
+  "scope": "Recorded operator-run Eve preparation and fresh Vercel Sandbox run. Clients and fixtures unchanged. This is not a deployed public backend or a held-out benchmark."
+}

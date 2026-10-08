@@ -1,0 +1,574 @@
+{
+  "format": "xentropy-eve-traces",
+  "version": 1,
+  "model": "zai/glm-5.3-flash",
+  "eventCount": 2899,
+  "viewerRecords": 1740,
+  "redactions": 0,
+  "complete": true,
+  "errorCode": null,
+  "preservation": "Sanitized original event objects retain all observed fields and content without truncation. Serialization and secret replacements mean these files are not byte-identical originals.",
+  "limitations": [
+    "The viewer is a derived view: text deltas are combined, completed blocks replace their deltas, and unknown lifecycle events appear as system messages.",
+    "Only observed stream events and available local OTLP segments are retained. Aborted runs can have incomplete blocks or missing final tool results.",
+    "Secret spans crossing streamed message, reasoning, or tool-input deltas are replaced in every overlapping record; surrounding text and event boundaries remain.",
+    "No timestamps are invented. Source event indexes and stream sequence fields preserve recorded ordering.",
+    "Reasoning is present only when emitted by the provider. Hidden reasoning and unrecorded model request bodies cannot be reconstructed.",
+    "Runtime homes, credentials, databases, environment files, and sandbox contents are excluded. These private artifacts have not been approved for public publication."
+  ],
+  "files": [
+    {
+      "file": "events.jsonl",
+      "kind": "sanitized-eve-events",
+      "bytes": 969167,
+      "sha256": "7ee8d9b970ee78f67e74cee372522fc71b0b7c0be6702d22e534fa7c80d6d3c4"
+    },
+    {
+      "file": "viewer.jsonl",
+      "kind": "derived-viewer",
+      "bytes": 619654,
+      "sha256": "a238a541b52bb968ec8be7c86b36673ba67f9bc867bb6a8400797203ac6b72da"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/035461ea3d4c542c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2846,
+      "sha256": "38525f37606ad9b4405d10527fbd41770849eeab4354c532b832907ab858de33"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/036119aeaeaf8ade.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "e71d4f9ec244c6681bf106391d1ce06b4dbe274c1b48ecb01ba00a65af3f72c3"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/062701a11519999e.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 16147,
+      "sha256": "ef5dcd2285c32b4a53fe18878d3f95fe7de4ebb101f41a077b3729e631c4990f"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/08d2b5b17493da40.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2851,
+      "sha256": "36730922402538118fadbef3aeb39ad471dc13f63e497fdfef163a612901eed4"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/0e20635d6171b66e.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 34990,
+      "sha256": "29b005c30c896f8386850cf70f908b88d1137723bac547e1ead245cdf7a397fa"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/1edf13f2d13a3d39.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "ed9f44f2938ca89524de707b6b7bd12b0f73eb1a06da7d7e8d2659945fe76c00"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/22a8c6d1ed1a9714.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4222,
+      "sha256": "0e60cb9252aaec7de1c048a03b159b66b37180c1227bd4042018e609dcbc5f20"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/24a65470396e3dff.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3719,
+      "sha256": "2ebc5e594b15a9ca312307f342fe2635afed74bb8e6e770013ee918781f779bf"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/29f2d249c2fcf481.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 5510,
+      "sha256": "cce8a6cd4df6de028cce9c51f5aee214ef10e042c1e4e166532d42da6bcd4b5b"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/2d12a3238521efef.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 14729,
+      "sha256": "b9ea59084d8e4da76b3ace3ab74a10dc2f5bfba8277607d7380ae17c3ce7c854"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/2e54ddcc4122a70f.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2926,
+      "sha256": "955187346c393bd6e2353ff730e5fafe90742e04cea13e9510f39f0152cd0cef"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/2ed7957111e32977.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 40937,
+      "sha256": "7f6a21294373b98a021d41512f73c6e4f6acf099855a383a92582315d5670a97"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/2f495110fea6e041.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3273,
+      "sha256": "d6efbb9e910e736516fec74b92151eb908c8394724f229d402bc645587f04253"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3214366d747142f8.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 27085,
+      "sha256": "d367a38a66ccd92ef5f3cdc89fa5295d31f3261b76aa368f8db175a27a24efb9"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3754e4ebd23d4e1b.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3657,
+      "sha256": "9dbb6399515008ee3a32115e7ce656bb512ef04e0781cdafbc2db1319a0549f4"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3b0a9c09f8bfd30c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4153,
+      "sha256": "fb90c7f6c40a3ee196f45da43046b06c35f68635cef2efdc57138e8d6d3de12f"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3c2f978973fb0370.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3994,
+      "sha256": "034eaad5dc26fa062eb94f7c95650bae51ddf447c2200ebe02427f5fd761ed2e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3ca1dd40f1cea744.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4224,
+      "sha256": "bcdbca4244023a1b76c997228d947a6bc2b9bcbf6cef76a071b39b084a745296"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/3f2c82653a9c9122.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 33195,
+      "sha256": "9f5019348f6d7dae582afa46d43bf049749cf25282b02575df095e7292643daa"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/42b0cae4d43dd0d6.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 35989,
+      "sha256": "9763b1ba4620b5e666a6b72ada4f91292f093d94fb598bb14b2d8a7bdb65bed9"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/42da7ab016a44eef.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "43eab84a2029ec241f924758ef6e36f43bea1fb5881d4416d168c31be34a330e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/44a4a7ac8a9b5d9e.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3353,
+      "sha256": "2133b7fb84a4fc5cfdc285db017a86ca580174298fa6f612446b652be25c6dfe"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/4a19b1bfc72ba17c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2848,
+      "sha256": "d05d6b2d5cf6ce6ff0c6ac913967375547145fe22f3df064900720d1180a2281"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/4b771df846fd5330.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3465,
+      "sha256": "8ca5887c687dd9007b8464f106706d6b0527dd0187161d1fef262a1059917b90"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/51c5a7346d3c797f.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2851,
+      "sha256": "659ce1a55ec2b30a50f3d60ff56b2dd9bc28bfe0e963f713358efe276e3c3761"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/544d9a7a0fbb75b0.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3035,
+      "sha256": "23bfbf91fac22b8d0da94b4ced33d4f946ca2e4533645435c0ae80fe751c2274"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/5e4af2294c12f7cd.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2847,
+      "sha256": "c663182f74ca57fb8623ff13ace952e4d5cb8c2b7ce9dc9f4e4a8430efdaed46"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/6539f6fb4d49ba5a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4354,
+      "sha256": "53cebf2b586f33dae80b49fff60c134d0fc3487d2bdc6762cd78b6deec1e939a"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/71cc7ddfdf592909.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4112,
+      "sha256": "5afe2f7bab142944f64e96a95758bd2c8613bc1d496092a378e3b21219468375"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/72291f932aad9e96.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3143,
+      "sha256": "46f1bfdc9315b82238dec946cafd45bbd413630a08f87afcfb99d64538f82056"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/783e22d14139bf70.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 42808,
+      "sha256": "7290835903d8f9b08149ddfb63e8e2e7cc76e7931faa501f6358ed7dc54fc7a1"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/788b4c1099d0859e.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2965,
+      "sha256": "79bb6dec952bd746341c0742b215dcb7a6c0075e66e301a8aaf0cf6030cc38f4"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/7aa819f6998eb1f5.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 33931,
+      "sha256": "4214c50c302635d2d780a3643807effe571a5865627bfe63f056c6b9f6f17a46"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/7aca8511c7149497.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4743,
+      "sha256": "1f5824f40992f43e5b0ceb4c7ed3e2a52dfb1fd4c66a69a1ea0447dbb8ac7275"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/7b6e080f1991e7b9.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 43439,
+      "sha256": "df728ee518c593243c395c2faeea63186a4af048b33a7dc9ed12fb69bd3d3de2"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/7f32255f8a0b5027.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2855,
+      "sha256": "e3a94cd1fd72ce959e51212abe891d70087c31f2b0e410c2d122204e2b76fa83"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/7f3229d637e151f0.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3546,
+      "sha256": "7162d807303db2d02866459e78f03ddf7d5560b8645ebc625dd928ed68bbfbab"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/857a9d5fa08eb441.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 12852,
+      "sha256": "20b08963d7c972aef9255491f9cd6088bb54fd56cd30dc6f179d317a4518f826"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/87168cbfb6b55017.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "87c626e96a4e7c5f82465ac2fb70f99bc6227a9c321bcd77c9ab067440dac0bb"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/8ab75f65209fb309.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 30032,
+      "sha256": "45822ef5f3d1317a7ff17640d55ef7540d277cff4cd8dbc767ed34d50536339f"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/90ac9ccc44381650.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "89664cb32792ae4c33593efeef26c41cc048833795a40a09ccd4428e02f7812b"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/91ac9d5fe8ec8fe4.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 45653,
+      "sha256": "fdc45ff3f75d18fb5718ea201025d6a7c246e26b0c9c34544706029b1d74c866"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/9340b2f97aba2bb0.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 12003,
+      "sha256": "610fab789603f252f7a2768cf784394660595a35ee1aa409d84e2adb9a5ce91e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/99c71cb2584f193c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2815,
+      "sha256": "09815f7b5b223d34b8d63e589a69ce02d73b774f698001331bc3ee9f6de1592e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/9fe9e1166905c764.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4465,
+      "sha256": "219f5be716d737fbbcc51f50ffdec1a5e7d507ca1ffa0a79de2206a4202867f9"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a02a9a12390b09dc.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 22898,
+      "sha256": "5fa283b535b4f433b5f64aed71d7c1fd1a023975929c51f0d3e1751d96b1cf60"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a3184b7619d9e692.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 14620,
+      "sha256": "16a8c6e608aeff484c5a52b4c4f00e9b3c553241b3d0d8b6da5cd3888dd76467"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a4033ac53f924ba0.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3462,
+      "sha256": "a796f7d4b1d160262f1cbb4e79cb8dbfbeb4f61151f9026b4e8217868bf74f5b"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a619d8189bd0e924.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 5402,
+      "sha256": "8880f8aa9afb0d46c10aa3718a1ad34e1203328a93c297658ec4227d88df2a65"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a6d1538b0a7f544a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 68520,
+      "sha256": "9bcf3595c89722bd54d040f500f2707c6e771c6e1601ca940ad57dec59f429c9"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a8c350390bb3ae5c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3829,
+      "sha256": "6514557382b0eecc40a2e7542e3757378bd575702f8ea0413dbbd3fd69116d9d"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/a9144e630c415ecb.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4852,
+      "sha256": "7e29e6056715fe20a171db1b46b098663b0dbfd0c6ce49fb84f13bb813f10fcd"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/add022480e2e4136.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2849,
+      "sha256": "20f22045e6592ca1fb422a3040bc180e0893252c5479f13ade285626ec9928e8"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ae2777d5e6ac54aa.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3354,
+      "sha256": "53b60738452ab7c330a83120374aa950d243ae27b0b62de025f64bff2efed089"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ae5f615685514431.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3254,
+      "sha256": "9fa4248f4982d97a5b34348be49f8231573dccba3e9a4ab3deb990ebbc5ff845"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/b1f00bc9c58d7a87.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2608,
+      "sha256": "acbf3c48252a6da2b32af0dfdf74e716153be0a664980f729558a84ee17980a7"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/b49e883324106efa.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4115,
+      "sha256": "2e2e8487df43689117e15ad28c381f6317c140e3602c8d497e9d0643bcc1abd8"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/b73079b1cf7ae39b.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4027,
+      "sha256": "2137f87ee39b7fa67e2802575db7c2f3f7d7ec62c07050731a9c824f7e2cfbaf"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/b8579659da19bc9a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2845,
+      "sha256": "ba5be4f2960d9996a4d16b043c5071c7700f24ab497d163f61acc626d6000f5b"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ba0df87c869e937e.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2852,
+      "sha256": "7a3e54ba1d898bdfa92a630690bfd78a2d1f476399fcca073f868b99241a1ebf"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/bad7ed880d98cb52.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2849,
+      "sha256": "71045d2513c50b7edbf377a7391eb02076642ca5a8de0c2c3106dd7a16b54736"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/bb5cf0d196727ac1.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "70963459f93f00d29b8e83e9cc30d613a7c65fc4b51c4fe119d9c7a47ae898ad"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/be560e3e381e2ff2.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2699,
+      "sha256": "80640acccc18213accf5ee8f82406e2aa91137b473039803d87a859d185d7dd7"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/c0f73ccff0b4f675.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 35975,
+      "sha256": "8906d140fb25fd98fc8586348f1576f424eaa357b4dba52c7f0e93720efd1d5c"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/c24fe46437e064bb.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "8c9fb8aa7de2e0a769a0bc98416442f89ecda12ba7c60122376c9585291da79d"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/c5fb23e1b84c6b90.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 10249,
+      "sha256": "974a5eb57a70c46167f9ff7a95c1a225013acf5af031d52b499d2ae0e1c72647"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ca1dcb7afbed0c8c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 11345,
+      "sha256": "841ed68418f921ea7fb710437190da36255476bd8069874294d740b4f34cf9ca"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ccd9f602821edd0d.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "b600799760db94a4f2a4056f838862fb46d87878d2f818fd380f4f7f1dfaf121"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/cf47eeca195e5dcc.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 32208,
+      "sha256": "3c398c0eac81fd72749418b3417d4459cb171ecbda20944814dd27f9f786baf8"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d2977429f3e25072.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 34947,
+      "sha256": "cdbc7cb84a10f9ee3fe08111f2c3b185a411c99e85d08d89076b90151c3cff65"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d32366369b9dfcb5.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 31909,
+      "sha256": "2865952c24631c363ab346fe7455447051c0570aa07bbc68907e7feda89a6e2a"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d4ce76e0759dfeb6.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "b6be9ea131f962816890da5aa57420a6f709649d03b5ad3f570b4e2304b38e9f"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d4f6ad72bfc6d426.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 16038,
+      "sha256": "d45f9f517d4c186b1a3c978b53382b917eae83fb673198beedc86295981b4010"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d4f7b3fd77f8d3e3.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3916,
+      "sha256": "7093f29239e42888c3c2e78c1e3822f52d82a328a22630bf5d7adb92730af21c"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d954f4b946d10bc6.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "ba1510acf9a3b911129fb9f66429a9eecb0a9768d78b8adb03f344903d261021"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/d9db93177914e8e2.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 11236,
+      "sha256": "501835e361ed83e47fba29f2cdbddaeb8ccf84149e8db860afcff333a4aab16e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/dd4e00f91c0b3174.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 32919,
+      "sha256": "a8c045828e62bf1ebda12bd51620a5b99fbdd2811f5e1eb79b13db12dc8265ee"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/e24c911e9ae2c65d.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 38498,
+      "sha256": "d19768b5a3bce80a926d5eaf2b936d951ef2957b3edb75a7734512ab3e461626"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/e4799a6b07eab73c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2850,
+      "sha256": "11a328852af6ea8394cb1fb0591a202fe66e038d1ea2b121728db4ba0bbe4a9b"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/e8dd0a6ab7359657.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 31484,
+      "sha256": "522582704bb9cd6cb4fdad4cef1a9d1f384c3933f54c19e788020b9e3155937e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/e9513724691e58e2.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3885,
+      "sha256": "3c2c4151153db7fe5cc8112a8edf428125f278e68fdb5a255bfe6f456af964f1"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ee090d4f7de6b6ef.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2849,
+      "sha256": "f00e5c15e92a81b8a5f00962ea21e50f9cdbdd635df0ea5090e151c44d8ae1f6"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/f1056d1639a1e3e1.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 4043,
+      "sha256": "70dda8735ad5504f61db336a2408bd0fd83141b57d018552e2d70e52e944587a"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/f754e4dc3c6b646a.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 3162,
+      "sha256": "ec4f53aadc487dd01fe5f7cfcdf05010bfc315358d23fbcdc634a95a55b95143"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/fada95424c365dbb.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2853,
+      "sha256": "320c7c50cb8ff9a159897c100cf4bd5ff86865789878dee4852369b4245470ac"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/fb6bd7e117685ad3.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 12960,
+      "sha256": "f83a7de038778f7baf1760d6ca143a034790423668f1f4597dbc64fe3b49a966"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/fbf0bedddbc12a5c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 40034,
+      "sha256": "608ae9a155bef0cffd27954a3d6bb78947885520ad1999d236bc879f1ef6be4e"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/fd2cf77802ed7ff2.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 2499,
+      "sha256": "1ab20f14db53b2aec75dc939db2e78df7827dec2854ee175c05a999ba7f760f4"
+    },
+    {
+      "file": "otlp/1c1b80bfc0b6d3985768b0116f87acf0/ff6ad3318741415c.otlp.json",
+      "kind": "sanitized-otlp",
+      "bytes": 29368,
+      "sha256": "cb4ecc5cfa0c81ff0d3f7ce75114777cdf184b758af50b3a609a1e5832a619e1"
+    }
+  ],
+  "otlpSegments": 89,
+  "archiveGaps": [],
+  "captureErrorCode": null,
+  "outcome": {
+    "state": "completed",
+    "errorCode": null
+  }
+}

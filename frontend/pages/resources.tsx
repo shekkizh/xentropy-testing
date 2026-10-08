@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import '../docs.css';
 
 const guides = [
+  { title: 'Run a real workflow with a simulated dependency', description: 'Two downloadable examples: gRPC checkout and durable order recovery. Run a baseline, prepare a replacement, and compare the results.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
   {
     title: 'Xentropy and Postman',
     description: 'Use the API requests and tests you already have with a prepared service dependency.',

@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { scenarios, simulateCheckout, money, type Delivery, type ScenarioId, type StepId } from '../demo/checkout';
 import '../product.css';
+import '../docs.css';
 import { recordedRuns } from '../demo/recorded-runs';
 
 function BrowserCheckout() {
@@ -56,7 +57,7 @@ function BrowserCheckout() {
 
 const workflowDemos = [
   {
-    id: 'astronomy-checkout', title: 'Keep checkout working when a dependency changes.',
+    id: 'astronomy-checkout', title: 'Astronomy checkout',
     category: 'Synchronous workflow · gRPC',
     description: 'Exercise an Astronomy Shop checkout slice through native Protocol Buffers clients. Replace a dependency, then test success and failure paths.',
     steps: ['Shipping quote', 'Payment', 'Shipment', 'Order state'],
@@ -64,7 +65,7 @@ const workflowDemos = [
     source: 'OpenTelemetry Astronomy Shop interfaces', sourceHref: 'https://opentelemetry.io/docs/demo/',
   },
   {
-    id: 'order-fulfillment', title: 'Recover a worker without fulfilling an order twice.',
+    id: 'order-fulfillment', title: 'Order fulfillment',
     category: 'Asynchronous workflow · RESP / Streams',
     description: 'Publish an order, interrupt its worker, reclaim the pending job, and verify durable application state with the same native queue client.',
     steps: ['Publish order', 'Worker', 'Commit inventory', 'Acknowledge'],
@@ -76,27 +77,27 @@ const workflowDemos = [
 export default function DemoPage() {
   const [selectedDemo, setSelectedDemo] = useState(workflowDemos[0].id);
   const active = workflowDemos.find(demo => demo.id === selectedDemo)!;
-  return <main id="content" className="workflow-demo-page">
-    <section className="product-container workflow-demo-intro">
-      <Badge variant="outline">Runnable software examples</Badge>
-      <h1>Real clients. Missing dependencies. Workflows you can test.</h1>
-      <p>Start with a working example, ask Xentropy to prepare a replacement service, and check what happens when the workflow succeeds, fails, or recovers.</p>
+  return <main id="content" className="workflow-demo-page reading-page">
+    <header className="reading-page-heading workflow-demo-intro">
+      <Badge variant="secondary"><Workflow size={13} aria-hidden="true" /> Workflow demos</Badge>
+      <h1>Test a complete workflow.</h1>
+      <p>Run an example, prepare a replacement service, and check success, failure, and recovery.</p>
       <div className="workflow-demo-actions"><Button asChild><a href="/docs/workflow-demos">Follow the tutorial <ArrowRight size={15} /></a></Button><Button asChild variant="outline"><a href="/services">Open workspaces</a></Button></div>
-    </section>
-    <section className="product-container workflow-demo-grid" aria-label="Runnable workflow demos">
+    </header>
+    <section className="workflow-demo-grid" aria-label="Runnable workflow demos">
       {workflowDemos.map((demo, index) => <Card key={demo.id} className="workflow-demo-card"><CardContent className="workflow-demo-card-content">
-        <span className="small-label">0{index + 1} / {demo.category}</span><h2>{demo.title}</h2><p>{demo.description}</p>
+        <span className="workflow-demo-meta">0{index + 1} / {demo.category}</span><h2>{demo.title}</h2><p>{demo.description}</p>
         <ol className="workflow-demo-flow" aria-label={`${demo.id} workflow`}>{demo.steps.map(step => <li key={step}>{step}</li>)}</ol>
         <p className="workflow-demo-source">Based on <a href={demo.sourceHref}>{demo.source}</a>. See the tutorial for the exact scope and authored components.</p>
         <div className="workflow-demo-actions"><Button asChild variant="outline"><a href={`/resources/demos/${demo.id}.zip`} download>Download example ↓</a></Button><a href={`/resources/demos/${demo.id}.workspace.json`} download>Get preparation workspace ↓</a></div>
-        {recordedRuns[demo.id]?.passed && <div className="workflow-recorded-run"><strong>Recorded Eve run: passed</strong><span>{recordedRuns[demo.id].operations.find(op => op.operation === 'prepare')?.preparation?.model} · {new Date(recordedRuns[demo.id].finishedAt).toISOString().slice(0, 10)} UTC</span><p>Generated replacement tested in a fresh Vercel Sandbox. Supplied client and test files verified unchanged.</p><div><a href={`/resources/evidence/workflow-demos/${demo.id}/report.json`}>Run evidence ↗</a><a href={`/resources/evidence/workflow-demos/${demo.id}/viewer.jsonl`} download>Agent trace ↓</a><a href={`/resources/evidence/workflow-demos/${demo.id}/prepared.workspace.json`} download>Prepared workspace ↓</a></div></div>}
+        {recordedRuns[demo.id]?.passed && <details className="workflow-recorded-run"><summary><span className="success-dot" aria-hidden="true" /> Recorded Eve run passed</summary><span>{recordedRuns[demo.id].operations.find(op => op.operation === 'prepare')?.preparation?.model} · {new Date(recordedRuns[demo.id].finishedAt).toISOString().slice(0, 10)} UTC</span><p>Generated replacement tested in a fresh Vercel Sandbox. Supplied client and test files verified unchanged.</p><div><a href={`/resources/evidence/workflow-demos/${demo.id}/report.json`}>Run evidence ↗</a><a href={`/resources/evidence/workflow-demos/${demo.id}/viewer.jsonl`} download>Agent trace ↓</a><a href={`/resources/evidence/workflow-demos/${demo.id}/prepared.workspace.json`} download>Prepared workspace ↓</a></div></details>}
       </CardContent></Card>)}
     </section>
-    <section className="product-container workflow-demo-inspector" aria-labelledby="workflow-checks-title">
-      <div><span className="small-label">WHAT YOU WILL VERIFY</span><h2 id="workflow-checks-title">Check the outcome, not just the response.</h2><p>These are executable examples with separate service processes. Download and run them locally, or use a configured hosted Xentropy runtime. This page does not start remote execution.</p></div>
+    <section className="workflow-demo-inspector" aria-labelledby="workflow-checks-title">
+      <div><span className="small-label">WHAT YOU WILL VERIFY</span><h2 id="workflow-checks-title">What each example checks.</h2><p>These are executable examples with separate service processes. Download and run them locally, or use a configured hosted Xentropy runtime. This page does not start remote execution.</p></div>
       <Tabs value={selectedDemo} onValueChange={setSelectedDemo}><TabsList aria-label="Workflow assertions"><TabsTrigger value="astronomy-checkout">Checkout</TabsTrigger><TabsTrigger value="order-fulfillment">Order recovery</TabsTrigger></TabsList><TabsContent value={selectedDemo}><ul>{active.checks.map(check => <li key={check}><CheckCircle2 size={17} aria-hidden="true" /><span>{check}</span></li>)}</ul><a href={`/docs/workflow-demos#${active.id}`}>Walk through this example <ArrowRight size={14} /></a></TabsContent></Tabs>
     </section>
-    <section className="product-container workflow-demo-method" aria-label="Tutorial steps"><h2>From example to your own service</h2><ol><li><strong>Run the baseline</strong><span>Inspect the clients, service boundaries and assertions.</span></li><li><strong>Prepare a replacement</strong><span>Give Xentropy the instructions and existing client files.</span></li><li><strong>Run the same tests</strong><span>Compare actual outcomes and inspect the preparation trace.</span></li></ol><a href="/docs/workflow-demos">Read the complete tutorial →</a></section>
+    <section className="workflow-demo-method" aria-label="Tutorial steps"><h2>From example to your own service</h2><ol><li><strong>Run the baseline</strong><span>Inspect the clients, service boundaries and assertions.</span></li><li><strong>Prepare a replacement</strong><span>Give Xentropy the instructions and existing client files.</span></li><li><strong>Run the same tests</strong><span>Compare actual outcomes and inspect the preparation trace.</span></li></ol><a href="/docs/workflow-demos">Read the complete tutorial →</a></section>
     <details className="workflow-browser-example"><summary>Explore the introductory browser simulation</summary><BrowserCheckout /></details>
   </main>;
 }

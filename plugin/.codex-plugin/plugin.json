@@ -1,7 +1,7 @@
 {
   "name": "xentropy",
-  "version": "0.5.0",
-  "description": "Build hosted service simulations from instructions and files, then run existing clients and tests on Xentropy.",
+  "version": "0.6.0",
+  "description": "Request scoped access from a human principal, build hosted simulations, run native tests, and inspect workflow history on Xentropy.",
   "author": {
     "name": "Xentropy",
     "url": "https://xentropy.tech"
@@ -10,8 +10,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Xentropy",
-    "shortDescription": "Build and test hosted service workspaces",
-    "longDescription": "Build hosted service simulations from instructions and files, then run existing clients and tests on Xentropy.",
+    "shortDescription": "Agent access and native tests",
+    "longDescription": "Request scoped access from a human principal, build hosted simulations, run native tests, and inspect workflow history on Xentropy.",
     "developerName": "Xentropy",
     "category": "Developer Tools",
     "capabilities": [

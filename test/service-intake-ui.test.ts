@@ -19,7 +19,7 @@ function intake(overrides: Record<string, unknown> = {}) {
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection, consumeAuthIntent, openAuth, openRequestedAuth, refreshActivity, refreshHistory, refreshAnalytics, loadRunDetail, renderActivity, renderTimestampedLogs, renderHistoryFiles, selectedHistoryFile, resetActivity, wire};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection, consumeAuthIntent, openAuth, openRequestedAuth, refreshActivity, refreshHistory, refreshAnalytics, loadRunDetail, renderActivity, renderTimestampedLogs, renderHistoryFiles, selectedHistoryFile, resetActivity, wire, consumeAgentCode, refreshAgents, lookupAgentRequest, decideAgentRequest, revokeAgent, renderAgentAccess};', context);
   context.intake.state.serviceOrigin = 'https://runtime.example';
   return { ...context.intake, element };
 }
@@ -932,4 +932,114 @@ test('account changes clear saved evidence and reject late history, analytics, a
   assert.equal(subject.state.activity.analytics, null); assert.equal(subject.state.activity.detail, null); assert.equal(subject.state.activity.records.length, 0);
   assert.equal(subject.element('#history-detail-output').textContent, ''); assert.equal(subject.element('#history-timestamped-logs').children.length, 0); assert.equal(subject.element('#history-logs-status').textContent, ''); assert.equal(subject.element('#history-list').children.length, 0); assert.equal(subject.element('#analytics-workspaces').children.length, 0);
   assert.equal(subject.element('#analytics-content').hidden, true); assert.equal(subject.element('#history-detail-content').hidden, true); assert.equal(subject.element('#activity-workspace').disabled, true);
+});
+
+const agentCapabilities = {supported: true, registrationAvailable: false, approvalOrigin: null, requestExpiresInSeconds: 600, maxGrantDays: 30};
+const safeAgent = (overrides: Record<string, unknown> = {}) => ({id: 'agent-1', name: 'My coding agent', scopes: ['workspaces:read', 'workspaces:run'], createdAt: new Date(Date.now() - 60000).toISOString(), expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(), revokedAt: null, ...overrides});
+const agentRequest = (overrides: Record<string, unknown> = {}) => ({id: 'request-1', name: 'My coding agent', scopes: ['workspaces:read', 'workspaces:write', 'workspaces:run', 'workspaces:prepare'], expiresAt: new Date(Date.now() + 600000).toISOString(), status: 'pending', ...overrides});
+function agentSubject(fetch: (url: string, options: any) => Promise<unknown>, overrides: Record<string, unknown> = {}) {
+  const subject = intake({fetch, ...overrides}); clerkSession(subject);
+  subject.state.remote = {origin: 'https://runtime.example', authentication: 'clerk', userId: 'user-a', sessionId: 'session-a', controller: new AbortController(), capabilities: {...remoteCapabilities, agentAuthorization: agentCapabilities}};
+  return subject;
+}
+
+test('agent transport only permits exact human management routes and methods', async () => {
+  let calls = 0;
+  const subject = agentSubject(async () => {calls++; return response([]);});
+  for (const path of ['/agents', '/agents/agent-1/revoke', '/agent-authorizations?userCode=ABCD-EFGH', '/agent-authorizations/request-1/approve', '/agent-authorizations/request-1/deny']) assert.equal(subject.remotePath(path), `/v1${path}`);
+  for (const path of ['/agents?token=x', '/agents/agent-1', '/agents/../revoke', '/agent-authorizations', '/agent-authorizations?userCode=ABCD-EFGH&token=x', '/agent-authorizations?userCode=ABCD-EFGH&userCode=ABCD-EFGH', '/agent-authorizations/request-1/poll']) assert.throws(() => subject.remotePath(path));
+  await assert.rejects(() => subject.apiRequest('/agents', 'POST'), /Unsupported agent access operation/);
+  await assert.rejects(() => subject.apiRequest('/agent-authorizations/request-1/approve', 'GET'), /Unsupported agent access operation/);
+  subject.state.remote.authentication = 'operator'; subject.state.remote.token = 'xent_s_operator';
+  await assert.rejects(() => subject.apiRequest('/agents'), /your own account/); assert.equal(calls, 0);
+});
+
+test('agent codes only prefill, are consumed once, preserve other launch parameters, and stay outside drafts', () => {
+  const rewrites: string[] = [], saved: string[] = []; let calls = 0;
+  const subject = intake({location: {href: 'https://xentropy.tech/services?agent_code=abcd-efgh&auth=sign-in&example=astronomy-checkout&source=agent#agent-access'}, history: {replaceState: (_a: unknown, _b: unknown, url: string) => rewrites.push(url)}, localStorage: {setItem: (_key: string, value: string) => saved.push(value)}, fetch: async () => {calls++; return response({});}});
+  subject.consumeAgentCode(); assert.equal(subject.element('#agent-user-code').value, 'ABCD-EFGH');
+  assert.equal(rewrites[0], '/services?auth=sign-in&example=astronomy-checkout&source=agent#agent-access');
+  assert.equal(subject.state.agentAccess.request, null); assert.equal(calls, 0);
+  subject.saveDraft(); assert.equal(saved.some(value => value.includes('ABCD-EFGH')), false);
+});
+
+test('human sign-in looks up a prefilled code without approval and approves only explicitly selected scopes', async () => {
+  const posts: {url: string; body: any}[] = [];
+  const subject = intake({location: {href: 'https://xentropy.tech/services?agent_code=ABCD-EFGH#agent-access'}, fetch: async (url: string, options: any) => {
+    if (options.method === 'POST') {posts.push({url, body: JSON.parse(options.body)}); return response(safeAgent());}
+    if (url.endsWith('/capabilities')) return response({...clerkCapabilities(), agentAuthorization: agentCapabilities});
+    if (url.endsWith('/subscription')) return response(remoteSubscription());
+    if (url.endsWith('/workspaces') || url.endsWith('/agents')) return response([]);
+    if (url.includes('/agent-authorizations?')) return response(agentRequest({name: '<img src=x> Unverified name'}));
+    return response(url.includes('/analytics') ? workflowAnalytics() : {records: [], nextCursor: null});
+  }});
+  subject.consumeAgentCode(); clerkSession(subject); await subject.connectHosted(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(posts.length, 0); assert.equal(subject.state.agentAccess.request.name, '<img src=x> Unverified name');
+  assert.equal(subject.element('#agent-request-metadata').children[0].children[1].textContent, '<img src=x> Unverified name');
+  assert.deepEqual(Array.from(subject.state.agentAccess.scopes), ['workspaces:read']); assert.equal(subject.element('#approve-agent').disabled, true);
+  assert.equal(subject.state.agentAccess.scopeInputs.get('workspaces:read').disabled, true);
+  const run = subject.state.agentAccess.scopeInputs.get('workspaces:run'); run.checked = true; run.onchange();
+  await subject.decideAgentRequest('approve'); assert.equal(posts.length, 0, 'Recognition must be explicit.');
+  subject.element('#agent-recognized').checked = true; subject.element('#agent-grant-days').value = '7'; await subject.decideAgentRequest('approve');
+  assert.equal(posts.length, 1); assert.deepEqual(JSON.parse(JSON.stringify(posts[0].body)), {scopes: ['workspaces:read', 'workspaces:run'], expiresInDays: 7});
+  assert.equal(subject.state.agentAccess.request.status, 'approved'); assert.equal(subject.element('#agent-approval-form').hidden, true); assert.equal(subject.state.agentAccess.agents.length, 1);
+});
+
+test('denial requires a reviewed request and expired requests cannot be approved', async () => {
+  const posts: any[] = [];
+  const subject = agentSubject(async (url, options) => {if (options.method === 'POST') {posts.push(JSON.parse(options.body)); return response({status: 'denied'});} return response(agentRequest());});
+  await subject.decideAgentRequest('deny'); assert.equal(posts.length, 0);
+  await subject.lookupAgentRequest('ABCD-EFGH'); await subject.decideAgentRequest('deny'); assert.deepEqual(posts, [{}]);
+  assert.equal(subject.state.agentAccess.request.status, 'denied'); assert.match(subject.element('#agent-action-status').textContent, /denied/);
+  subject.state.agentAccess.request = agentRequest({expiresAt: new Date(Date.now() - 1000).toISOString()}); subject.element('#agent-recognized').checked = true;
+  subject.renderAgentAccess(); await subject.decideAgentRequest('approve'); assert.equal(posts.length, 1); assert.equal(subject.element('#approve-agent').disabled, true); assert.match(subject.element('#agent-request-status').textContent, /expired/);
+});
+
+test('grant revocation wins over an older pending list and works while new registration is unavailable', async () => {
+  let finishList: (value: unknown) => void = () => {};
+  const subject = agentSubject(async (url, options) => options.method === 'POST' ? response(safeAgent({revokedAt: new Date().toISOString()})) : new Promise(resolve => {finishList = resolve;}));
+  subject.state.agentAccess.agents = [safeAgent()]; subject.state.agentAccess.loaded = true; subject.renderAgentAccess();
+  assert.equal(subject.element('#agent-registration-status').hidden, false);
+  const oldList = subject.refreshAgents(); await subject.revokeAgent('agent-1'); finishList(response([safeAgent()])); await oldList;
+  assert.ok(subject.state.agentAccess.agents[0].revokedAt); assert.equal(subject.state.agentAccess.grantButtons.get('agent-1').disabled, true); assert.match(subject.element('#agent-action-status').textContent, /revoked/);
+});
+
+test('changing an entered code clears its reviewed request and rejects a late lookup', async () => {
+  let finish: (value: unknown) => void = () => {};
+  const subject = agentSubject(async () => new Promise(resolve => {finish = resolve;})); subject.wire();
+  const lookup = subject.lookupAgentRequest('ABCD-EFGH'); await new Promise(resolve => setImmediate(resolve));
+  subject.element('#agent-user-code').oninput({target: {value: 'WXYZ-2345'}}); finish(response(agentRequest())); await lookup;
+  assert.equal(subject.state.agentAccess.code, 'WXYZ-2345'); assert.equal(subject.state.agentAccess.request, null); assert.equal(subject.element('#agent-request-review').hidden, true);
+});
+
+test('account switches clear grants and pending review and ignore late list, lookup, approval, and revoke responses', async () => {
+  for (const operation of ['list', 'lookup', 'approve', 'revoke']) {
+    let finish: (value: unknown) => void = () => {};
+    const subject = agentSubject(async () => new Promise(resolve => {finish = resolve;}));
+    subject.state.agentAccess.agents = [safeAgent({name: 'Private previous account agent'})]; subject.state.agentAccess.request = agentRequest({name: 'Private previous account request'}); subject.state.agentAccess.scopes = ['workspaces:read']; subject.state.agentAccess.code = 'ABCD-EFGH';
+    subject.renderAgentAccess(); subject.element('#agent-recognized').checked = true; subject.element('#agent-grant-days').value = '7';
+    const pending = operation === 'list' ? subject.refreshAgents() : operation === 'lookup' ? subject.lookupAgentRequest('ABCD-EFGH') : operation === 'approve' ? subject.decideAgentRequest('approve') : subject.revokeAgent('agent-1');
+    await new Promise(resolve => setImmediate(resolve)); clerkSession(subject, 'user-b', 'session-b'); subject.resetHostedSession();
+    finish(response(operation === 'list' ? [safeAgent()] : operation === 'lookup' ? agentRequest() : safeAgent({revokedAt: operation === 'revoke' ? new Date().toISOString() : null}))); await pending;
+    assert.equal(subject.state.agentAccess.agents.length, 0); assert.equal(subject.state.agentAccess.request, null); assert.equal(subject.state.agentAccess.code, '');
+    assert.equal(subject.element('#agent-grants').children.length, 0); assert.equal(subject.element('#agent-request-metadata').children.length, 0); assert.equal(subject.element('#agent-access').hidden, true); assert.equal(subject.element('#agent-user-code').value, '');
+  }
+});
+
+test('old capabilities and operator access skip agent requests without interfering with workspaces', async () => {
+  let calls = 0;
+  const subject = activitySubject(async () => {calls++; return response([]);}); await subject.refreshAgents(); await subject.lookupAgentRequest('ABCD-EFGH'); assert.equal(calls, 0);
+  subject.state.authConfigured = true; subject.renderAgentAccess(); assert.equal(subject.element('#agent-access').hidden, false, 'An entered code can explain the required human connection.');
+  subject.state.agentAccess.code = ''; subject.renderAgentAccess(); assert.equal(subject.element('#agent-access').hidden, true);
+  assert.equal(subject.state.selected, 'remote-1'); assert.equal(subject.state.records[0].state, 'ready');
+});
+
+test('run actors display the immutable recorded identity and missing legacy actors honestly', async () => {
+  const subject = agentSubject(async () => response(runDetail('run-1', {actor: {type: 'agent', agentId: 'agent-original', name: 'Original agent name'}})));
+  await subject.loadRunDetail('run-1');
+  assert.equal(subject.element('#history-detail-metadata').children[1].children[1].textContent, 'Agent: Original agent name (agent-original)');
+  subject.state.agentAccess.agents = [safeAgent({name: 'Renamed agent'})]; subject.renderActivity();
+  assert.equal(subject.element('#history-detail-metadata').children[1].children[1].textContent, 'Agent: Original agent name (agent-original)');
+  subject.state.activity.detail.actor = null; subject.state.activity.renderedDetail = null; subject.renderActivity();
+  assert.equal(subject.element('#history-detail-metadata').children[1].children[1].textContent, 'Actor not recorded');
 });

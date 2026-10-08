@@ -2,7 +2,8 @@
 const $ = selector => document.querySelector(selector);
 const storageKey = 'xentropy.service-draft.v2';
 const emptyActivity = () => ({workspaceId: '', days: '30', operation: '', outcome: '', records: [], nextCursor: null, historyLoading: false, historyError: null, historyLoaded: false, historyRequest: 0, analytics: null, analyticsLoading: false, analyticsError: null, analyticsRequest: 0, detailId: null, detail: null, detailLoading: false, detailError: null, detailRequest: 0, logs: null, logsError: null, inputFiles: null, resultFiles: null, filesError: null, renderedWorkspaceOptions: null, renderedAnalytics: null, renderedHistory: null, renderedHistoryLength: -1, historyButtons: new Map(), renderedDetail: null, renderedLogs: null, renderedLogStream: null});
-const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, connectionError: null, sessionExpired: false, requestedAuth: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null, activity: emptyActivity()};
+const emptyAgentAccess = (code = '') => ({code, request: null, scopes: [], agents: [], loaded: false, listLoading: false, listError: null, lookupLoading: false, lookupError: null, notice: null, operation: null, listRequest: 0, lookupRequest: 0, mutationRequest: 0, renderedAgents: null, renderedRequest: null, grantButtons: new Map()});
+const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, connectionError: null, sessionExpired: false, requestedAuth: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null, activity: emptyActivity(), agentAccess: emptyAgentAccess()};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
 const validPath = path => typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/^[a-z]:/i.test(path) && !/[\\\x00-\x1f]/.test(path) && !path.split('/').some(part => !part || ['.', '..', '.git', '.codex'].includes(part.normalize('NFC').toLowerCase()));
@@ -301,6 +302,8 @@ function remoteOrigin(value) {
 function remotePath(path) {
   if (path === '/capabilities') return '/v1/capabilities';
   if (path === '/subscription') return '/v1/subscription';
+  if (path === '/agents' || /^\/agents\/[a-zA-Z0-9_-]+\/revoke$/.test(path) || /^\/agent-authorizations\/[a-zA-Z0-9_-]+\/(?:approve|deny)$/.test(path)) return `/v1${path}`;
+  if (/^\/agent-authorizations\?userCode=[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(path)) return `/v1${path}`;
   if (/^\/runs\/[a-zA-Z0-9_-]+$/.test(path)) return `/v1${path}`;
   if (/^\/(?:runs|analytics)(?:\?|$)/.test(path)) {
     const parsed = new URL(path, 'https://path.invalid');
@@ -319,6 +322,11 @@ function remotePath(path) {
 async function apiRequest(path, method = 'GET', body, options = {}, remote = state.remote) {
   if (!remote) throw new Error('Sign in or connect to the configured platform before continuing.');
   if (/^\/(?:runs|analytics)(?:[/?]|$)/.test(path) && method !== 'GET') throw new Error('Activity requests are read-only.');
+  if (/^\/(?:agents|agent-authorizations)(?:[/?]|$)/.test(path)) {
+    if (remote.authentication !== 'clerk' || !sameClerkSession(remote)) throw new Error('Sign in with your own account to manage agent access.');
+    const mutation = /\/(?:approve|deny|revoke)$/.test(path);
+    if (method !== (mutation ? 'POST' : 'GET')) throw new Error('Unsupported agent access operation.');
+  }
   const epoch = state.epoch;
   const assertCurrent = () => {
     if (remote?.authentication === 'clerk' && (epoch !== state.epoch || !sameClerkSession(remote))) throw new Error('Your account session changed. Reconnect before using hosted execution.');
@@ -358,9 +366,10 @@ function responseRecord(value) {
   if (!record || typeof record.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(record.id) || typeof record.name !== 'string' || typeof record.output !== 'string' || !['draft', 'preparing', 'ready', 'running', 'passed', 'failed', 'cancelled'].includes(record.state)) throw new Error('The platform returned an invalid workspace record.');
   return record;
 }
-function resetConnectionRecords() {
+function resetConnectionRecords(options = {}) {
   clearTimeout(state.timer); state.records = []; state.selected = null; state.attempt = null; state.operation = null; state.epoch++; clearInspection();
   resetActivity();
+  resetAgentAccess(options.keepAgentCode === true);
   $('#record-hosting').hidden = true;
 }
 const creditAmount = value => Number.isSafeInteger(value) && value >= 0;
@@ -425,6 +434,7 @@ async function refreshSubscription(remote = state.remote, epoch = state.epoch) {
     remote.subscriptionError = error.status === 401 || error.status === 403 ? 'Subscription access was denied. Reconnect with a valid credential.' : 'Credit balance unavailable. Refresh to check the balance before another operation.';
   }
   renderCredits();
+  renderAgentAccess();
 }
 function renderConnection() {
   const hosted = Boolean(state.remote), configured = Boolean(state.serviceOrigin), signedIn = Boolean(state.clerk?.session && state.clerk?.user);
@@ -453,6 +463,7 @@ function renderConnection() {
   $('#execution-scope').textContent = 'Prepare and Run use workspace files on the platform. Each operation uses a fresh sandbox and consumes the displayed credits when admitted.';
   $('#run-explanation').textContent = `Keep the service and test client in the same run, with the server stopped when tests finish. Runs have a ${seconds}-second limit and do not expose a persistent public service.`;
   renderCredits();
+  renderAgentAccess();
 }
 async function connectHosted(token = '') {
   if (!state.serviceOrigin) throw new Error('Platform execution is unavailable: no endpoint is configured.');
@@ -482,11 +493,13 @@ async function connectHosted(token = '') {
     if (!Array.isArray(records)) throw new Error('The platform returned an invalid workspace list.');
     records.forEach(responseRecord);
     if (epoch !== state.epoch || (remote.authentication === 'clerk' && !sameClerkSession(remote))) throw new Error('The connection changed. Reconnect to continue.');
-    remote.capabilities = capabilities; remote.subscription = subscription; resetConnectionRecords(); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
+    remote.capabilities = capabilities; remote.subscription = subscription; resetConnectionRecords({keepAgentCode: true}); state.remote = remote; state.records = records; state.selected = records[0]?.id ?? null;
     setHostedModels(capabilities, false); if (!state.authConfigured) $('#hosted-connection').open = true;
     renderConnection(); renderRecords(); schedulePoll();
     message('Connected to Xentropy. Create a workspace when your instructions and files are ready.');
     void refreshActivity();
+    void refreshAgents();
+    if (state.agentAccess.code) void lookupAgentRequest(state.agentAccess.code);
   } catch (error) {if (state.pendingRemote === remote) state.connectionError = error.message || 'Could not reach the platform. Try again.'; throw error;}
   finally {if (state.pendingRemote === remote) {state.pendingRemote = null; state.connecting = false; renderConnection();}}
 }
@@ -646,6 +659,7 @@ const countLabel = value => value.toLocaleString('en-US');
 const durationLabel = value => value === null ? 'Unavailable' : value < 1000 ? `${Math.round(value)} ms` : value < 60000 ? `${(value / 1000).toFixed(1)} sec` : `${(value / 60000).toFixed(1)} min`;
 const passRateLabel = value => value === null ? 'No measured runs' : `${value.toFixed(1)}%`;
 const dateLabel = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined, {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}) : 'Unavailable';
+const runActorLabel = actor => actor?.type === 'human' ? 'Human account' : actor?.type === 'agent' && typeof actor.name === 'string' && typeof actor.agentId === 'string' ? `Agent: ${actor.name} (${actor.agentId})` : 'Actor not recorded';
 function activityNode(tag, text, className) {
   const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node;
 }
@@ -733,7 +747,7 @@ function renderHistory() {
       button.setAttribute('aria-label', `${run.operation === 'prepare' ? 'Preparation' : 'Run'} of ${run.workspaceName}, ${outcomeLabel(run.outcome)}, ${dateLabel(run.startedAt)}`);
       const heading = activityNode('span', undefined, 'history-entry-heading'), badge = activityNode('span', outcomeLabel(run.outcome), 'state-pill'); badge.dataset.state = run.outcome;
       heading.append(activityNode('strong', run.workspaceName), badge);
-      button.append(heading, activityNode('span', `${run.operation === 'prepare' ? 'Preparation' : 'Run'} · ${dateLabel(run.startedAt)}`, 'history-entry-meta'), activityNode('span', `${durationLabel(run.durationMs)} · ${creditAmount(run.charge?.amountMicroUsd) ? `${creditLabel(run.charge.amountMicroUsd)} credits` : 'Charge unavailable'}`, 'history-entry-meta'));
+      button.append(heading, activityNode('span', `${run.operation === 'prepare' ? 'Preparation' : 'Run'} · ${dateLabel(run.startedAt)}`, 'history-entry-meta'), activityNode('span', runActorLabel(run.actor), 'history-entry-meta'), activityNode('span', `${durationLabel(run.durationMs)} · ${creditAmount(run.charge?.amountMicroUsd) ? `${creditLabel(run.charge.amountMicroUsd)} credits` : 'Charge unavailable'}`, 'history-entry-meta'));
       button.onclick = () => {void loadRunDetail(run.id, true);}; item.append(button); list.append(item); activity.historyButtons.set(run.id, button);
     }
   }
@@ -813,7 +827,7 @@ function renderRunDetail() {
   activity.renderedDetail = detail;
   $('#history-detail-name').textContent = detail.workspaceName; $('#history-detail-outcome').textContent = outcomeLabel(detail.outcome); $('#history-detail-outcome').dataset.state = detail.outcome;
   const metadata = $('#history-detail-metadata'); metadata.replaceChildren();
-  const entries = [['Operation', detail.operation === 'prepare' ? 'Preparation' : 'Run'], ['Started', dateLabel(detail.startedAt)], ['Finished', dateLabel(detail.finishedAt)], ['Duration', durationLabel(detail.durationMs)], ['Model', detail.model ?? 'Not recorded'], ['Credits', creditAmount(detail.charge?.amountMicroUsd) ? creditLabel(detail.charge.amountMicroUsd) : 'Not recorded'], ['Operation ID', detail.id]];
+  const entries = [['Operation', detail.operation === 'prepare' ? 'Preparation' : 'Run'], ['Actor', runActorLabel(detail.actor)], ['Started', dateLabel(detail.startedAt)], ['Finished', dateLabel(detail.finishedAt)], ['Duration', durationLabel(detail.durationMs)], ['Model', detail.model ?? 'Not recorded'], ['Credits', creditAmount(detail.charge?.amountMicroUsd) ? creditLabel(detail.charge.amountMicroUsd) : 'Not recorded'], ['Operation ID', detail.id]];
   const usage = detail.inferenceUsage;
   if (creditAmount(usage?.inputTokens) && creditAmount(usage?.outputTokens)) entries.push(['Model usage', `${countLabel(usage.inputTokens)} input · ${countLabel(usage.outputTokens)} output tokens${usage.partial ? ' (partial)' : ''}`]);
   if (typeof detail.hosting?.cleanup === 'string') entries.push(['Sandbox cleanup', detail.hosting.cleanup]);
@@ -866,6 +880,145 @@ function renderHistoryPreview() {
     $('#history-file-preview').textContent = text.length > 100000 ? `${text.slice(0, 100000)}\n\n[Preview truncated; download the complete file.]` : text || '(Empty file)';
   } catch {$('#history-file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect its original bytes.`;}
 }
+const agentScopes = {
+  'workspaces:read': ['Read account data', 'Access all your workspaces, files, run history, and credits. Required for agent access.'],
+  'workspaces:write': ['Create workspaces', 'Save new workspaces and upload their files to your account.'],
+  'workspaces:run': ['Run workspaces', 'Run commands and cancel runs. Admitted runs consume your credits.'],
+  'workspaces:prepare': ['Prepare workspaces', 'Generate workspace files using an approved model and cancel preparation. Admitted preparation consumes your credits.'],
+};
+const humanAgentAccess = () => Boolean(state.remote?.authentication === 'clerk' && sameClerkSession(state.remote) && state.remote.capabilities?.agentAuthorization?.supported === true);
+function agentContext() {return {remote: state.remote, epoch: state.epoch, access: state.agentAccess};}
+function agentCurrent(context) {return state.remote === context.remote && state.epoch === context.epoch && state.agentAccess === context.access && humanAgentAccess();}
+function validAgentScopes(scopes) {return Array.isArray(scopes) && scopes.includes('workspaces:read') && scopes.every(scope => Object.hasOwn(agentScopes, scope)) && new Set(scopes).size === scopes.length;}
+function validAgent(value) {
+  if (!value || !/^[a-zA-Z0-9_-]+$/.test(value.id ?? '') || typeof value.name !== 'string' || !validAgentScopes(value.scopes) || !Number.isFinite(Date.parse(value.createdAt)) || !Number.isFinite(Date.parse(value.expiresAt)) || (value.revokedAt !== null && !Number.isFinite(Date.parse(value.revokedAt)))) throw new Error('The platform returned an invalid agent grant.');
+  return value;
+}
+function clearAgentRequest() {
+  const access = state.agentAccess; access.request = null; access.scopes = []; access.renderedRequest = null; access.scopeInputs = new Map();
+  $('#agent-request-metadata').replaceChildren(); $('#agent-request-scopes').replaceChildren(); $('#agent-request-status').textContent = '';
+  $('#agent-recognized').checked = false; $('#agent-grant-days').value = '7'; $('#agent-request-review').hidden = true;
+}
+function resetAgentAccess(keepCode = false) {
+  state.agentAccess = emptyAgentAccess(keepCode ? state.agentAccess.code : ''); clearAgentRequest();
+  $('#agent-user-code').value = state.agentAccess.code;
+  for (const selector of ['#agent-lookup-error', '#agent-list-error', '#agent-action-status', '#agent-list-status']) $(selector).textContent = '';
+  $('#agent-grants').replaceChildren();
+}
+function consumeAgentCode() {
+  const url = new URL(location.href), code = url.searchParams.get('agent_code');
+  if (code === null) return;
+  url.searchParams.delete('agent_code'); history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  state.agentAccess.code = code.trim().toUpperCase(); $('#agent-user-code').value = state.agentAccess.code;
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(state.agentAccess.code)) state.agentAccess.lookupError = 'Use the nine-character connection code shown by your agent, such as ABCD-EFGH.';
+}
+function renderAgentAccess() {
+  const access = state.agentAccess, human = humanAgentAccess(), capabilities = state.remote?.capabilities?.agentAuthorization;
+  const visible = state.authConfigured && (capabilities?.supported === true || Boolean(access.code));
+  $('#agent-access').hidden = $('#agent-access-nav').hidden = !visible;
+  $('#agent-access-status').textContent = human ? 'You are reviewing access for your signed-in account. Agent access uses a separate identity and never shares your sign-in session.' : state.remote ? 'Agent access requires a platform configured for human account sign-in.' : 'Sign in and connect to your own account to review this request. A connection code never approves access by itself.';
+  $('#agent-registration-status').hidden = !human || capabilities?.registrationAvailable !== false;
+  $('#agent-registration-status').textContent = 'New agent connection requests are unavailable on this deployment. You can still review existing requests and revoke connected agents.';
+  $('#lookup-agent').disabled = !human || access.lookupLoading || Boolean(access.operation);
+  $('#lookup-agent').textContent = access.lookupLoading ? 'Loading request…' : 'Review request';
+  $('#agent-user-code').disabled = Boolean(access.operation);
+  $('#refresh-agents').disabled = $('#retry-agents').disabled = !human || access.listLoading || Boolean(access.operation);
+  $('#agent-lookup-error').textContent = access.lookupError ?? ''; $('#agent-lookup-error').hidden = !access.lookupError;
+  $('#agent-list-error').textContent = access.listError ?? ''; $('#agent-list-error-box').hidden = !access.listError;
+  $('#agent-action-status').textContent = access.notice ?? ''; $('#agent-action-status').hidden = !access.notice;
+  const request = access.request, pending = Boolean(human && request?.status === 'pending' && Date.parse(request.expiresAt) > Date.now());
+  $('#agent-request-review').hidden = !human || !request;
+  if (request && access.renderedRequest !== request) {
+    access.renderedRequest = request;
+    const metadata = $('#agent-request-metadata'); metadata.replaceChildren();
+    const user = state.clerk?.user, account = user?.primaryEmailAddress?.emailAddress || user?.fullName || user?.username || user?.id || 'Your signed-in account';
+    for (const [label, value] of [['Agent name', request.name], ['Your account', account], ['Identity', 'A separate agent principal acting for your account'], ['Request ID', request.id], ['Request expires', dateLabel(request.expiresAt)]]) {const row = activityNode('div'); row.append(activityNode('dt', label), activityNode('dd', value)); metadata.append(row);}
+    const scopes = $('#agent-request-scopes'); scopes.replaceChildren(); access.scopeInputs = new Map();
+    for (const scope of request.scopes) {
+      const label = activityNode('label', undefined, 'agent-scope-label'), input = activityNode('input'); input.type = 'checkbox'; input.value = scope; input.checked = access.scopes.includes(scope);
+      const text = activityNode('span'); text.append(activityNode('strong', `${agentScopes[scope][0]} (${scope})`), activityNode('span', agentScopes[scope][1])); label.append(input, text); scopes.append(label); access.scopeInputs.set(scope, input);
+      input.onchange = () => {if (state.agentAccess !== access || access.request !== request || access.operation) return; access.scopes = request.scopes.filter(value => value === 'workspaces:read' || access.scopeInputs.get(value)?.checked); renderAgentAccess();};
+    }
+  }
+  $('#agent-request-status').textContent = request ? pending ? 'Choose only the permissions this agent needs. Read access is required; execution permissions can spend your account credits.' : `This request is ${request.status === 'pending' ? 'expired' : request.status}. It cannot be approved here.` : '';
+  $('#agent-approval-form').hidden = !pending;
+  for (const [scope, input] of access.scopeInputs ?? []) input.disabled = !pending || scope === 'workspaces:read' || Boolean(access.operation);
+  $('#agent-grant-days').disabled = $('#agent-recognized').disabled = !pending || Boolean(access.operation);
+  $('#approve-agent').disabled = !pending || !$('#agent-recognized').checked || Boolean(access.operation);
+  $('#deny-agent').disabled = !pending || Boolean(access.operation);
+  $('#approve-agent').textContent = access.operation === 'approve' ? 'Approving…' : 'Approve agent access';
+  $('#agent-list-status').textContent = !human ? 'Connected agents appear after signing in.' : access.listLoading ? 'Loading connected agents…' : access.loaded ? access.agents.length ? `${access.agents.length} agent grants. Review their scopes and expiry below.` : 'No agents have access to your account.' : '';
+  if (access.renderedAgents !== access.agents) {
+    access.renderedAgents = access.agents; access.grantButtons.clear(); const list = $('#agent-grants'); list.replaceChildren();
+    for (const agent of access.agents) {
+      const item = activityNode('li'), heading = activityNode('div', undefined, 'agent-grant-heading'), expired = Date.parse(agent.expiresAt) <= Date.now();
+      const title = activityNode('div'); title.append(activityNode('strong', agent.name), activityNode('span', `Agent principal ${agent.id}`, 'hint')); heading.append(title, activityNode('span', agent.revokedAt ? 'Revoked' : expired ? 'Expired' : 'Active', 'state-pill'));
+      item.append(heading, activityNode('p', agent.scopes.join(' · '), 'agent-grant-scopes'), activityNode('p', `Created ${dateLabel(agent.createdAt)} · Expires ${dateLabel(agent.expiresAt)}${agent.revokedAt ? ` · Revoked ${dateLabel(agent.revokedAt)}` : ''}`, 'hint'));
+      const button = activityNode('button', 'Revoke access', 'button'); button.type = 'button'; button.setAttribute('aria-label', `Revoke access for ${agent.name}`); button.onclick = () => {void revokeAgent(agent.id);}; item.append(button); list.append(item); access.grantButtons.set(agent.id, button);
+    }
+  }
+  for (const agent of access.agents) {const button = access.grantButtons.get(agent.id); if (button) button.disabled = !human || Boolean(access.operation) || Boolean(agent.revokedAt) || Date.parse(agent.expiresAt) <= Date.now();}
+}
+async function refreshAgents() {
+  if (!humanAgentAccess()) return;
+  const context = agentContext(), access = context.access, requestId = ++access.listRequest;
+  access.listLoading = true; access.listError = null; renderAgentAccess();
+  try {
+    const agents = await apiRequest('/agents', 'GET', undefined, {signal: AbortSignal.timeout(20000)}, context.remote);
+    if (!agentCurrent(context) || requestId !== access.listRequest) return;
+    if (!Array.isArray(agents)) throw new Error('The platform returned an invalid agent list.'); agents.forEach(validAgent);
+    access.agents = agents; access.loaded = true;
+  } catch (error) {if (agentCurrent(context) && requestId === access.listRequest) access.listError = `Agent access could not load: ${error.message}`;}
+  finally {if (agentCurrent(context) && requestId === access.listRequest) {access.listLoading = false; renderAgentAccess();}}
+}
+async function lookupAgentRequest(code = $('#agent-user-code').value, focus = false) {
+  const access = state.agentAccess;
+  if (access.operation) return;
+  access.code = code.trim().toUpperCase(); $('#agent-user-code').value = access.code;
+  if (!humanAgentAccess()) {renderAgentAccess(); return;}
+  const context = agentContext(), requestId = ++access.lookupRequest; clearAgentRequest(); access.lookupError = null; access.notice = null;
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(access.code)) {access.lookupError = 'Enter a connection code such as ABCD-EFGH.'; renderAgentAccess(); return;}
+  access.lookupLoading = true; renderAgentAccess();
+  try {
+    const request = await apiRequest(`/agent-authorizations?userCode=${access.code}`, 'GET', undefined, {signal: AbortSignal.timeout(20000)}, context.remote);
+    if (!agentCurrent(context) || requestId !== access.lookupRequest) return;
+    if (!request || !/^[a-zA-Z0-9_-]+$/.test(request.id ?? '') || typeof request.name !== 'string' || !validAgentScopes(request.scopes) || !Number.isFinite(Date.parse(request.expiresAt)) || !['pending', 'approved', 'denied', 'expired'].includes(request.status)) throw new Error('The platform returned an invalid connection request.');
+    access.request = request; access.scopes = ['workspaces:read']; renderAgentAccess(); if (focus) $('#agent-request-review').focus();
+  } catch (error) {if (agentCurrent(context) && requestId === access.lookupRequest) access.lookupError = `Request could not load: ${error.message}`;}
+  finally {if (agentCurrent(context) && requestId === access.lookupRequest) {access.lookupLoading = false; renderAgentAccess();}}
+}
+async function decideAgentRequest(decision) {
+  if (!humanAgentAccess() || !['approve', 'deny'].includes(decision)) return;
+  const context = agentContext(), access = context.access, request = access.request;
+  if (access.operation || request?.status !== 'pending' || Date.parse(request.expiresAt) <= Date.now()) {renderAgentAccess(); return;}
+  const scopes = access.scopes.filter(scope => request.scopes.includes(scope));
+  if (decision === 'approve' && (!$('#agent-recognized').checked || !validAgentScopes(scopes))) return;
+  const expiresInDays = Number($('#agent-grant-days').value);
+  if (decision === 'approve' && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 30)) return;
+  const mutationId = ++access.mutationRequest; access.listRequest++; access.listLoading = false; access.operation = decision; access.lookupError = null; access.notice = null; renderAgentAccess();
+  try {
+    const result = await apiRequest(`/agent-authorizations/${request.id}/${decision}`, 'POST', decision === 'approve' ? {scopes, expiresInDays} : {}, {signal: AbortSignal.timeout(20000)}, context.remote);
+    if (!agentCurrent(context) || mutationId !== access.mutationRequest) return;
+    if (decision === 'approve') {validAgent(result); access.agents = [result, ...access.agents.filter(agent => agent.id !== result.id)]; access.loaded = true;}
+    else if (result?.status !== 'denied') throw new Error('The platform returned an invalid denial response.');
+    access.request = {...request, status: decision === 'approve' ? 'approved' : 'denied'}; access.notice = decision === 'approve' ? 'Agent access approved for the selected permissions and expiry. You can revoke it below.' : 'Agent connection request denied.';
+    $('#agent-recognized').checked = false;
+  } catch (error) {if (agentCurrent(context) && mutationId === access.mutationRequest) {access.lookupError = `Request could not be ${decision === 'approve' ? 'approved' : 'denied'}: ${error.message}`; if (!error.status || error.status >= 500) {clearAgentRequest(); access.notice = 'The result was not confirmed. Review the code again and refresh connected agents before another decision.';}}}
+  finally {if (agentCurrent(context) && mutationId === access.mutationRequest) {access.operation = null; renderAgentAccess();}}
+}
+async function revokeAgent(id) {
+  if (!humanAgentAccess()) return;
+  const context = agentContext(), access = context.access, agent = access.agents.find(value => value.id === id);
+  if (!agent || agent.revokedAt || Date.parse(agent.expiresAt) <= Date.now() || access.operation) return;
+  const mutationId = ++access.mutationRequest; access.listRequest++; access.listLoading = false; access.operation = 'revoke'; access.listError = null; access.notice = null; renderAgentAccess();
+  try {
+    const result = validAgent(await apiRequest(`/agents/${id}/revoke`, 'POST', {}, {signal: AbortSignal.timeout(20000)}, context.remote));
+    if (!agentCurrent(context) || mutationId !== access.mutationRequest) return;
+    if (result.id !== id || !result.revokedAt) throw new Error('The platform returned an invalid revocation response.');
+    access.agents = access.agents.map(value => value.id === id ? result : value); access.notice = 'Agent access revoked. This agent can no longer make new requests.';
+  } catch (error) {if (agentCurrent(context) && mutationId === access.mutationRequest) access.listError = `Access could not be revoked: ${error.message} Refresh the list to check its current status.`;}
+  finally {if (agentCurrent(context) && mutationId === access.mutationRequest) {access.operation = null; renderAgentAccess();}}
+}
 function wire() {
   $('#hosted-sign-in').onclick = () => openAuth('sign-in');
   $('#hosted-sign-up').onclick = () => openAuth('sign-up');
@@ -902,6 +1055,12 @@ function wire() {
   $('#history-log-stream').onchange = renderTimestampedLogs;
   $('#history-file-source').onchange = renderHistoryFiles; $('#history-file-select').onchange = renderHistoryPreview;
   $('#download-history-file').onclick = () => {const file = selectedHistoryFile(); if (file) download(file.path.split('/').at(-1), new Blob([fileBytes(file)], {type: 'application/octet-stream'}));};
+  $('#agent-lookup-form').onsubmit = event => {event.preventDefault(); void lookupAgentRequest($('#agent-user-code').value, true);};
+  $('#agent-user-code').oninput = event => {const access = state.agentAccess; access.code = event.target.value.trim().toUpperCase(); access.lookupRequest++; access.lookupLoading = false; access.lookupError = null; access.notice = null; clearAgentRequest(); renderAgentAccess();};
+  $('#agent-approval-form').onsubmit = event => {event.preventDefault(); void decideAgentRequest('approve');};
+  $('#deny-agent').onclick = () => {void decideAgentRequest('deny');};
+  $('#agent-recognized').onchange = renderAgentAccess;
+  $('#refresh-agents').onclick = $('#retry-agents').onclick = () => {void refreshAgents();};
 }
 async function loadExample() {
   const url = new URL(location.href), id = url.searchParams.get('example');
@@ -922,7 +1081,7 @@ async function loadExample() {
   } catch (error) {message(error.message ?? 'The example could not be loaded.', true);}
 }
 async function initialize() {
-  wire(); consumeAuthIntent(); renderConnection();
+  wire(); consumeAuthIntent(); consumeAgentCode(); renderConnection();
   try {const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null'); if (saved) {const spec = normalizeSpec(saved); restoreDraft(spec); $('#draft-state').textContent = 'Draft restored on this device';}}
   catch {message('The saved browser draft could not be restored. Add your instructions and files to begin again.', true);}
   renderDraft();

@@ -43,3 +43,10 @@ export function serviceDatabaseConfiguration(env: NodeJS.ProcessEnv = process.en
   if (!databaseUrl) throw new Error('Configured database storage requires a nonempty DATABASE_URL.');
   return databaseUrl;
 }
+
+export function serviceAgentApprovalConfiguration(env: NodeJS.ProcessEnv = process.env) {
+  if (env.XENTROPY_AGENT_APPROVAL_ORIGIN === undefined) return undefined;
+  const origin = env.XENTROPY_AGENT_APPROVAL_ORIGIN.trim();
+  if (!origin) throw new Error('Configured agent approval requires a nonempty XENTROPY_AGENT_APPROVAL_ORIGIN.');
+  return origin;
+}

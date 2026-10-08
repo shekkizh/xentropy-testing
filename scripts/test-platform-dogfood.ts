@@ -139,7 +139,7 @@ try {
 export async function platformDogfoodSpec(): Promise<ServiceWorkspaceSpec> {
   // This list deliberately excludes .env, credentials, private data and .git.
   const paths = ['package.json', 'package-lock.json',
-    'src/service/server.ts', 'src/service/store.ts', 'src/service/auth.ts', 'src/service/plans.ts', 'src/service/history.ts', 'src/service/postgres-store.ts',
+    'src/service/server.ts', 'src/service/store.ts', 'src/service/auth.ts', 'src/service/agent-auth.ts', 'src/service/plans.ts', 'src/service/history.ts', 'src/service/postgres-store.ts',
     'src/hosting/service-workspace.ts', 'src/hosting/eve-workspace.ts', 'src/hosting/errors.ts', 'src/eve/prepare.ts',
     'src/platform/storage.ts', 'src/platform/service-workspaces.ts', 'src/platform/service-agent.ts'];
   return { name: 'Xentropy own-platform dogfood', instructions: 'Run the hosted control-plane API with the internal materialized-runtime test adapter inside this sandbox. Preserve the native client assertions and source. Detect the injected binary-fixture regression and verify account isolation, file inspection, and replay credit accounting.',

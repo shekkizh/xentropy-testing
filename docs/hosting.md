@@ -36,13 +36,25 @@ issuer and authorized party to match these settings. `CLERK_JWT_KEY` is optional
 for local signature verification. Secret and Gateway keys belong only on the
 backend and are never static build output or uploaded workspace content.
 
-`NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` optionally supplies the static UI's default
-HTTPS execution origin. The browser checks that the runtime advertises the same
-Clerk instance before sending a session token. Configure that origin only after an
-actual backend exists. When changing Clerk instances, update the `/services` CSP
-script host in `vercel.json` to match the new Clerk Frontend API domain, and rebuild.
-Use a production Clerk instance and its domain configuration for public production
-sign-in; the presently supplied keys identify a development instance.
+The static UI defaults to `NEXT_PUBLIC_XENTROPY_RUNTIME_MODE=production` when the
+mode is unset. Set `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` to the deployed HTTPS
+execution origin. A missing origin leaves remote execution unconfigured; it never
+falls back to a local backend. The browser checks that the runtime advertises the
+same Clerk instance before sending a session token.
+
+For a local hosted-service test, set `NEXT_PUBLIC_XENTROPY_RUNTIME_MODE=local`.
+This selects `http://127.0.0.1:4318`, or the loopback origin provided by
+`NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN`, and ignores the production origin.
+Use matching development Clerk keys on the static build and local service. The
+mode selects the service URL, not Clerk credentials, and does not start a backend.
+Vercel production builds reject local mode. These settings apply at build time;
+rebuild after changing them. The separate `npm start` local Codex workflow remains
+available without Clerk.
+
+The `/services` CSP allows the configured development Clerk domain and the
+production domain `clerk.xentropy.tech`. If changing Clerk domains, update
+`vercel.json` as well as the publishable key. Production now serves a live Clerk
+publishable key; local validation used development keys.
 
 As of 2026-10-07, the Vercel project hosts the static site and has Clerk/Gateway
 keys, but no deployed execution backend or runtime origin has been configured.
@@ -120,11 +132,10 @@ between those browser contexts has not been isolated, so the real browser
 validation clears the integration renewal gate without claiming a Clerk service
 or SDK defect was fixed. No security setting was disabled to make it pass.
 
-Production DNS for `clerk.xentropy.tech` is connected in Clerk, but the configured
-local and Vercel keys still select the development instance. Complete the existing
-production key and CSP setup described above before releasing production remote
-execution. This validation did not switch environments or deploy a persistent
-execution backend. Reproduce future checks with real Clerk network traffic,
+Production DNS for `clerk.xentropy.tech` is connected in Clerk, and the deployed
+website now selects that production instance. Production end-to-end execution
+still requires a deployed backend and matching production keys. The development
+validation did not switch environments or deploy a persistent execution backend. Reproduce future checks with real Clerk network traffic,
 observe JWT issuance and expiry changes across at least two token lifetimes,
 exercise authenticated workspace requests, and verify explicit sign-out. Use a
 disposable development test user and remove it after the check.

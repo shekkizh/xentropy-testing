@@ -50,7 +50,7 @@ server.listen(0, '127.0.0.1', () => console.log('ADDRESS=http://127.0.0.1:' + se
 process.on('SIGTERM', () => server.close());
 `;
 
-test('actual local services accept non-POST REST and native CBOR RPC without component schemas', async () => {
+test('materialized sandbox services accept non-POST REST and native CBOR RPC without component schemas', async () => {
   const context = await manager();
   try {
     const record = await context.instance.create(spec({ command: [process.execPath, 'server.mjs'], files: [
@@ -103,7 +103,7 @@ test('instructions and real source files prepare without an output schema and ge
   } finally { await context.close(); }
 });
 
-test('workspace import/export preserves arbitrary bytes, UTF-8 BOM, empty files, and near-limit binary files', async () => {
+test('internal workspace snapshots preserve arbitrary bytes, UTF-8 BOM, empty files, and near-limit binary files', async () => {
   const context = await manager();
   try {
     const binary = Buffer.alloc(SERVICE_FILE_LIMIT - 100, 0xff);
@@ -122,7 +122,7 @@ test('workspace import/export preserves arbitrary bytes, UTF-8 BOM, empty files,
 });
 
 
-test('executable source files retain launch permissions through import and export', async () => {
+test('executable source files retain launch permissions through materialization and snapshots', async () => {
   const context = await manager();
   try {
     const record = await context.instance.create(spec({ command: ['./tests/e2e.sh'], files: [{ path: 'tests/e2e.sh', content: '#!/bin/sh\nprintf "direct native runner\\n"\n', executable: true }] }));
@@ -274,47 +274,40 @@ test('runtime-controlled TLS transport settings reach native commands without in
   } finally { await context.close(); }
 });
 
-test('local workspaces persist only live paths, prepare in place, and run the latest original files', async () => {
-  const f = await manager();
-  const source = await mkdtemp(join(tmpdir(), 'xentropy-original-'));
-  const reference = join(source, 'large.unknown-format');
+test('materialized workspaces reject host paths and expose no local execution methods', async () => {
+  const context = await manager();
   try {
-    await writeFile(reference, Buffer.alloc(SERVICE_FILE_LIMIT + 1, 0xab));
-    await writeFile(join(source, 'source.txt'), 'original-private-bytes');
-    const created = await f.instance.createLocal({ name: 'Local references', instructions: 'Use the originals.', directory: source, paths: [reference] });
-    assert.equal(created.local?.directory, await (await import('node:fs/promises')).realpath(source));
-    assert.deepEqual(await readdir(join(f.root, 'workspaces')), []);
-    const metadata = await readFile(join(f.root, 'records', `${created.id}.json`), 'utf8');
-    assert.equal(metadata.includes('original-private-bytes'), false);
-    await f.instance.prepare(created.id, { prepare: async (directory, instructions) => {
-      assert.equal(directory, created.local!.directory);
-      assert.match(instructions, /without copying/);
-      assert.ok(instructions.includes(reference));
-      await writeFile(join(directory, 'run.sh'), 'cat source.txt\n');
-      return 'Prepared in the original directory.';
-    } });
-    assert.equal((await until(f.instance, created.id, r => r.state !== 'preparing')).state, 'ready');
-    await writeFile(join(source, 'source.txt'), 'changed-after-registration');
-    await f.instance.start(created.id);
-    const ran = await until(f.instance, created.id, r => r.state !== 'running');
-    assert.equal(ran.state, 'passed'); assert.match(ran.output, /changed-after-registration/);
-    const exported = await f.instance.exportLocal(created.id);
-    assert.equal('files' in exported, false); assert.deepEqual(exported.paths, created.local!.paths);
-    await assert.rejects(f.instance.export(created.id), /path references only/);
-    await f.instance.close();
-    assert.equal(await readFile(join(source, 'source.txt'), 'utf8'), 'changed-after-registration');
-  } finally { await f.close(); await rm(source, { recursive: true, force: true }); }
+    assert.equal('createLocal' in context.instance, false);
+    assert.equal('exportLocal' in context.instance, false);
+    for (const references of [{ directory: context.root }, { paths: [context.root] }, { local: { directory: context.root, paths: [] } }]) {
+      await assert.rejects(context.instance.create({ ...spec(), ...references } as ServiceWorkspaceSpec), /not local path references/);
+    }
+    assert.deepEqual(await context.instance.list(), []);
+    assert.deepEqual(await readdir(join(context.root, 'workspaces')), []);
+    const record = await context.instance.create(spec());
+    assert.equal(Object.hasOwn(record, 'local'), false);
+    assert.equal(Object.hasOwn(JSON.parse(await readFile(join(context.root, 'records', `${record.id}.json`), 'utf8')), 'local'), false);
+  } finally { await context.close(); }
 });
 
-test('local references reject uploads and invalid paths; remote uploads reject host path references', async () => {
-  const f = await manager();
+test('persisted legacy path-reference records cannot load, prepare, or execute original files', async () => {
+  const context = await manager();
+  const source = await mkdtemp(join(tmpdir(), 'xentropy-retired-reference-'));
+  const recovered = new ServiceWorkspaceManager(context.root);
   try {
-    const local = { name: 'Reference', instructions: '', directory: f.root };
-    await assert.rejects(f.instance.createLocal({ ...local, files: [] } as any), /paths only/);
-    await assert.rejects(f.instance.createLocal({ ...local, directory: './relative' }), /absolute/);
-    await assert.rejects(f.instance.createLocal({ ...local, paths: [join(f.root, 'missing')] }), /ENOENT/);
-    await assert.rejects(f.instance.create({ ...spec(), directory: f.root } as any), /not local path/);
-    const record = await f.instance.createLocal(local);
-    assert.equal((await f.instance.exportLocal(record.id)).directory, record.local!.directory);
-  } finally { await f.close(); }
+    const record = await context.instance.create(spec());
+    const marker = join(source, 'executed.txt');
+    await writeFile(join(source, 'run.sh'), 'printf "should never run" > executed.txt\n');
+    const legacy = { ...record, state: 'running', local: { directory: source, paths: [join(source, 'run.sh')] } };
+    const metadata = join(context.root, 'records', `${record.id}.json`);
+    await writeFile(metadata, JSON.stringify(legacy));
+    await recovered.init();
+    assert.deepEqual(await recovered.list(), []);
+    await assert.rejects(recovered.get(record.id), /not found/);
+    await assert.rejects(recovered.start(record.id), /not found/);
+    await assert.rejects(recovered.prepare(record.id, { async prepare() { assert.fail('Retired records must not invoke an agent.'); } }), /not found/);
+    await assert.rejects(readFile(marker), /ENOENT/);
+    assert.deepEqual(JSON.parse(await readFile(metadata, 'utf8')), legacy);
+    assert.equal(await readFile(join(source, 'run.sh'), 'utf8'), 'printf "should never run" > executed.txt\n');
+  } finally { await recovered.close(); await context.close(); await rm(source, { recursive: true, force: true }); }
 });

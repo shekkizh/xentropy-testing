@@ -42,7 +42,7 @@ export interface HostedServiceSandbox {
 }
 export type HostedServiceSandboxFactory = (options: NonNullable<Parameters<typeof Sandbox.create>[0]>) => Promise<HostedServiceSandbox>;
 
-/** Validate and canonicalize the same file intake used locally, before admission allocates a VM. */
+/** Validate and canonicalize materialized workspace files before admission allocates a VM. */
 export async function validateHostedServiceSpec(value: ServiceWorkspaceSpec): Promise<ServiceWorkspaceSpec> {
   const directory = await mkdtemp(join(tmpdir(), 'xentropy-hosted-workspace-validation-'));
   const manager = new ServiceWorkspaceManager(directory);

@@ -1,7 +1,8 @@
 /* Service payloads remain files and native traffic. JSON is only the control-plane envelope. */
 const $ = selector => document.querySelector(selector);
 const storageKey = 'xentropy.service-draft.v2';
-const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, connectionError: null, sessionExpired: false, requestedAuth: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null};
+const emptyActivity = () => ({workspaceId: '', days: '30', operation: '', outcome: '', records: [], nextCursor: null, historyLoading: false, historyError: null, historyLoaded: false, historyRequest: 0, analytics: null, analyticsLoading: false, analyticsError: null, analyticsRequest: 0, detailId: null, detail: null, detailLoading: false, detailError: null, detailRequest: 0, logs: null, logsError: null, inputFiles: null, resultFiles: null, filesError: null, renderedWorkspaceOptions: null, renderedAnalytics: null, renderedHistory: null, renderedHistoryLength: -1, historyButtons: new Map(), renderedDetail: null, renderedLogs: null, renderedLogStream: null});
+const state = {serviceOrigin: null, connecting: false, pendingRemote: null, actionId: 0, draftRevision: 0, autoSession: null, connectionError: null, sessionExpired: false, requestedAuth: null, records: [], selected: null, files: [], command: null, inspectedFiles: null, timer: null, busy: false, remote: null, epoch: 0, operation: null, attempt: null, clerk: null, authConfigured: false, authKey: null, authIssuer: null, authError: null, mountedUser: null, activity: emptyActivity()};
 const active = record => ['preparing', 'running'].includes(record?.state);
 const current = () => state.records.find(record => record.id === state.selected);
 const validPath = path => typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/^[a-z]:/i.test(path) && !/[\\\x00-\x1f]/.test(path) && !path.split('/').some(part => !part || ['.', '..', '.git', '.codex'].includes(part.normalize('NFC').toLowerCase()));
@@ -300,11 +301,24 @@ function remoteOrigin(value) {
 function remotePath(path) {
   if (path === '/capabilities') return '/v1/capabilities';
   if (path === '/subscription') return '/v1/subscription';
+  if (/^\/runs\/[a-zA-Z0-9_-]+$/.test(path)) return `/v1${path}`;
+  if (/^\/(?:runs|analytics)(?:\?|$)/.test(path)) {
+    const parsed = new URL(path, 'https://path.invalid');
+    if (`${parsed.pathname}${parsed.search}` !== path || parsed.hash) throw new Error('Unsupported activity query.');
+    const rules = parsed.pathname === '/runs' ? {limit: /^(?:[1-9]|[1-9][0-9]|100)$/, before: /^[a-zA-Z0-9_-]+$/, workspaceId: /^[a-zA-Z0-9_-]+$/, operation: /^(?:prepare|run)$/, outcome: /^(?:running|ready|passed|failed|cancelled|indeterminate|unknown)$/} : {days: /^(?:30|all)$/, workspaceId: /^[a-zA-Z0-9_-]+$/};
+    const seen = new Set();
+    for (const [key, value] of parsed.searchParams) {
+      if (seen.has(key) || !rules[key]?.test(value)) throw new Error('Unsupported activity query.');
+      seen.add(key);
+    }
+    return `/v1${parsed.pathname}${parsed.search}`;
+  }
   if (!/^\/service-workspaces(?:\/[a-zA-Z0-9_-]+(?:\/(?:prepare|run|cancel|files))?)?$/.test(path)) throw new Error('Unsupported hosted workspace operation.');
   return path.replace('/service-workspaces', '/v1/workspaces');
 }
 async function apiRequest(path, method = 'GET', body, options = {}, remote = state.remote) {
   if (!remote) throw new Error('Sign in or connect to the configured platform before continuing.');
+  if (/^\/(?:runs|analytics)(?:[/?]|$)/.test(path) && method !== 'GET') throw new Error('Activity requests are read-only.');
   const epoch = state.epoch;
   const assertCurrent = () => {
     if (remote?.authentication === 'clerk' && (epoch !== state.epoch || !sameClerkSession(remote))) throw new Error('Your account session changed. Reconnect before using hosted execution.');
@@ -346,6 +360,7 @@ function responseRecord(value) {
 }
 function resetConnectionRecords() {
   clearTimeout(state.timer); state.records = []; state.selected = null; state.attempt = null; state.operation = null; state.epoch++; clearInspection();
+  resetActivity();
   $('#record-hosting').hidden = true;
 }
 const creditAmount = value => Number.isSafeInteger(value) && value >= 0;
@@ -471,6 +486,7 @@ async function connectHosted(token = '') {
     setHostedModels(capabilities, false); if (!state.authConfigured) $('#hosted-connection').open = true;
     renderConnection(); renderRecords(); schedulePoll();
     message('Connected to Xentropy. Create a workspace when your instructions and files are ready.');
+    void refreshActivity();
   } catch (error) {if (state.pendingRemote === remote) state.connectionError = error.message || 'Could not reach the platform. Try again.'; throw error;}
   finally {if (state.pendingRemote === remote) {state.pendingRemote = null; state.connecting = false; renderConnection();}}
 }
@@ -535,7 +551,7 @@ async function executeWorkspace(kind, recover = false) {
       attempt.ambiguous = true;
       message(`${error.message} The operation may still be running. Refresh status or use Recover last request to retrieve its result without starting it again.`, true);
     }
-  } finally {if (attempt.epoch === state.epoch) {await refreshSubscription(state.remote, attempt.epoch); state.operation = null; renderRecords(); schedulePoll();}}
+  } finally {if (attempt.epoch === state.epoch) {await refreshSubscription(state.remote, attempt.epoch); state.operation = null; renderRecords(); schedulePoll(); void refreshActivity();}}
 }
 function updateRecord(record) {
   const index = state.records.findIndex(item => item.id === record.id);
@@ -552,6 +568,7 @@ function renderRecords() {
   $('#create-workspace').disabled = !connected || state.busy || Boolean(state.operation) || Boolean(state.attempt?.ambiguous);
   $('#refresh-workspaces').disabled = !connected || state.busy;
   renderConnection();
+  renderActivity();
   const record = current(); $('#workspace-empty').hidden = Boolean(record); $('#workspace-detail').hidden = !record;
   if (!record) return;
   $('#record-name').textContent = record.name; $('#record-instructions').textContent = record.instructions;
@@ -582,6 +599,7 @@ async function refreshRecords() {
   if (!state.records.some(record => record.id === state.selected)) state.selected = state.records[0]?.id ?? null;
   if (state.remote) await refreshHostedTerms();
   renderRecords(); schedulePoll();
+  void refreshActivity();
 }
 function clearInspection() {state.inspectedFiles = null; $('#generated-files').hidden = true; $('#record-hosting').hidden = true;}
 function schedulePoll() {
@@ -594,6 +612,7 @@ async function pollRecord() {
     const previous = current()?.state, record = await request(`/service-workspaces/${encodeURIComponent(id)}`);
     if (epoch !== state.epoch) return;
     updateRecord(record);
+    if (['preparing', 'running'].includes(previous) && !active(record)) void refreshActivity();
     if (id === state.selected && previous === 'preparing' && record.state === 'ready') {await inspectFiles(); message('Preparation finished. Inspect the workspace files, then run the command.');}
   } catch (error) {if (epoch !== state.epoch) return; message(`Could not refresh status: ${error.message} Use Refresh to reconnect.`, true); return;}
   schedulePoll();
@@ -621,6 +640,232 @@ function renderPreview() {
     $('#file-preview').textContent = text.length > 100000 ? `${text.slice(0, 100000)}\n\n[Preview truncated; download the complete file.]` : text || '(Empty file)';
   } catch {$('#file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect with an appropriate reader. Original bytes are preserved.`;}
 }
+const runOutcomes = new Set(['running', 'ready', 'passed', 'failed', 'cancelled', 'indeterminate', 'unknown']);
+const outcomeLabel = value => value === 'indeterminate' ? 'Uncertain' : value === 'unknown' ? 'Unknown outcome' : `${value[0].toUpperCase()}${value.slice(1)}`;
+const countLabel = value => value.toLocaleString('en-US');
+const durationLabel = value => value === null ? 'Unavailable' : value < 1000 ? `${Math.round(value)} ms` : value < 60000 ? `${(value / 1000).toFixed(1)} sec` : `${(value / 60000).toFixed(1)} min`;
+const passRateLabel = value => value === null ? 'No measured runs' : `${value.toFixed(1)}%`;
+const dateLabel = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined, {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}) : 'Unavailable';
+function activityNode(tag, text, className) {
+  const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node;
+}
+function validRun(value) {
+  if (!value || !/^[a-zA-Z0-9_-]+$/.test(value.id ?? '') || !/^[a-zA-Z0-9_-]+$/.test(value.workspaceId ?? '') || typeof value.workspaceName !== 'string' || !['prepare', 'run'].includes(value.operation) || !runOutcomes.has(value.outcome) || !Number.isFinite(Date.parse(value.startedAt)) || (value.durationMs !== null && (!Number.isFinite(value.durationMs) || value.durationMs < 0))) throw new Error('The platform returned an invalid run record.');
+  return value;
+}
+function validTotals(value) {
+  if (!value || !['operations', 'runs', 'preparations', 'passed', 'failed', 'cancelled', 'running', 'indeterminate', 'unknown', 'creditsMicroUsd', 'unpricedOperations'].every(key => creditAmount(value[key])) || (value.passRate !== null && (!Number.isFinite(value.passRate) || value.passRate < 0 || value.passRate > 100)) || (value.averageDurationMs !== null && (!Number.isFinite(value.averageDurationMs) || value.averageDurationMs < 0))) throw new Error('The platform returned invalid workflow analytics.');
+  return value;
+}
+function activityContext() {return {remote: state.remote, epoch: state.epoch, activity: state.activity};}
+function activityCurrent(context) {return state.remote === context.remote && state.epoch === context.epoch && state.activity === context.activity && (context.remote?.authentication !== 'clerk' || sameClerkSession(context.remote));}
+function clearRunDetail() {
+  const activity = state.activity; activity.detailRequest++; activity.detailId = null; activity.detail = null; activity.detailLoading = false; activity.detailError = null; activity.logs = null; activity.logsError = null; activity.inputFiles = activity.resultFiles = null; activity.filesError = null;
+  for (const selector of ['#history-detail-name', '#history-detail-outcome', '#history-detail-version', '#history-detail-instructions', '#history-detail-command', '#history-detail-run-error', '#history-detail-output', '#history-detail-error', '#history-files-status', '#history-file-preview', '#history-logs-status', '#history-output-retention']) $(selector).textContent = '';
+  for (const selector of ['#history-detail-metadata', '#history-detail-events', '#history-file-select', '#history-timestamped-logs']) $(selector).replaceChildren();
+  activity.renderedDetail = activity.renderedLogs = activity.renderedLogStream = null;
+  $('#history-log-stream').value = '';
+  renderRunDetail();
+}
+function resetActivity() {
+  state.activity = emptyActivity(); clearRunDetail();
+  $('#activity-workspace').replaceChildren(); $('#activity-workspace').add(new Option('All workspaces', '')); $('#activity-workspace').value = '';
+  $('#analytics-days').value = '30'; $('#history-operation').value = $('#history-outcome').value = '';
+  for (const selector of ['#analytics-runs', '#analytics-pass-rate', '#analytics-duration', '#analytics-failed', '#analytics-preparations', '#analytics-credits', '#analytics-context', '#analytics-error', '#history-error']) $(selector).textContent = '';
+  for (const selector of ['#history-list', '#analytics-workspaces', '#analytics-daily']) $(selector).replaceChildren();
+  $('#analytics-content').hidden = $('#history-more').hidden = true;
+}
+function renderActivity() {
+  const connected = Boolean(state.remote), activity = state.activity, select = $('#activity-workspace');
+  const historicalId = activity.workspaceId && !state.records.some(record => record.id === activity.workspaceId) ? activity.workspaceId : '';
+  const options = JSON.stringify([state.records.map(record => [record.id, record.name]), historicalId]);
+  if (activity.renderedWorkspaceOptions !== options) {
+    select.replaceChildren(); select.add(new Option('All workspaces', ''));
+    for (const record of state.records) select.add(new Option(record.name, record.id));
+    if (historicalId) select.add(new Option('Historical workspace', historicalId));
+    activity.renderedWorkspaceOptions = options;
+  }
+  select.value = activity.workspaceId;
+  for (const selector of ['#activity-workspace', '#analytics-days', '#history-operation', '#history-outcome', '#refresh-activity']) $(selector).disabled = !connected;
+  $('#activity-access').hidden = connected;
+  $('#activity-access').textContent = state.authConfigured ? 'Sign in and connect to see your saved run history and workflow analytics.' : 'Connect to see saved run history and workflow analytics.';
+  renderAnalytics(); renderHistory(); renderRunDetail();
+}
+function renderAnalytics() {
+  const activity = state.activity, analytics = activity.analytics;
+  $('#analytics-error-box').hidden = !activity.analyticsError;
+  $('#analytics-error').textContent = activity.analyticsError ?? '';
+  $('#retry-analytics').disabled = !state.remote || activity.analyticsLoading;
+  $('#analytics-status').hidden = !activity.analyticsLoading;
+  $('#analytics-status').textContent = activity.analyticsLoading ? 'Loading workflow analytics…' : '';
+  $('#analytics-content').hidden = !analytics || !state.remote;
+  if (!analytics || !state.remote) return;
+  if (activity.renderedAnalytics === analytics) return;
+  activity.renderedAnalytics = analytics;
+  const totals = analytics.totals;
+  $('#analytics-runs').textContent = countLabel(totals.runs); $('#analytics-pass-rate').textContent = passRateLabel(totals.passRate);
+  $('#analytics-duration').textContent = durationLabel(totals.averageDurationMs); $('#analytics-failed').textContent = countLabel(totals.failed);
+  $('#analytics-preparations').textContent = countLabel(totals.preparations); $('#analytics-credits').textContent = creditLabel(totals.creditsMicroUsd);
+  $('#analytics-context').textContent = `${countLabel(totals.operations)} admitted operations${analytics.days === null ? ' across all time' : ' in the last 30 days'}. Pass rate uses passed and failed runs. ${countLabel(totals.running)} running · ${countLabel(totals.cancelled)} cancelled · ${countLabel(totals.indeterminate)} uncertain · ${countLabel(totals.unknown)} unknown. Credits include preparation and runs.${totals.unpricedOperations ? ` ${countLabel(totals.unpricedOperations)} operations have no retained charge.` : ''}${!totals.runs ? ' Run a workspace to start measuring its results.' : ''}`;
+  const body = $('#analytics-workspaces'); body.replaceChildren();
+  for (const workspace of analytics.workspaces) {
+    const row = activityNode('tr');
+    for (const value of [workspace.name, countLabel(workspace.runs), passRateLabel(workspace.passRate), durationLabel(workspace.averageDurationMs), creditLabel(workspace.creditsMicroUsd)]) row.append(activityNode('td', value));
+    body.append(row);
+  }
+  if (!analytics.workspaces.length) {const row = activityNode('tr'), cell = activityNode('td', 'No operations in this period.'); cell.colSpan = 5; row.append(cell); body.append(row);}
+  const daily = $('#analytics-daily'); daily.replaceChildren();
+  for (const day of analytics.daily.slice(-14).reverse()) {const row = activityNode('tr'); for (const value of [day.date, day.runs, day.passed, day.failed, day.cancelled]) row.append(activityNode('td', typeof value === 'number' ? countLabel(value) : value)); daily.append(row);}
+  $('#analytics-daily-section').hidden = !analytics.daily.length;
+}
+function renderHistory() {
+  const activity = state.activity, list = $('#history-list');
+  $('#history-error-box').hidden = !activity.historyError; $('#history-error').textContent = activity.historyError ?? '';
+  $('#retry-history').disabled = !state.remote || activity.historyLoading;
+  $('#history-status').textContent = !state.remote ? 'Your history appears after connecting.' : activity.historyLoading ? activity.records.length ? 'Loading older operations…' : 'Loading run history…' : !activity.historyLoaded ? '' : activity.records.length ? `${countLabel(activity.records.length)} operations shown. Select one for details.` : 'No operations match these filters. Prepare or run a workspace to record its first attempt.';
+  if (activity.renderedHistory !== activity.records || activity.renderedHistoryLength !== activity.records.length) {
+    if (activity.renderedHistory !== activity.records) {list.replaceChildren(); activity.historyButtons.clear();}
+    activity.renderedHistory = activity.records; activity.renderedHistoryLength = activity.records.length;
+    for (const run of activity.records) {
+      if (activity.historyButtons.has(run.id)) continue;
+      const item = activityNode('li'), button = activityNode('button', undefined, 'history-entry'); button.type = 'button';
+      button.setAttribute('aria-pressed', String(activity.detailId === run.id));
+      button.setAttribute('aria-label', `${run.operation === 'prepare' ? 'Preparation' : 'Run'} of ${run.workspaceName}, ${outcomeLabel(run.outcome)}, ${dateLabel(run.startedAt)}`);
+      const heading = activityNode('span', undefined, 'history-entry-heading'), badge = activityNode('span', outcomeLabel(run.outcome), 'state-pill'); badge.dataset.state = run.outcome;
+      heading.append(activityNode('strong', run.workspaceName), badge);
+      button.append(heading, activityNode('span', `${run.operation === 'prepare' ? 'Preparation' : 'Run'} · ${dateLabel(run.startedAt)}`, 'history-entry-meta'), activityNode('span', `${durationLabel(run.durationMs)} · ${creditAmount(run.charge?.amountMicroUsd) ? `${creditLabel(run.charge.amountMicroUsd)} credits` : 'Charge unavailable'}`, 'history-entry-meta'));
+      button.onclick = () => {void loadRunDetail(run.id, true);}; item.append(button); list.append(item); activity.historyButtons.set(run.id, button);
+    }
+  }
+  for (const [id, button] of activity.historyButtons) button.setAttribute('aria-pressed', String(activity.detailId === id));
+  $('#history-more').hidden = !activity.nextCursor || !state.remote;
+  $('#history-more').disabled = activity.historyLoading;
+}
+async function refreshAnalytics() {
+  if (!state.remote) return;
+  const context = activityContext(), activity = context.activity, requestId = ++activity.analyticsRequest;
+  activity.analyticsLoading = true; activity.analyticsError = null; activity.analytics = null; renderAnalytics();
+  const query = new URLSearchParams({days: activity.days}); if (activity.workspaceId) query.set('workspaceId', activity.workspaceId);
+  try {
+    const value = await apiRequest(`/analytics?${query}`, 'GET', undefined, {signal: AbortSignal.timeout(20000)}, context.remote);
+    if (!activityCurrent(context) || requestId !== activity.analyticsRequest) return;
+    validTotals(value?.totals);
+    if (!Array.isArray(value.workspaces) || !Array.isArray(value.daily) || ![30, null].includes(value.days)) throw new Error('The platform returned invalid workflow analytics.');
+    value.workspaces.forEach(workspace => {validTotals(workspace); if (typeof workspace.name !== 'string') throw new Error('The platform returned an invalid workspace summary.');});
+    value.daily.forEach(day => {if (!/^\d{4}-\d{2}-\d{2}$/.test(day.date ?? '') || !['runs', 'passed', 'failed', 'cancelled'].every(key => creditAmount(day[key]))) throw new Error('The platform returned an invalid daily summary.');});
+    activity.analytics = value;
+  } catch (error) {if (activityCurrent(context) && requestId === activity.analyticsRequest) activity.analyticsError = `Analytics could not load: ${error.message}`;}
+  finally {if (activityCurrent(context) && requestId === activity.analyticsRequest) {activity.analyticsLoading = false; renderAnalytics();}}
+}
+async function refreshHistory(older = false) {
+  if (!state.remote || (older && (!state.activity.nextCursor || state.activity.historyLoading))) return;
+  const context = activityContext(), activity = context.activity, requestId = ++activity.historyRequest;
+  const cursor = older ? activity.nextCursor : null;
+  if (!older) {activity.records = []; activity.nextCursor = null; activity.historyLoaded = false; clearRunDetail();}
+  activity.historyLoading = true; activity.historyError = null; renderHistory();
+  const query = new URLSearchParams({limit: '20'});
+  if (cursor) query.set('before', cursor); if (activity.workspaceId) query.set('workspaceId', activity.workspaceId);
+  if (activity.operation) query.set('operation', activity.operation); if (activity.outcome) query.set('outcome', activity.outcome);
+  try {
+    const value = await apiRequest(`/runs?${query}`, 'GET', undefined, {signal: AbortSignal.timeout(20000)}, context.remote);
+    if (!activityCurrent(context) || requestId !== activity.historyRequest) return;
+    if (!Array.isArray(value?.records) || (value.nextCursor !== null && !/^[a-zA-Z0-9_-]+$/.test(value.nextCursor ?? ''))) throw new Error('The platform returned an invalid run history.');
+    value.records.forEach(validRun);
+    const known = new Set(activity.records.map(run => run.id)); activity.records.push(...value.records.filter(run => !known.has(run.id)));
+    activity.nextCursor = value.nextCursor; activity.historyLoaded = true;
+  } catch (error) {if (activityCurrent(context) && requestId === activity.historyRequest) activity.historyError = `Run history could not load: ${error.message}`;}
+  finally {if (activityCurrent(context) && requestId === activity.historyRequest) {activity.historyLoading = false; renderHistory();}}
+}
+async function refreshActivity() {await Promise.all([refreshAnalytics(), refreshHistory()]);}
+async function loadRunDetail(id, focus = false) {
+  if (!state.remote || !/^[a-zA-Z0-9_-]+$/.test(id)) return;
+  clearRunDetail();
+  const context = activityContext(), activity = context.activity, requestId = ++activity.detailRequest;
+  activity.detailId = id; activity.detailLoading = true; renderHistory(); renderRunDetail();
+  if (focus) $('#history-inspector').focus();
+  try {
+    const detail = validRun(await apiRequest(`/runs/${id}`, 'GET', undefined, {signal: AbortSignal.timeout(20000)}, context.remote));
+    if (!activityCurrent(context) || requestId !== activity.detailRequest || activity.detailId !== id) return;
+    if (detail.id !== id || !Array.isArray(detail.events) || (detail.output !== null && typeof detail.output !== 'string') || !Array.isArray(detail.command) || !detail.command.every(argument => typeof argument === 'string')) throw new Error('The platform returned invalid run details.');
+    detail.events.forEach(event => {if (typeof event.message !== 'string' || typeof event.type !== 'string' || !Number.isFinite(Date.parse(event.at))) throw new Error('The platform returned an invalid recorded event.');});
+    activity.detail = detail;
+    if (detail.logs !== null && detail.logs !== undefined) {
+      if (!Array.isArray(detail.logs) || detail.logs.length > 256 || !detail.logs.every(log => log && typeof log.at === 'string' && Number.isFinite(Date.parse(log.at)) && ['stdout', 'stderr', 'agent'].includes(log.stream) && typeof log.text === 'string')) activity.logsError = 'Timestamped logs could not be read. The combined console output remains available below.';
+      else activity.logs = detail.logs;
+    }
+    for (const [field, spec] of [['inputFiles', detail.inputSpec], ['resultFiles', detail.resultSpec]]) {
+      if (spec !== null && spec !== undefined) {try {activity[field] = normalizeSpec(spec).files;} catch {activity.filesError = 'Some saved files could not be read. The retained logs are still available.';}}
+    }
+    $('#history-file-source').value = activity.inputFiles ? 'input' : 'result';
+  } catch (error) {if (activityCurrent(context) && requestId === activity.detailRequest) activity.detailError = `Run details could not load: ${error.message}`;}
+  finally {if (activityCurrent(context) && requestId === activity.detailRequest) {activity.detailLoading = false; renderRunDetail();}}
+}
+function renderRunDetail() {
+  const activity = state.activity, detail = activity.detail;
+  $('#close-history-detail').hidden = !activity.detailId;
+  $('#history-detail-error-box').hidden = !activity.detailError; $('#history-detail-error').textContent = activity.detailError ?? '';
+  $('#retry-history-detail').disabled = !state.remote || activity.detailLoading;
+  $('#history-detail-status').hidden = Boolean(detail);
+  $('#history-detail-status').textContent = activity.detailLoading ? 'Loading saved run evidence…' : activity.detailError ? 'Select another operation or retry its details.' : 'Select an operation to inspect its logs and saved files.';
+  $('#history-detail-content').hidden = !detail || !state.remote;
+  if (!detail || !state.remote) return;
+  if (activity.renderedDetail === detail) return;
+  activity.renderedDetail = detail;
+  $('#history-detail-name').textContent = detail.workspaceName; $('#history-detail-outcome').textContent = outcomeLabel(detail.outcome); $('#history-detail-outcome').dataset.state = detail.outcome;
+  const metadata = $('#history-detail-metadata'); metadata.replaceChildren();
+  const entries = [['Operation', detail.operation === 'prepare' ? 'Preparation' : 'Run'], ['Started', dateLabel(detail.startedAt)], ['Finished', dateLabel(detail.finishedAt)], ['Duration', durationLabel(detail.durationMs)], ['Model', detail.model ?? 'Not recorded'], ['Credits', creditAmount(detail.charge?.amountMicroUsd) ? creditLabel(detail.charge.amountMicroUsd) : 'Not recorded'], ['Operation ID', detail.id]];
+  const usage = detail.inferenceUsage;
+  if (creditAmount(usage?.inputTokens) && creditAmount(usage?.outputTokens)) entries.push(['Model usage', `${countLabel(usage.inputTokens)} input · ${countLabel(usage.outputTokens)} output tokens${usage.partial ? ' (partial)' : ''}`]);
+  if (typeof detail.hosting?.cleanup === 'string') entries.push(['Sandbox cleanup', detail.hosting.cleanup]);
+  for (const [label, value] of entries) {const row = activityNode('div'); row.append(activityNode('dt', label), activityNode('dd', value)); metadata.append(row);}
+  $('#history-detail-version').textContent = detail.version ? `Input version: ${detail.version}` : 'Input version was not retained for this operation.';
+  $('#history-detail-instructions').textContent = detail.inputSpec?.instructions ?? 'The original instructions were not retained for this operation.';
+  $('#history-detail-command').textContent = detail.command.length ? detail.command.join(' ') : 'Command not recorded';
+  $('#history-detail-run-error').textContent = detail.error ?? ''; $('#history-detail-run-error').hidden = !detail.error;
+  $('#history-detail-output').textContent = detail.output === null ? 'No console output was retained for this operation.' : detail.output || '(Empty console output)';
+  $('#history-output-retention').hidden = detail.outputTruncated === false;
+  $('#history-output-retention').textContent = detail.outputTruncated === true ? 'Output reached the retention limit. The saved console output and timestamped logs may be incomplete.' : detail.outputTruncated === false ? '' : 'Output retention details were not recorded. The completeness of this historical output is unknown.';
+  const events = $('#history-detail-events'); events.replaceChildren();
+  for (const event of detail.events) {const item = activityNode('li'), time = activityNode('time', dateLabel(event.at)); time.dateTime = event.at; item.append(time, activityNode('span', event.message)); events.append(item);}
+  $('#history-detail-events-empty').hidden = Boolean(detail.events.length);
+  renderTimestampedLogs();
+  renderHistoryFiles();
+}
+function renderTimestampedLogs() {
+  const activity = state.activity, list = $('#history-timestamped-logs'), stream = $('#history-log-stream').value;
+  if (activity.renderedLogs === activity.logs && activity.renderedLogStream === stream) return;
+  activity.renderedLogs = activity.logs; activity.renderedLogStream = stream;
+  list.replaceChildren(); $('#history-log-stream').disabled = !activity.logs?.length;
+  const logs = activity.logs?.filter(log => !stream || log.stream === stream) ?? [];
+  $('#history-logs-status').textContent = activity.logsError ?? (activity.logs === null ? 'Timestamped log entries were not retained for this operation.' : !activity.logs.length ? 'No timestamped log entries were captured for this operation.' : !logs.length ? 'No retained entries match this stream.' : `${countLabel(logs.length)} retained ${logs.length === 1 ? 'entry' : 'entries'}${stream ? ` from ${stream}` : ' across all streams'}. Timestamps apply to each captured entry.`);
+  for (const log of logs) {
+    const item = activityNode('li'), heading = activityNode('div', undefined, 'history-log-heading'), time = activityNode('time', new Date(log.at).toISOString());
+    time.dateTime = log.at; heading.append(time, activityNode('span', log.stream, 'history-log-stream'));
+    const output = activityNode('pre', log.text || '(Empty entry)', 'history-log-text'); output.tabIndex = 0;
+    item.append(heading, output); list.append(item);
+  }
+}
+function selectedHistoryFile() {
+  const activity = state.activity, files = $('#history-file-source').value === 'result' ? activity.resultFiles : activity.inputFiles;
+  return files?.find(file => file.path === $('#history-file-select').value);
+}
+function renderHistoryFiles() {
+  const activity = state.activity, input = $('#history-file-source').value !== 'result', files = input ? activity.inputFiles : activity.resultFiles;
+  $('#history-files-section').hidden = !activity.inputFiles && !activity.resultFiles && !activity.filesError;
+  $('#history-files-status').textContent = activity.filesError ?? (files ? `${input ? 'Original input' : 'Returned result'} snapshot · ${files.length} files. These are the files retained for this attempt.` : `${input ? 'Input' : 'Result'} files were not retained for this operation.`);
+  const select = $('#history-file-select'), selected = select.value; select.replaceChildren();
+  for (const file of files ?? []) select.add(new Option(file.path, file.path));
+  select.value = files?.some(file => file.path === selected) ? selected : files?.[0]?.path ?? ''; select.disabled = !files?.length;
+  renderHistoryPreview();
+}
+function renderHistoryPreview() {
+  const file = selectedHistoryFile(); $('#download-history-file').disabled = !file;
+  if (!file) {$('#history-file-preview').textContent = 'No saved files in this snapshot.'; return;}
+  try {
+    const text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(fileBytes(file)); if (text.includes('\0')) throw new Error('Binary');
+    $('#history-file-preview').textContent = text.length > 100000 ? `${text.slice(0, 100000)}\n\n[Preview truncated; download the complete file.]` : text || '(Empty file)';
+  } catch {$('#history-file-preview').textContent = `Binary file · ${sizeLabel(bytes(file))}\nDownload to inspect its original bytes.`;}
+}
 function wire() {
   $('#hosted-sign-in').onclick = () => openAuth('sign-in');
   $('#hosted-sign-up').onclick = () => openAuth('sign-up');
@@ -642,9 +887,21 @@ function wire() {
   $('#prepare-workspace').onclick = () => executeWorkspace('prepare');
   $('#run-workspace').onclick = () => executeWorkspace('run');
   $('#recover-request').onclick = () => executeWorkspace(state.attempt?.kind, true);
-  $('#cancel-workspace').onclick = () => action(async () => {updateRecord(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/cancel`, 'POST', {})); schedulePoll();});
+  $('#cancel-workspace').onclick = () => action(async () => {updateRecord(await request(`/service-workspaces/${encodeURIComponent(state.selected)}/cancel`, 'POST', {})); schedulePoll(); void refreshActivity();});
   $('#inspect-files').onclick = () => action(inspectFiles); $('#generated-file-select').onchange = renderPreview;
   $('#download-file').onclick = () => {const file = selectedFile(); if (file) download(file.path.split('/').at(-1), new Blob([fileBytes(file)], {type: 'application/octet-stream'}));};
+  $('#activity-workspace').onchange = event => {state.activity.workspaceId = event.target.value; void refreshActivity();};
+  $('#analytics-days').onchange = event => {state.activity.days = event.target.value; void refreshAnalytics();};
+  $('#history-operation').onchange = event => {state.activity.operation = event.target.value; void refreshHistory();};
+  $('#history-outcome').onchange = event => {state.activity.outcome = event.target.value; void refreshHistory();};
+  $('#refresh-activity').onclick = () => {void refreshActivity();};
+  $('#retry-analytics').onclick = () => {void refreshAnalytics();}; $('#retry-history').onclick = () => {void refreshHistory();};
+  $('#history-more').onclick = () => {void refreshHistory(true);};
+  $('#retry-history-detail').onclick = () => {if (state.activity.detailId) void loadRunDetail(state.activity.detailId, true);};
+  $('#close-history-detail').onclick = () => {const entry = state.activity.historyButtons.get(state.activity.detailId); clearRunDetail(); renderHistory(); (entry ?? $('#history-operation')).focus();};
+  $('#history-log-stream').onchange = renderTimestampedLogs;
+  $('#history-file-source').onchange = renderHistoryFiles; $('#history-file-select').onchange = renderHistoryPreview;
+  $('#download-history-file').onclick = () => {const file = selectedHistoryFile(); if (file) download(file.path.split('/').at(-1), new Blob([fileBytes(file)], {type: 'application/octet-stream'}));};
 }
 async function loadExample() {
   const url = new URL(location.href), id = url.searchParams.get('example');

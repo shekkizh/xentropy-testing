@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile, lstat } from 'node:fs/promises';
 import { join, isAbsolute } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 
 export interface ServiceWorkspaceFile { path: string; content: string; encoding?: 'utf8' | 'base64'; executable?: boolean }
 export interface ServiceWorkspaceSpec { name: string; instructions: string; files: ServiceWorkspaceFile[]; command?: string[] }
@@ -9,6 +10,86 @@ export interface ServiceRecord {
   id: string; name: string; instructions: string; command: string[];
   state: 'draft' | 'preparing' | 'ready' | 'running' | 'passed' | 'failed' | 'cancelled';
   output: string; error?: string; startedAt?: string; finishedAt?: string;
+  logs?: WorkspaceLog[]; outputTruncated?: boolean;
+}
+export interface WorkspaceLog { at: string; stream: 'stdout' | 'stderr' | 'agent'; text: string }
+export function normalizeWorkspaceLogs(value: unknown, scrub: (text: string) => string = text => text, secrets: readonly string[] = []): WorkspaceLog[] {
+  if (!Array.isArray(value) || value.length > 256) throw new Error('Invalid workspace stream logs.');
+  let size = 0;
+  const logs: WorkspaceLog[] = value.map(log => {
+    if (!log || typeof log.at !== 'string' || log.at.length > 40 || !Number.isFinite(Date.parse(log.at)) || !['stdout', 'stderr', 'agent'].includes(log.stream)
+        || typeof log.text !== 'string' || (size += Buffer.byteLength(log.text)) > 64 * 1024) throw new Error('Invalid workspace stream logs.');
+    return { at: log.at, stream: log.stream, text: log.text };
+  });
+  const hidden = new Set<number>();
+  // Keys can span chunks or be interrupted by the other stream. Scan both the
+  // captured arrival order and each individual stream before mapping spans back.
+  const groups = [logs.map((_, index) => index), ...(['stdout', 'stderr', 'agent'] as const).map(stream => logs.flatMap((log, index) => log.stream === stream ? [index] : []))];
+  for (const indices of groups) {
+    const text = indices.map(index => logs[index].text).join('');
+    for (const secret of secrets.filter(Boolean)) {
+      let match = text.indexOf(secret);
+      while (match >= 0) {
+        let offset = 0;
+        for (const index of indices) {
+          const end = offset + logs[index].text.length;
+          if (offset < match + secret.length && end > match) hidden.add(index);
+          offset = end;
+        }
+        match = text.indexOf(secret, match + 1);
+      }
+    }
+  }
+  const sanitized = logs.map((log, index) => ({ ...log, text: hidden.has(index) ? '[redacted]' : scrub(log.text) }));
+  const sizes = sanitized.map((log, index) => ({ index, bytes: Buffer.byteLength(log.text) }));
+  let sanitizedBytes = sizes.reduce((total, entry) => total + entry.bytes, 0);
+  // Replacing short credential fragments with markers can increase the total.
+  // Redact complete entries rather than silently cutting text or returning logs
+  // that the next validation boundary would reject.
+  if (sanitizedBytes > 64 * 1024) for (const entry of sizes.sort((a, b) => b.bytes - a.bytes || a.index - b.index)) {
+    if (sanitizedBytes <= 64 * 1024) break;
+    if (entry.bytes <= '[redacted]'.length) continue;
+    sanitized[entry.index].text = '[redacted]';
+    sanitizedBytes -= entry.bytes - '[redacted]'.length;
+  }
+  return sanitized;
+}
+export function scrubWorkspaceOutput(output: string, originalLogs: unknown, logs: WorkspaceLog[] | undefined, scrub: (text: string) => string) {
+  const marker = '[redacted]', limit = 64 * 1024;
+  if (Buffer.byteLength(output) > limit) return marker;
+  const fragments = new Set<string>();
+  if (Array.isArray(originalLogs) && logs) for (const [index, log] of logs.entries()) {
+    const original = originalLogs[index]?.text;
+    if (log.text === marker && typeof original === 'string' && original && original !== marker) fragments.add(original);
+  }
+  // Match only the original text. Replacing one-character chunks sequentially
+  // would repeatedly match letters in newly inserted redaction markers.
+  const coverage = new Int32Array(output.length + 1);
+  for (const fragment of fragments) {
+    let at = output.indexOf(fragment);
+    while (at >= 0) {
+      coverage[at]++; coverage[at + fragment.length]--;
+      at = output.indexOf(fragment, at + 1);
+    }
+  }
+  const preserved = new Uint8Array(output.length);
+  for (let at = output.indexOf(marker); at >= 0; at = output.indexOf(marker, at + marker.length)) preserved.fill(1, at, at + marker.length);
+  const parts: string[] = [];
+  let bytes = 0, active = 0, start = 0, kind = -1;
+  const append = (end: number) => {
+    const text = kind === 1 ? marker : kind === 2 ? output.slice(start, end) : scrub(output.slice(start, end));
+    bytes += Buffer.byteLength(text);
+    if (bytes > limit) return false;
+    parts.push(text); return true;
+  };
+  for (let index = 0; index <= output.length; index++) {
+    active += coverage[index];
+    const next = index === output.length ? -1 : preserved[index] ? 2 : active > 0 ? 1 : 0;
+    if (next === kind) continue;
+    if (index > start && !append(index)) return marker;
+    start = index; kind = next;
+  }
+  return parts.join('');
 }
 export interface WorkspaceAgent { prepare(directory: string, instructions: string, signal: AbortSignal): Promise<string> }
 interface ActiveOperation { controller: AbortController; done: Promise<void> }
@@ -142,11 +223,25 @@ export class ServiceWorkspaceManager {
     try { await writeFile(temporary, JSON.stringify(record, null, 2), { mode: 0o600 }); await rename(temporary, path); }
     finally { await rm(temporary, { force: true }); }
   }
-  private append(record: ServiceRecord, text: string) {
-    const bytes = Buffer.from(record.output + text).subarray(-this.maxOutputBytes);
+  private append(record: ServiceRecord, text: string, stream: WorkspaceLog['stream']) {
+    if (!text) return;
+    const full = Buffer.from(record.output + text);
+    const bytes = full.subarray(-this.maxOutputBytes);
+    if (full.length > this.maxOutputBytes) record.outputTruncated = true;
     let start = 0;
     while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
     record.output = bytes.subarray(start).toString('utf8');
+    const logs = record.logs ??= [];
+    logs.push({ at: new Date().toISOString(), stream, text });
+    let size = logs.reduce((sum, log) => sum + Buffer.byteLength(log.text), 0);
+    while (logs.length > 256 || size > this.maxOutputBytes) {
+      record.outputTruncated = true;
+      const excess = size - this.maxOutputBytes;
+      if (logs.length > 1) { size -= Buffer.byteLength(logs.shift()!.text); continue; }
+      const tail = Buffer.from(logs[0].text).subarray(Math.max(0, excess));
+      let offset = 0; while (offset < tail.length && (tail[offset] & 0xc0) === 0x80) offset++;
+      logs[0].text = tail.subarray(offset).toString('utf8'); break;
+    }
   }
   private available(id: string) {
     const record = this.record(id);
@@ -208,7 +303,7 @@ export class ServiceWorkspaceManager {
   private async begin(id: string, state: 'preparing' | 'running', timeout: number, operation: (record: ServiceRecord, signal: AbortSignal) => Promise<void>): Promise<ServiceRecord> {
     const record = this.available(id);
     const controller = new AbortController();
-    record.state = state; record.output = ''; delete record.error; delete record.finishedAt; record.startedAt = new Date().toISOString();
+    record.state = state; record.output = ''; record.logs = []; record.outputTruncated = false; delete record.error; delete record.finishedAt; record.startedAt = new Date().toISOString();
     let launch!: () => void;
     const started = new Promise<void>(resolve => { launch = resolve; });
     const active: ActiveOperation = { controller, done: Promise.resolve() };
@@ -239,7 +334,7 @@ export class ServiceWorkspaceManager {
   async prepare(id: string, agent: WorkspaceAgent): Promise<ServiceRecord> {
     return this.begin(id, 'preparing', this.prepareTimeoutMs, async (record, signal) => {
       const output = await agent.prepare(this.directory(id), `${record.instructions}\n\nConfigured launch command (argument array): ${JSON.stringify(record.command)}`, signal);
-      this.append(record, output);
+      this.append(record, output, 'agent');
       if (JSON.stringify(record.command) === JSON.stringify(DEFAULT_COMMAND)) {
         const script = await lstat(join(this.directory(id), 'run.sh')).catch(() => undefined);
         if (!script?.isFile()) throw new Error('The agent did not create run.sh. Supply a launch command or prepare again with clearer instructions.');
@@ -266,8 +361,11 @@ export class ServiceWorkspaceManager {
         force ??= setTimeout(() => child.kill('SIGKILL'), 2000);
       };
       child.stdin.on('error', () => {});
-      child.stdout.on('data', chunk => this.append(record, chunk.toString('utf8')));
-      child.stderr.on('data', chunk => this.append(record, chunk.toString('utf8')));
+      const stdout = new StringDecoder('utf8'), stderr = new StringDecoder('utf8');
+      child.stdout.on('data', chunk => this.append(record, stdout.write(chunk), 'stdout'));
+      child.stderr.on('data', chunk => this.append(record, stderr.write(chunk), 'stderr'));
+      child.stdout.on('end', () => this.append(record, stdout.end(), 'stdout'));
+      child.stderr.on('end', () => this.append(record, stderr.end(), 'stderr'));
       child.once('error', error => { if (force) clearTimeout(force); signal.removeEventListener('abort', abort); reject(error); });
       child.once('close', (code, processSignal) => {
         if (force) clearTimeout(force); signal.removeEventListener('abort', abort);

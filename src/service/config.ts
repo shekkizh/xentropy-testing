@@ -35,3 +35,11 @@ export function serviceClerkConfiguration(env: NodeJS.ProcessEnv = process.env) 
   if (!authorizedParties.length) throw new Error('Configured Clerk authentication requires XENTROPY_CLERK_AUTHORIZED_PARTIES or XENTROPY_SERVICE_BROWSER_ORIGINS.');
   return { publishableKey, secretKey, jwtKey, authorizedParties, allowLocalOrigins: env.XENTROPY_SERVICE_ALLOW_LOCAL_ORIGINS === '1' };
 }
+
+export function serviceDatabaseConfiguration(env: NodeJS.ProcessEnv = process.env) {
+  const configured = env.DATABASE_URL_UNPOOLED !== undefined || env.DATABASE_URL !== undefined;
+  if (!configured) return undefined;
+  const databaseUrl = (env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL)?.trim();
+  if (!databaseUrl) throw new Error('Configured database storage requires a nonempty DATABASE_URL.');
+  return databaseUrl;
+}

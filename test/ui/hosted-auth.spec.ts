@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { capabilities, configurePlatform, platformOrigin, subscription } from './fixtures.js';
+import { emptyActivityResponse, capabilities, configurePlatform, platformOrigin, subscription } from './fixtures.js';
 
 const issuer = 'https://accounts.example.test';
 const publishableKey = `pk_test_${Buffer.from('accounts.example.test$').toString('base64')}`;
@@ -52,8 +52,8 @@ async function serveAccount(page: import('@playwright/test').Page) {
   await page.route(`${platformOrigin}/**`, async route => {
     const path = new URL(route.request().url()).pathname;
     const result = path === '/v1/capabilities' ? { ...capabilities, authentication }
-      : path === '/v1/subscription' ? subscription() : [];
-    expect(['/v1/capabilities', '/v1/subscription', '/v1/workspaces']).toContain(path);
+      : path === '/v1/subscription' ? subscription() : emptyActivityResponse(route.request().url()) ?? [];
+    expect(['/v1/capabilities', '/v1/subscription', '/v1/workspaces', '/v1/runs', '/v1/analytics']).toContain(path);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
 }
@@ -80,6 +80,7 @@ for (const signedIn of [true, false]) {
       if (path === '/v1/capabilities') result = { ...capabilities, authentication };
       else if (path === '/v1/subscription') result = subscription();
       else if (path === '/v1/workspaces') result = [record];
+      else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
       else throw new Error(`Unexpected platform request: ${path}`);
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
     });
@@ -102,7 +103,9 @@ for (const signedIn of [true, false]) {
     await expect(page.locator('#hosted-credential-label')).toBeHidden();
     await expect(page.locator('#hosted-origin')).toHaveCount(0);
     await page.locator('#refresh-workspaces').click();
-    await expect.poll(() => requests.filter(request => request.authorization).length).toBe(6);
+    const authenticatedPaths = ['/v1/capabilities', '/v1/subscription', '/v1/workspaces', '/v1/runs', '/v1/analytics'];
+    // Connection and manual refresh each read every authenticated resource once.
+    await expect.poll(() => authenticatedPaths.map(path => requests.filter(request => request.authorization && request.path === path).length)).toEqual([2, 2, 2, 2, 2]);
     const tokens = requests.flatMap(request => request.authorization ? [request.authorization] : []);
     expect(new Set(tokens).size).toBe(tokens.length);
     expect(requests[0]).toEqual({ path: '/v1/capabilities', authorization: undefined });
@@ -160,7 +163,8 @@ test('switching accounts aborts a stalled connection and connects the new accoun
     } else if (path === '/v1/workspaces') {
       workspaceReads++;
       result = [{ id: 'new-account-workspace', name: 'New account workspace', instructions: 'Belongs to the second account.', command: ['sh', 'run.sh'], state: 'ready', output: '' }];
-    } else throw new Error(`Unexpected platform request: ${path}`);
+    } else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
+    else throw new Error(`Unexpected platform request: ${path}`);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
   await page.goto('/services');
@@ -254,6 +258,7 @@ for (const failureStatus of [401, 503]) {
         status = failSubscription ? failureStatus : 200;
         result = failSubscription ? { error: 'The platform is temporarily unavailable.' } : subscription();
       } else if (path === '/v1/workspaces') result = [];
+      else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
       else throw new Error(`Unexpected platform request: ${path}`);
       await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(result) });
     });

@@ -25,7 +25,10 @@ The browser uses one platform endpoint configured by the deployment. It supports
 Clerk sign-in, account creation, profile management, and sign-out. Each account
 has separate workspace history and credits. Selected file bytes are uploaded;
 services and native clients run together in fresh Vercel Sandboxes. Files and
-output persist, while VM processes do not. Each operation has a four-minute
+output persist, while VM processes do not. Activity provides account-wide or
+workspace-specific run history, actual pass/failure analytics, timestamped stream
+logs, and immutable input/result file inspection. Configure `DATABASE_URL` to retain
+that evidence in Neon/PostgreSQL. Each operation has a four-minute
 budget and no persistent public service ports.
 
 The [astronomy checkout](/services?example=astronomy-checkout) and

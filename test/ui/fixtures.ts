@@ -14,6 +14,16 @@ export function subscription(usedMicroUsd = 0) {
     credits: { unit: 'micro-USD', includedMicroUsd: 5000000, usedMicroUsd, remainingMicroUsd: 5000000 - usedMicroUsd, resetsAt: '2026-11-01T00:00:00Z', rollover: false } };
 }
 
+export function emptyActivityResponse(requestUrl: string) {
+  const url = new URL(requestUrl);
+  if (url.pathname === '/v1/runs') return {records: [], nextCursor: null};
+  if (url.pathname !== '/v1/analytics') return undefined;
+  const days = url.searchParams.get('days') === 'all' ? null : 30;
+  return {days, from: days === null ? null : '2026-09-08T00:00:00.000Z',
+    totals: {operations: 0, runs: 0, preparations: 0, passed: 0, failed: 0, cancelled: 0, running: 0, indeterminate: 0, unknown: 0, passRate: null, averageDurationMs: null, creditsMicroUsd: 0, unpricedOperations: 0},
+    workspaces: [], daily: []};
+}
+
 // Configure the real shipped page exactly at its public meta boundary. All script,
 // markup, file handling, and account/credit state transitions run in the browser.
 export async function configurePlatform(page: Page, origin = platformOrigin, clerkKey = '') {

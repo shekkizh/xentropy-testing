@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { capabilities, configurePlatform, connectOperator, operatorToken, platformOrigin, rateVersion, subscription } from './fixtures.js';
+import { emptyActivityResponse, capabilities, configurePlatform, connectOperator, operatorToken, platformOrigin, rateVersion, subscription } from './fixtures.js';
 
 test('a missing platform endpoint leaves an editable draft and never attempts local execution', async ({ page }) => {
   await configurePlatform(page, '');
@@ -47,6 +47,7 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 
         result = { callId: 'native-run', record, charge: { amountMicroUsd: 1234, rateVersion, period: '2026-10' }, hosting: { cleanup: 'stopped' } };
       } else if (path === '/v1/workspaces/native-workspace/files') result = { files };
       else if (path === '/v1/workspaces/native-workspace') result = record;
+      else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
       else throw new Error(`Unexpected platform request: ${path}`);
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
     });
@@ -108,7 +109,8 @@ test('an uncertain run recovers using the same admission key without another cha
       if (requests.length === 1) { await route.abort('failed'); return; }
       record.state = 'passed'; record.output = 'Recovered original result';
       result = { callId: 'original-run', replayed: true, record, charge: { amountMicroUsd: 1234, rateVersion, period: '2026-10' } };
-    } else throw new Error(`Unexpected platform request: ${path}`);
+    } else if (path === '/v1/runs' || path === '/v1/analytics') result = emptyActivityResponse(route.request().url());
+    else throw new Error(`Unexpected platform request: ${path}`);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
   await page.goto('/services'); await connectOperator(page);

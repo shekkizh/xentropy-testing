@@ -6,6 +6,7 @@ import { servicePlan, type PlanId } from './plans.js';
 import type { ServiceRecord, ServiceWorkspaceSpec } from '../platform/service-workspaces.js';
 import type { ClerkServiceIdentity } from './auth.js';
 import type { HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
+import { PostgresPersistence } from './postgres-store.js';
 
 export const credentialHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface StoredServiceWorkspace { record: ServiceRecord; spec: ServiceWorkspaceSpec }
@@ -22,10 +23,48 @@ export interface ServiceCall {
   workspaceId: string; operation: 'prepare' | 'run';
   durationMs?: number; workspaceResult?: HostedServiceWorkspaceResult; failureHosting?: HostedServiceWorkspaceResult['hosting']; error?: { code: string; message: string; status: number };
   startedAt: string; finishedAt?: string; state: 'running' | 'completed' | 'failed' | 'indeterminate';
+  inputSpec?: ServiceWorkspaceSpec; inputRevision?: string;
+  events?: { at: string; type: string; message: string }[];
 }
 export interface ServiceData { version: 3; accounts: ServiceAccount[]; calls: ServiceCall[] }
 
-function validateCreditLedger(data: ServiceData) {
+function nativeLedger(persisted: Record<string, unknown>): ServiceData {
+  if (![2, 3].includes(persisted.version as number) || !Array.isArray(persisted.accounts) || !Array.isArray(persisted.calls)) throw new Error('Unsupported service store. Use a new data directory for the generic workspace platform; existing data has not been changed.');
+  // Preserve unknown historical pricing rather than inventing charges.
+  if (persisted.version === 2) {
+    const legacy = persisted as unknown as Omit<ServiceData, 'version'>;
+    for (const account of legacy.accounts) account.legacyCreditPeriods = [...new Set(legacy.calls.filter(call => call.accountId === account.id).map(call => call.startedAt.slice(0, 7)))];
+    for (const call of legacy.calls) call.charge = null;
+    persisted.version = 3;
+  }
+  const data = persisted as unknown as ServiceData;
+  validateCreditLedger(data);
+  return data;
+}
+
+/** Explicit migration while the file owner is stopped. Neither the original
+ * ledger nor existing database records are overwritten. */
+export async function migrateFileLedger(directory: string, databaseUrl: string, schema?: string) {
+  const lockId = randomUUID();
+  const lockFile = join(directory, 'service.lock');
+  let file;
+  try { file = await open(lockFile, 'wx', 0o600); }
+  catch { throw new Error('Stop the file-store control plane before migrating its ledger.'); }
+  let database: PostgresPersistence | undefined;
+  try {
+    await file.writeFile(JSON.stringify({ pid: process.pid, id: lockId }));
+    const data = nativeLedger(JSON.parse(await readFile(join(directory, 'service.json'), 'utf8')));
+    database = await PostgresPersistence.open(databaseUrl, { schema });
+    await database.importEmpty(data);
+    return { accounts: data.accounts.length, workspaces: data.accounts.reduce((count, account) => count + Object.keys(account.workspaces).length, 0), runs: data.calls.length };
+  } finally {
+    await database?.close(); await file.close();
+    const lock = await readJson<{ id?: string }>(lockFile, {});
+    if (lock.id === lockId) await rm(lockFile, { force: true });
+  }
+}
+
+export function validateCreditLedger(data: ServiceData) {
   const periods = /^\d{4}-(0[1-9]|1[0-2])$/;
   const identities = new Set<string>();
   for (const account of data.accounts) {
@@ -75,9 +114,20 @@ export class ServiceStore {
   private data: ServiceData = { version: 3, accounts: [], calls: [] };
   private queue: Promise<unknown> = Promise.resolve();
   private readonly lockId = randomUUID();
-  private constructor(readonly directory: string) {}
-  static async open(directory: string) {
-    const store = new ServiceStore(directory);
+  private constructor(readonly directory: string, private readonly database?: PostgresPersistence) {}
+  get storage() { return this.database ? 'postgres-single-owner' : 'single-process-persistent-volume'; }
+  static async open(directory: string, options: { databaseUrl?: string; schema?: string } = {}) {
+    const database = options.databaseUrl ? await PostgresPersistence.open(options.databaseUrl, { schema: options.schema }) : undefined;
+    const store = new ServiceStore(directory, database);
+    if (database) {
+      try {
+        await mkdir(directory, { recursive: true, mode: 0o700 });
+        store.data = await database.load();
+        validateCreditLedger(store.data);
+        await store.recover();
+        return store;
+      } catch (error) { await database.close(); throw error; }
+    }
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const lockFile = join(directory, 'service.lock');
     try {
@@ -91,21 +141,15 @@ export class ServiceStore {
       throw new Error('The service data directory is locked. Stop its owner; after a crash, confirm no process uses this directory before removing service.lock.');
     }
     try {
-      const persisted = await readJson<Record<string, unknown>>(join(directory, 'service.json'), store.data as unknown as Record<string, unknown>);
-      if (![2, 3].includes(persisted.version as number) || !Array.isArray(persisted.accounts) || !Array.isArray(persisted.calls)) throw new Error('Unsupported service store. Use a new data directory for the generic workspace platform; existing data has not been changed.');
-      // A v2 call has no historical credit price. Do not retroactively invent one
-      // or grant fresh credits for a month with unpriced execution evidence.
-      if (persisted.version === 2) {
-        const legacy = persisted as unknown as Omit<ServiceData, 'version'>;
-        for (const account of legacy.accounts) account.legacyCreditPeriods = [...new Set(legacy.calls.filter(call => call.accountId === account.id).map(call => call.startedAt.slice(0, 7)))];
-        for (const call of legacy.calls) call.charge = null;
-        persisted.version = 3;
-      }
-      store.data = persisted as unknown as ServiceData;
-      validateCreditLedger(store.data);
-      // A worker may have executed before the control plane died. Preserve its
-      // admission and prohibit a replay from allocating another billable worker.
-      await store.update(data => {
+      store.data = nativeLedger(await readJson<Record<string, unknown>>(join(directory, 'service.json'), store.data as unknown as Record<string, unknown>));
+      await store.recover();
+      return store;
+    } catch (error) { await store.close(); throw error; }
+  }
+  private async recover() {
+    // A worker may have executed before the control plane died. Preserve its
+    // admission and prohibit a replay from allocating another billable worker.
+    await this.update(data => {
         for (const account of data.accounts) {
           for (const workspace of Object.values(account.workspaces)) if (['preparing', 'running'].includes(workspace.record.state)) {
             workspace.record.state = 'failed';
@@ -116,17 +160,17 @@ export class ServiceStore {
         for (const call of data.calls) if (call.state === 'running') {
           call.state = 'indeterminate'; call.finishedAt = new Date().toISOString();
           call.error = { status: 409, code: 'execution_indeterminate', message: 'Execution was interrupted. Inspect provider evidence before submitting a new request.' };
+          if (call.events) call.events.push({ at: call.finishedAt, type: 'indeterminate', message: call.error.message });
         }
       });
-      return store;
-    } catch (error) { await store.close(); throw error; }
   }
-  snapshot() { return structuredClone(this.data); }
+  snapshot() { this.database?.assertHealthy(); return structuredClone(this.data); }
   async update<T>(change: (data: ServiceData) => T): Promise<T> {
     const operation = this.queue.then(async () => {
       const next = structuredClone(this.data);
       const result = change(next);
-      await saveJson(join(this.directory, 'service.json'), next);
+      if (this.database) await this.database.save(next, this.data);
+      else await saveJson(join(this.directory, 'service.json'), next);
       this.data = next;
       return structuredClone(result);
     });
@@ -169,6 +213,7 @@ export class ServiceStore {
   }
   async close() {
     await this.queue;
+    if (this.database) { await this.database.close(); return; }
     const file = join(this.directory, 'service.lock');
     try {
       const lock = JSON.parse(await readFile(file, 'utf8'));

@@ -19,7 +19,7 @@ test('production is the default and never silently selects a local runtime', () 
   const env = {NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: 'https://runtime.example.test', NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN: 'http://localhost:4318'};
   assert.equal(publicServiceConfig(env).serviceOrigin, 'https://runtime.example.test');
   assert.equal(publicServiceConfig({...env, NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: 'production'}).serviceOrigin, 'https://runtime.example.test');
-  for (const origin of ['http://127.0.0.1:4318', 'https://localhost:4318', 'https://[::1]:4318']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
+  for (const origin of ['http://127.0.0.1:4318', 'https://localhost:4318', 'https://[::1]:4318', 'https://127.0.0.2:4318', 'https://localhost.:4318', 'https://test.localhost:4318']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
   for (const mode of ['', 'staging', 'false']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: mode}));
 });
 test('explicit local mode selects only a loopback service and cannot ship to production', () => {

@@ -17,7 +17,7 @@ export function publicServiceConfig(env = process.env) {
   }
   if (serviceOrigin) {
     const url = new URL(serviceOrigin);
-    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    const loopback = url.hostname === '[::1]' || /^127\./.test(url.hostname) || /^(?:.*\.)?localhost\.?$/.test(url.hostname);
     if (runtimeMode === 'production' && (url.protocol !== 'https:' || loopback)) throw new Error('Production runtime requires a non-loopback HTTPS origin.');
     if (runtimeMode === 'local' && !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Local runtime requires localhost or 127.0.0.1.');
     if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Invalid public hosted service origin.');

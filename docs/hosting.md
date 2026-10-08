@@ -30,6 +30,25 @@ its hash in the ledger, and rotate with
 `npm run service:account -- rotate-key --account ACCOUNT_ID`. A Clerk-configured
 service rejects these operator keys; it never falls back after session rejection.
 
+## Human-approved agent access
+
+Set `XENTROPY_AGENT_APPROVAL_ORIGIN=https://xentropy.tech` on the persistent backend
+when that frontend points to it. It must exactly match both an allowed browser
+origin and a Clerk authorized party. HTTP loopback needs explicit development
+configuration. Without Clerk or this origin, registration is unavailable; enabling
+it never allows operator keys to approve agents. Existing grants remain manageable
+with Clerk when new registration is disabled.
+
+Agents create secrets locally and enroll only SHA-256 hashes. Humans review the
+short-code request on `/services`, approve a subset of requested scopes, and choose
+an expiry of 1–30 days. Grants are account-wide, with required read permission;
+separate create, Run, and Prepare scopes control mutations and credit use.
+The UI requires explicit recognition of the request; query parameters never
+approve it. Names are self-reported. Approval requests expire after ten minutes,
+with bounded creation, lookup, and poll throttling. Account history retains the
+initiating human or agent at admission. Revocation blocks new requests and
+retained replays without erasing evidence or cancelling admitted work.
+
 ## Clerk and deployment configuration
 
 Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` for the static build. Set
@@ -121,8 +140,10 @@ Restart marks interrupted operations indeterminate and never silently reruns the
 ## Neon storage and migration
 
 The backend creates a dedicated `xentropy` schema with `accounts`, `workspaces`,
-`runs`, and `ledger_state` tables. Account records contain Clerk identifiers,
-plan metadata, or legacy credential hashes. Workspace records contain instructions,
+`runs`, `agent_authorizations`, and `ledger_state` tables. Account records contain
+Clerk identifiers, plan metadata, legacy credential hashes, and scoped agent grants
+with credential hashes, expiry, and revocation. Approval requests retain hashed
+short codes and credentials, never raw secrets. Workspace records contain instructions,
 commands, files, and current state. Run records retain immutable input snapshots,
 input hashes, result snapshots, stream logs, lifecycle events, credit reservations,
 and idempotency metadata. They contain user source material and must remain private.
@@ -160,6 +181,29 @@ in transactions. Run lists and analytics omit artifact payloads, but total retai
 artifacts still affect owner memory. Large-scale operation requires database-native
 history queries and external artifact storage; this adapter retains the current
 single-owner execution model.
+
+## Live agent workflow verification
+
+On 2026-10-08, the Astronomy checkout example passed through hash-only agent
+registration, explicit human approval, and the credit-backed API using real Neon,
+Vercel AI Gateway, and three Vercel Sandboxes: supplied-code Run, Eve preparation
+of the missing gRPC payment service, and Run of the generated implementation.
+The unchanged native client passed 66 assertions across 11 scenarios. The test
+also verified timestamped logs and recorded agent identity, restart persistence,
+account isolation, replay without another charge/VM, and durable revocation.
+All sandboxes stopped and the unique verification database schema was removed.
+See the [sanitized evidence](evidence/agent-workflow-live-2026-10-08.json).
+
+Reproduce with `npm run setup:eve` and `npm run test:agent-workflow-live`, supplying
+`DATABASE_URL`, valid Sandbox credentials, and `AI_GATEWAY_API_KEY` securely.
+This opt-in script performs billable work. It runs a local control plane with a
+cryptographically verified Clerk test identity; it does not use a real human
+production session or prove the public site's complete approval flow. Browser
+approval, denial, revocation, privacy clearing, and mobile layout have separate
+headless coverage. The public site still requires a deployed persistent backend
+and `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` before production account execution can
+be tested end to end. Production Secret variables are intentionally omitted from
+Vercel environment pulls; configure private backend credentials at its host.
 
 ## Clerk session renewal validation
 

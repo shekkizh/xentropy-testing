@@ -333,3 +333,73 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 
     await page.screenshot({ path: `output/playwright/account-access-${viewport.name}.png`, fullPage: true });
   });
 }
+
+test('human agent review approves selected scopes, denies another request, revokes access, and clears private evidence on mobile sign-out', async ({ page }) => {
+  await page.setViewportSize({width: 1440, height: 1000}); await mockClerk(page, false);
+  const errors: string[] = [], mutations: {path: string; body: unknown}[] = [], authorizations: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const now = new Date().toISOString(), requestExpiry = new Date(Date.now() + 600000).toISOString(), grantExpiry = new Date(Date.now() + 7 * 86400000).toISOString();
+  const agentName = '<img src=x onerror=alert(1)> Recognized coding agent';
+  const record = {id: 'agent-workspace', name: 'Private agent workflow', instructions: 'Owned by this account.', command: ['sh', 'run.sh'], state: 'ready', output: ''};
+  const existingAgent = {id: 'agent-existing', name: 'Renamed current agent', scopes: ['workspaces:read', 'workspaces:run'], createdAt: now, expiresAt: grantExpiry, revokedAt: null as string | null};
+  let approvedAgent = {id: 'agent-approved', name: agentName, scopes: ['workspaces:read', 'workspaces:run'], createdAt: now, expiresAt: grantExpiry, revokedAt: null as string | null};
+  let grants = [existingAgent], firstStatus = 'pending', secondStatus = 'pending';
+  const summary = {id: 'agent-historical-run', workspaceId: record.id, workspaceName: record.name, operation: 'run', state: 'completed', outcome: 'passed', model: null, startedAt: now, finishedAt: now, durationMs: 2000, charge: {amountMicroUsd: 1234}, inferenceUsage: null, errorCode: null, version: 'a'.repeat(64), actor: {type: 'agent', agentId: existingAgent.id, name: 'Original runner name'}};
+  await page.route(`${platformOrigin}/**`, async route => {
+    const request = route.request(), url = new URL(request.url()), path = url.pathname, authorization = request.headers().authorization;
+    if (!authorization) expect(path).toBe('/v1/capabilities'); else {expect(authorization).toMatch(/^Bearer session-token-\d+$/); authorizations.push(authorization);}
+    if (request.method() === 'POST') mutations.push({path, body: request.postDataJSON()});
+    let result: unknown;
+    if (path === '/v1/capabilities') result = {...capabilities, authentication, agentAuthorization: {supported: true, registrationAvailable: true, approvalOrigin: 'https://xentropy.tech', requestExpiresInSeconds: 600, maxGrantDays: 30}};
+    else if (path === '/v1/subscription') result = subscription();
+    else if (path === '/v1/workspaces') result = [record];
+    else if (path === '/v1/agents') result = grants;
+    else if (path === '/v1/agent-authorizations') {
+      const first = url.searchParams.get('userCode') === 'ABCD-EFGH'; expect(['ABCD-EFGH', 'WXYZ-2345']).toContain(url.searchParams.get('userCode'));
+      result = {id: first ? 'approval-request' : 'denial-request', name: first ? agentName : 'Unrecognized unrelated agent', scopes: ['workspaces:read', 'workspaces:write', 'workspaces:run', 'workspaces:prepare'], expiresAt: requestExpiry, status: first ? firstStatus : secondStatus};
+    } else if (path === '/v1/agent-authorizations/approval-request/approve') {
+      expect(request.postDataJSON()).toEqual({scopes: ['workspaces:read', 'workspaces:run'], expiresInDays: 7});
+      firstStatus = 'approved'; grants = [...grants, approvedAgent]; result = approvedAgent;
+    } else if (path === '/v1/agent-authorizations/denial-request/deny') {
+      expect(request.postDataJSON()).toEqual({}); secondStatus = 'denied'; result = {status: 'denied'};
+    } else if (path === '/v1/agents/agent-approved/revoke') {
+      expect(request.postDataJSON()).toEqual({}); approvedAgent = {...approvedAgent, revokedAt: new Date().toISOString()};
+      grants = grants.map(agent => agent.id === approvedAgent.id ? approvedAgent : agent); result = approvedAgent;
+    } else if (path === '/v1/runs') result = {records: [summary], nextCursor: null};
+    else if (path === '/v1/runs/agent-historical-run') result = {...summary, command: ['sh', 'run.sh'], output: 'Private historical output', error: null, events: [{at: now, type: 'completed', message: 'Run completed'}], logs: [{at: now, stream: 'stdout', text: 'Private historical log'}], outputTruncated: false, inputSpec: {name: record.name, instructions: record.instructions, files: [], command: record.command}, resultSpec: null, hosting: null};
+    else if (path === '/v1/analytics') result = emptyActivityResponse(request.url());
+    else throw new Error(`Unexpected agent review request: ${path}`);
+    await route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(result)});
+  });
+  await page.goto('/services?agent_code=ABCD-EFGH&source=agent#agent-access');
+  await expect(page.locator('#agent-user-code')).toHaveValue('ABCD-EFGH');
+  expect(new URL(page.url()).searchParams.has('agent_code')).toBe(false); expect(new URL(page.url()).searchParams.get('source')).toBe('agent');
+  await expect(page.locator('#lookup-agent')).toBeDisabled(); expect(mutations).toEqual([]);
+  await page.locator('#hosted-sign-in').click(); await page.getByRole('button', {name: 'Complete authentication'}).click();
+  await expect(page.locator('#agent-request-review')).toBeVisible(); await expect(page.locator('#agent-request-metadata')).toContainText(agentName);
+  await expect(page.locator('#agent-request-metadata')).toContainText('ada@example.test'); await expect(page.locator('#agent-request-review')).toContainText('self-reported and unverified');
+  await expect(page.locator('#agent-request-review img')).toHaveCount(0); expect(mutations).toEqual([]);
+  const read = page.locator('#agent-request-scopes input[value="workspaces:read"]'), run = page.locator('#agent-request-scopes input[value="workspaces:run"]');
+  await expect(read).toBeChecked(); await expect(read).toBeDisabled(); await expect(run).not.toBeChecked(); await expect(page.locator('#approve-agent')).toBeDisabled();
+  await run.check(); await page.locator('#agent-recognized').check(); await page.locator('#agent-grant-days').selectOption('7');
+  await page.locator('#approve-agent').click(); await expect(page.locator('#agent-action-status')).toContainText('approved'); await expect(page.locator('#agent-approval-form')).toBeHidden();
+  await expect(page.locator('#agent-grants')).toContainText('agent-approved'); await expect(page.locator('#agent-grants')).toContainText(agentName);
+  await page.getByLabel('Name', {exact: true}).fill('Draft survives agent review'); await page.getByLabel('What should this workspace do?').fill('Keep this unfinished draft.');
+  await page.locator('#history-list button').click(); await expect(page.locator('#history-inspector')).toBeFocused();
+  await expect(page.locator('#history-detail-metadata')).toContainText('Agent: Original runner name (agent-existing)');
+  await expect(page.locator('#history-detail-metadata')).not.toContainText('Renamed current agent');
+  await page.setViewportSize({width: 390, height: 844}); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.locator('#agent-user-code').fill('WXYZ-2345'); await expect(page.locator('#agent-request-review')).toBeHidden();
+  await page.locator('#lookup-agent').click(); await expect(page.locator('#agent-request-review')).toBeFocused(); await expect(page.locator('#agent-request-metadata')).toContainText('Unrecognized unrelated agent');
+  await expect(page.locator('#agent-recognized')).not.toBeChecked(); await page.locator('#deny-agent').click(); await expect(page.locator('#agent-action-status')).toContainText('denied');
+  await page.getByRole('button', {name: `Revoke access for ${agentName}`, exact: true}).click(); await expect(page.locator('#agent-action-status')).toContainText('revoked');
+  await expect(page.getByRole('button', {name: `Revoke access for ${agentName}`, exact: true})).toBeDisabled();
+  expect(mutations.map(value => value.path)).toEqual(['/v1/agent-authorizations/approval-request/approve', '/v1/agent-authorizations/denial-request/deny', '/v1/agents/agent-approved/revoke']);
+  expect(new Set(authorizations).size).toBe(authorizations.length); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', {name: 'Account settings'}).click(); await page.getByRole('button', {name: 'Sign out', exact: true}).click();
+  await expect(page.locator('#agent-access')).toBeHidden(); await expect(page.locator('#agent-grants')).toBeEmpty(); await expect(page.locator('#agent-request-metadata')).toBeEmpty(); await expect(page.locator('#agent-user-code')).toHaveValue('');
+  await expect(page.locator('#history-detail-metadata')).toBeEmpty(); await expect(page.locator('#history-detail-output')).toBeEmpty(); await expect(page.locator('#history-timestamped-logs')).toBeEmpty();
+  await expect(page.getByLabel('Name', {exact: true})).toHaveValue('Draft survives agent review');
+  const saved = await page.evaluate(() => JSON.stringify({...localStorage})); expect(saved).not.toContain('session-token-'); expect(saved).not.toContain('ABCD-EFGH'); expect(saved).not.toContain(agentName);
+  expect(errors).toEqual([]);
+});

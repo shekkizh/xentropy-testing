@@ -1,4 +1,5 @@
 import type { ServiceAccount, ServiceCall } from './store.js';
+import { safeActor } from './agent-auth.js';
 
 export const RUN_OUTCOMES = ['passed', 'failed', 'cancelled', 'running', 'indeterminate', 'unknown', 'ready'] as const;
 export type RunOutcome = typeof RUN_OUTCOMES[number];
@@ -19,7 +20,7 @@ export function runSummary(call: ServiceCall, account: ServiceAccount) {
   const inferenceUsage = usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
     cacheReadTokens: usage.cacheReadTokens, cacheWriteTokens: usage.cacheWriteTokens, costUsd: usage.costUsd, ...(usage.partial === true ? { partial: true } : {}) } : null;
   return {
-    id: call.id, workspaceId: call.workspaceId,
+    id: call.id, workspaceId: call.workspaceId, actor: safeActor(call.actor),
     workspaceName: call.inputSpec?.name ?? call.workspaceResult?.record.name ?? account.workspaces[call.workspaceId]?.record.name ?? call.workspaceId,
     operation: call.operation, state: call.state, outcome: runOutcome(call), model: call.model ?? null,
     startedAt: call.startedAt, finishedAt: call.finishedAt ?? null,

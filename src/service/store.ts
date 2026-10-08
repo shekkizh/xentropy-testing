@@ -7,12 +7,14 @@ import type { ServiceRecord, ServiceWorkspaceSpec } from '../platform/service-wo
 import type { ClerkServiceIdentity } from './auth.js';
 import type { HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
 import { PostgresPersistence } from './postgres-store.js';
+import { validateAgentLedger, type AgentAuthorization, type AgentGrant, type ServiceActor } from './agent-auth.js';
 
 export const credentialHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface StoredServiceWorkspace { record: ServiceRecord; spec: ServiceWorkspaceSpec }
 export interface ServiceAccount {
   id: string; name: string; credentialHash?: string; identity?: ClerkServiceIdentity; plan: PlanId; createdAt: string;
   workspaces: Record<string, StoredServiceWorkspace>;
+  agents?: Record<string, AgentGrant>;
   // Historical unpriced calls conservatively consume this period's allocation.
   legacyCreditPeriods?: string[];
 }
@@ -25,8 +27,9 @@ export interface ServiceCall {
   startedAt: string; finishedAt?: string; state: 'running' | 'completed' | 'failed' | 'indeterminate';
   inputSpec?: ServiceWorkspaceSpec; inputRevision?: string;
   events?: { at: string; type: string; message: string }[];
+  actor?: ServiceActor;
 }
-export interface ServiceData { version: 3; accounts: ServiceAccount[]; calls: ServiceCall[] }
+export interface ServiceData { version: 3; accounts: ServiceAccount[]; calls: ServiceCall[]; agentAuthorizations?: AgentAuthorization[] }
 
 function nativeLedger(persisted: Record<string, unknown>): ServiceData {
   if (![2, 3].includes(persisted.version as number) || !Array.isArray(persisted.accounts) || !Array.isArray(persisted.calls)) throw new Error('Unsupported service store. Use a new data directory for the generic workspace platform; existing data has not been changed.');
@@ -65,6 +68,7 @@ export async function migrateFileLedger(directory: string, databaseUrl: string, 
 }
 
 export function validateCreditLedger(data: ServiceData) {
+  validateAgentLedger(data);
   const periods = /^\d{4}-(0[1-9]|1[0-2])$/;
   const identities = new Set<string>();
   for (const account of data.accounts) {

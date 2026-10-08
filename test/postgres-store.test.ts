@@ -37,6 +37,12 @@ function evidence(): ServiceData {
     charge: { amountMicroUsd: 50_000, rateVersion: 'a'.repeat(64), period: '2026-10' }, inputSpec: structuredClone(spec), inputRevision: credentialHash(JSON.stringify(spec)), workspaceResult: structuredClone(result),
     events: [{ at: '2026-10-08T00:00:00Z', type: 'admitted', message: 'Run admitted.' }] })) };
 }
+type StoredAgentAuthorization = NonNullable<ServiceData['agentAuthorizations']>[number];
+function agentAuthorization(id: string, status: StoredAgentAuthorization['status'] = 'pending'): StoredAgentAuthorization {
+  return { id, name: `Agent ${id}`, credentialHash: credentialHash(`agent-secret-${id}`), userCodeHash: credentialHash(`user-code-${id}`),
+    scopes: ['workspaces:read', 'workspaces:run'], createdAt: '2026-10-08T00:00:00Z', expiresAt: '2026-10-08T00:10:00Z', status,
+    ...(status === 'approved' ? { accountId: 'account-one', agentId: `agent-${id}`, decidedAt: '2026-10-08T00:01:00Z' } : {}) };
+}
 
 test('Neon configuration retains verified TLS and resolves pooled endpoints for session ownership', () => {
   const config = databaseConnectionConfig('postgresql://owner:private@ep-example-pooler.c-4.us-west-2.aws.neon.tech/neondb?channel_binding=require&sslmode=require');
@@ -150,5 +156,122 @@ test('PostgreSQL retains NUL and surrogate text losslessly without disabling per
     assert.deepEqual(await store.load(), data); store.assertHealthy();
     const next = structuredClone(data); next.calls[1].workspaceResult!.record.output = 'next operation';
     await store.save(next, data); assert.deepEqual(await store.load(), next);
+  } finally { await store.close(); }
+});
+
+test('agent approvals retain hashed credentials, scopes, decisions and insertion order across database restart', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'xentropy-postgres-agent-'));
+  const first = connection(new PGlite(directory));
+  let store = await PostgresPersistence.open('postgres://localhost/test', { connection: first.client });
+  try {
+    const data = evidence();
+    delete data.accounts[0].credentialHash;
+    data.accounts[0].identity = { provider: 'clerk', issuer: 'https://clerk.example.test', userId: 'user-one' };
+    data.agentAuthorizations = [agentAuthorization('request-z'), agentAuthorization('request-a', 'denied')];
+    await store.save(data, empty());
+    assert.deepEqual(await store.load(), data);
+    const updated = structuredClone(data);
+    updated.agentAuthorizations![0] = agentAuthorization('request-z', 'approved');
+    const approved = updated.agentAuthorizations![0];
+    updated.accounts[0].agents = { [approved.agentId!]: { id: approved.agentId!, name: approved.name,
+      credentialHash: approved.credentialHash, scopes: [...approved.scopes], createdAt: approved.decidedAt!, expiresAt: '2026-10-09T00:00:00Z' } };
+    first.queries.length = 0;
+    await store.save(updated, data);
+    assert.equal(first.queries.filter(text => text.includes('INSERT INTO "xentropy"."agent_authorizations"')).length, 1);
+    assert.equal(first.queries.filter(text => text.includes('INSERT INTO "xentropy"."accounts"')).length, 1, 'Approval and the account grant persist in one transaction.');
+    assert.equal(first.queries.some(text => text.includes('INSERT INTO "xentropy"."runs"')), false);
+    const rows = await first.client.query('SELECT credential_hash,code_hash,status,data FROM xentropy.agent_authorizations ORDER BY position');
+    assert.equal(rows.rows[0].credential_hash, credentialHash('agent-secret-request-z'));
+    assert.equal(rows.rows[0].code_hash, credentialHash('user-code-request-z'));
+    assert.equal(rows.rows[0].status, 'approved');
+    for (const row of rows.rows) {
+      assert.equal(row.data.includes('agent-secret-'), false); assert.equal(row.data.includes('user-code-'), false);
+    }
+    await store.close();
+    const second = connection(new PGlite(directory));
+    store = await PostgresPersistence.open('postgres://localhost/test', { connection: second.client });
+    assert.deepEqual(await store.load(), updated);
+    second.queries.length = 0;
+    await store.save(updated, updated);
+    assert.equal(second.queries.some(text => text.startsWith('INSERT INTO') || text.startsWith('DELETE FROM')), false);
+    const revoked = structuredClone(updated);
+    revoked.accounts[0].agents![approved.agentId!].revokedAt = '2026-10-08T00:05:00Z';
+    await store.save(revoked, updated);
+    const pruned = structuredClone(revoked); delete pruned.agentAuthorizations;
+    await store.save(pruned, revoked);
+    assert.deepEqual(await store.load(), pruned, 'Pruning approval requests retains the revoked grant and its credential hash.');
+  } finally { await store.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('pruning removes only expired approval requests and preserves existing account and run evidence', async () => {
+  const fixture = connection(new PGlite());
+  const store = await PostgresPersistence.open('postgres://localhost/test', { connection: fixture.client });
+  try {
+    const data = evidence();
+    data.agentAuthorizations = [agentAuthorization('expired'), agentAuthorization('retained-z', 'approved'), agentAuthorization('retained-a')];
+    await store.save(data, empty());
+    const next = structuredClone(data);
+    next.agentAuthorizations!.shift();
+    const newRequest = agentAuthorization('new-request');
+    newRequest.userCodeHash = data.agentAuthorizations[0].userCodeHash;
+    next.agentAuthorizations!.push(newRequest);
+    fixture.queries.length = 0;
+    await store.save(next, data);
+    assert.deepEqual(await store.load(), next);
+    assert.deepEqual(fixture.queries.filter(text => text.startsWith('DELETE FROM')), ['DELETE FROM "xentropy"."agent_authorizations" WHERE id = $1']);
+    const cleared = structuredClone(next); delete cleared.agentAuthorizations;
+    await store.save(cleared, next);
+    assert.deepEqual(await store.load(), evidence());
+    assert.equal((await fixture.client.query('SELECT count(*)::int AS count FROM xentropy.agent_authorizations')).rows[0].count, 0);
+    store.assertHealthy();
+  } finally { await store.close(); }
+});
+
+test('duplicate approval credential or user-code hashes roll back the complete ledger mutation', async () => {
+  for (const field of ['credentialHash', 'userCodeHash'] as const) {
+    const fixture = connection(new PGlite());
+    const store = await PostgresPersistence.open('postgres://localhost/test', { connection: fixture.client });
+    try {
+      const data = evidence(); data.agentAuthorizations = [agentAuthorization('original')];
+      await store.save(data, empty());
+      const next = structuredClone(data), duplicate = agentAuthorization('conflict');
+      duplicate[field] = next.agentAuthorizations![0][field];
+      next.agentAuthorizations!.push(duplicate);
+      next.accounts[0].name = 'must-roll-back';
+      await assert.rejects(store.save(next, data), /PostgreSQL persistence failed/);
+      const account = await fixture.client.query('SELECT name FROM xentropy.accounts');
+      const authorizations = await fixture.client.query('SELECT data FROM xentropy.agent_authorizations');
+      assert.equal(account.rows[0].name, 'first-team');
+      assert.deepEqual(authorizations.rows.map(row => JSON.parse(row.data)), data.agentAuthorizations);
+      assert.throws(() => store.assertHealthy(), /ownership was lost/);
+    } finally { await store.close(); }
+  }
+});
+
+test('adding approval persistence preserves existing ledgers without inventing an optional collection', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'xentropy-postgres-upgrade-'));
+  const first = connection(new PGlite(directory));
+  let store = await PostgresPersistence.open('postgres://localhost/test', { connection: first.client });
+  try {
+    const original = evidence(); await store.save(original, empty());
+    await first.client.query('DROP TABLE xentropy.agent_authorizations');
+    await store.close();
+    const second = connection(new PGlite(directory));
+    store = await PostgresPersistence.open('postgres://localhost/test', { connection: second.client });
+    assert.deepEqual(await store.load(), original);
+    assert.equal(Object.hasOwn(await store.load(), 'agentAuthorizations'), false);
+    await store.save({ ...original, agentAuthorizations: [] }, original);
+    assert.deepEqual(await store.load(), original);
+  } finally { await store.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('file import refuses an otherwise empty database with an existing approval request', async () => {
+  const fixture = connection(new PGlite());
+  const store = await PostgresPersistence.open('postgres://localhost/test', { connection: fixture.client });
+  try {
+    const retained: ServiceData = { ...empty(), agentAuthorizations: [agentAuthorization('pending')] };
+    await store.save(retained, empty());
+    await assert.rejects(store.importEmpty(evidence()), /empty database ledger/);
+    assert.deepEqual(await store.load(), retained); store.assertHealthy();
   } finally { await store.close(); }
 });

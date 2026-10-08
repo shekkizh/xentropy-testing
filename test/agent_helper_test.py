@@ -1,6 +1,7 @@
 """Agent helper contract tests; all HTTP is mocked, no hosted spending."""
 import contextlib
 import base64
+import hashlib
 import importlib.util
 import io
 import json
@@ -36,6 +37,135 @@ class AgentHelperTests(unittest.TestCase):
     def saved_hosted(self):
         agent.write_private(self.config, {"token": "xent_s_test-credential", "base_url": "https://runtime.example.com", "format": 2, "account_id": "account-1", "authentication": "service"})
 
+    def enroll(self, response=None):
+        approval = {"id": "request-1", "userCode": "ABCD-EFGH", "expiresAt": "2099-10-08T17:00:00.000Z", "interval": 5,
+                    "verificationUri": "https://xentropy.tech/services?agent_code=ABCD-EFGH", "status": "pending"}
+        if response:
+            approval.update(response)
+        def request(client, path, method="GET", body=None, **kwargs):
+            self.calls.append((path, method, body, client.token))
+            if path == "/v1/capabilities":
+                return {"agentAuthorization": {"supported": True, "registrationAvailable": True, "approvalOrigin": "https://xentropy.tech"}}
+            self.assertEqual((path, method, client.token), ("/v1/agent-authorizations", "POST", None))
+            saved = agent.read_config(self.config)
+            self.assertTrue(agent.agent_token(saved["token"]))
+            self.assertEqual(body["credentialHash"], hashlib.sha256(saved["token"].encode()).hexdigest())
+            self.assertEqual(set(body), {"name", "scopes", "credentialHash"})
+            return approval
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("--base-url", "https://runtime.example.com", "register", "--name", "workflow-agent", "--scope", "workspaces:run"), 0)
+        return agent.read_config(self.config)
+
+    def test_agent_registration_sends_only_hash_and_preserves_private_possession(self):
+        saved = self.enroll()
+        self.assertEqual(saved["authentication"], "agent-pending")
+        self.assertEqual(saved["scopes"], ["workspaces:read", "workspaces:run"])
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+        self.assertNotIn(saved["token"], self.stdout.getvalue())
+        self.assertIn("ABCD-EFGH", self.stdout.getvalue())
+        with patch.object(agent.Client, "request") as request:
+            with self.assertRaisesRegex(agent.ClientError, "approval is pending"):
+                self.invoke("list")
+        request.assert_not_called()
+
+    def test_registration_does_not_replace_existing_account_credentials(self):
+        self.saved_hosted()
+        original = self.config.read_bytes()
+        with patch.object(agent.Client, "request") as request:
+            with self.assertRaisesRegex(agent.ClientError, "separate private --config"):
+                self.invoke("register", "--name", "new-agent")
+        request.assert_not_called()
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_registration_rejects_cross_origin_and_secret_bearing_approval_urls(self):
+        for uri in ("https://evil.example/services?agent_code=ABCD-EFGH", "https://xentropy.tech/services?agent_code=WRONG-CODE", "https://secret@xentropy.tech/services?agent_code=ABCD-EFGH", "https://xentropy.tech/services?agent_code=ABCD-EFGH#secret"):
+            with self.subTest(uri=uri), self.assertRaisesRegex(agent.ClientError, "invalid approval request"):
+                self.enroll({"verificationUri": uri})
+            self.assertNotIn(agent.read_config(self.config)["token"], self.stdout.getvalue())
+            self.config.unlink()
+
+    def test_agent_approval_validates_scopes_and_binds_to_verified_account(self):
+        pending = self.enroll()
+        approved = {"id": "agent-1", "name": "workflow-agent", "scopes": ["workspaces:read"], "expiresAt": "2099-10-09T17:00:00.000Z", "revokedAt": None}
+        with patch.object(agent.Client, "request", side_effect=[{"status": "approved", "agent": approved}, {"accountId": "principal-1"}]) as request:
+            self.assertEqual(self.invoke("auth-status"), 0)
+        self.assertEqual(request.call_args_list[0].args, ("/v1/agent-authorizations/request-1/poll", "POST", {}))
+        self.assertEqual(request.call_args_list[1].args, ("/v1/subscription",))
+        saved = agent.read_config(self.config)
+        self.assertEqual((saved["authentication"], saved["account_id"], saved["agent_id"]), ("agent", "principal-1", "agent-1"))
+        self.assertEqual(saved["token"], pending["token"])
+        self.assertNotIn(saved["token"], self.stdout.getvalue())
+        with patch.object(agent.Client, "request", return_value=approved) as request:
+            self.assertEqual(self.invoke("auth-status"), 0)
+        request.assert_called_once_with("/v1/agent")
+
+    def test_agent_approval_rejects_escalated_malformed_or_revoked_grants(self):
+        self.enroll()
+        original = agent.read_config(self.config)
+        for scopes, revoked in ((["workspaces:read", "workspaces:prepare"], None), ([{}], None), (["workspaces:read", "workspaces:read"], None), (["workspaces:read"], "2099-10-08T17:00:00.000Z")):
+            agent.renew_private(self.config, original)
+            grant = {"id": "agent-1", "scopes": scopes, "expiresAt": "2099-10-09T17:00:00.000Z", "revokedAt": revoked}
+            with self.subTest(scopes=scopes, revoked=revoked), patch.object(agent.Client, "request", return_value={"status": "approved", "agent": grant}) as request:
+                with self.assertRaisesRegex(agent.ClientError, "invalid approved agent grant"):
+                    self.invoke("auth-status")
+                self.assertEqual(request.call_count, 1)
+                self.assertEqual(agent.read_config(self.config)["authentication"], "agent-pending")
+
+    def test_agent_polling_retains_interval_and_does_not_retry_transport_errors(self):
+        self.enroll()
+        with patch.object(agent.Client, "request", return_value={"status": "pending"}) as request:
+            self.assertEqual(self.invoke("auth-status"), 3)
+            self.assertEqual(self.invoke("auth-status"), 3)
+        self.assertEqual(request.call_count, 1)
+        saved = agent.read_config(self.config)
+        saved["next_poll_at"] = 0
+        agent.renew_private(self.config, saved)
+        with patch.object(agent.Client, "request", side_effect=agent.ClientError("Outcome unknown")) as request:
+            with self.assertRaisesRegex(agent.ClientError, "Outcome unknown"):
+                self.invoke("auth-status", "--wait")
+        self.assertEqual(request.call_count, 1)
+
+    def test_agent_denial_and_expiry_are_terminal_without_account_access(self):
+        self.enroll()
+        original = agent.read_config(self.config)
+        for status in ("denied", "expired"):
+            agent.renew_private(self.config, original)
+            with patch.object(agent.Client, "request", return_value={"status": status}) as request:
+                self.assertEqual(self.invoke("auth-status", "--wait"), 2)
+            self.assertEqual(request.call_count, 1)
+            self.assertEqual(agent.read_config(self.config)["authentication"], "agent-pending")
+
+    def test_agent_credential_import_verifies_active_grant_then_principal(self):
+        token = "xent_a_" + "A" * 43
+        with patch.dict(os.environ, {"XENTROPY_SERVICE_TOKEN": token}), patch.object(agent.Client, "request", side_effect=[{"authentication": {"mode": "clerk"}, "serviceWorkspaces": {"available": True}}, {"id": "agent-1"}, {"accountId": "principal-1"}]) as request:
+            self.assertEqual(self.invoke("--base-url", "https://runtime.example.com", "connect"), 0)
+        self.assertEqual([call.args[0] for call in request.call_args_list], ["/v1/capabilities", "/v1/agent", "/v1/subscription"])
+        self.assertEqual(agent.read_config(self.config)["authentication"], "agent")
+        self.assertNotIn(token, self.stdout.getvalue())
+
+    def test_history_analytics_filters_and_immutable_run_file_bytes(self):
+        self.saved_hosted()
+        def request(client, path, *args, **kwargs):
+            self.calls.append(path)
+            if path.startswith("/v1/runs/"):
+                return {"id": "run-1", "inputSpec": {"files": [{"path": "fixture.bin", "content": "/wA=", "encoding": "base64"}]}, "resultSpec": {"files": [{"path": "result.mjs", "content": "synthetic=xent_a_example", "encoding": "utf8"}]}}
+            return {}
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("history", "--workspace", "id/1", "--operation", "run", "--outcome", "failed"), 0)
+            self.assertEqual(self.invoke("analytics", "--days", "all", "--workspace", "id/1"), 0)
+            self.assertEqual(self.invoke("run-files", "run-1", "--snapshot", "input"), 0)
+        self.assertEqual(self.calls[:2], ["/v1/runs?limit=20&workspaceId=id%2F1&operation=run&outcome=failed", "/v1/analytics?days=all&workspaceId=id%2F1"])
+        self.assertIn('"content": "/wA="', self.stdout.getvalue())
+        self.stdout = io.StringIO()
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("run-files", "run-1"), 0)
+        self.assertIn("synthetic=xent_a_example", self.stdout.getvalue())
+        self.stdout = io.StringIO()
+        with patch.object(agent.Client, "request", request):
+            self.assertEqual(self.invoke("run-details", "run-1"), 0)
+        self.assertNotIn('"content"', self.stdout.getvalue())
+        self.assertIn("filePaths", self.stdout.getvalue())
+
     def test_missing_endpoint_fails_without_contacting_local_runtime(self):
         with patch.dict(os.environ, {"XENTROPY_SERVICE_URL": "", "XENTROPY_URL": "http://127.0.0.1:4317"}), patch.object(agent.Client, "request") as request:
             with self.assertRaisesRegex(agent.ClientError, "--base-url or XENTROPY_SERVICE_URL"):
@@ -53,7 +183,7 @@ class AgentHelperTests(unittest.TestCase):
         self.assertEqual(self.calls, [("https://runtime.example.com", "/v1/capabilities", None), ("https://runtime.example.com", "/v1/plans", None), ("https://another.example.com", "/v1/capabilities", None)])
 
     def test_retired_commands_and_flags_are_rejected(self):
-        for args in (("register", "--name", "agent"), ("--remote", "list"), ("export", "workspace", "--output", "workspace.json"), ("create", "--name", "test", "--instructions", "task.md", "--directory", ".", "--context", "path")):
+        for args in (("--remote", "list"), ("export", "workspace", "--output", "workspace.json"), ("create", "--name", "test", "--instructions", "task.md", "--directory", ".", "--context", "path")):
             with self.subTest(args=args), self.assertRaises(SystemExit) as raised:
                 self.invoke(*args)
             self.assertEqual(raised.exception.code, 2)
@@ -92,6 +222,31 @@ class AgentHelperTests(unittest.TestCase):
         for name, data in originals.items(): (context / name).write_bytes(data)
         body = agent.service_intake("Remote", instructions, context)
         self.assertEqual({entry["path"]: base64.b64decode(entry["content"]) for entry in body["files"]}, originals)
+
+    def test_upload_never_sends_connected_secrets_in_custom_config_binary_or_instructions(self):
+        context = self.root / "context"
+        context.mkdir()
+        instructions = self.root / "instructions.md"
+        instructions.write_text("Run the original client.")
+        self.saved_hosted()
+        for path, value in ((context / "custom-agent-access.json", self.config.read_bytes()),
+                            (context / "native.bin", b"\xff\x00credential=xent_s_test-credential"),
+                            (instructions, b"Please use xent_s_test-credential")):
+            with self.subTest(path=path.name), patch.object(agent.Client, "request") as request:
+                previous = path.read_bytes() if path.exists() else None
+                path.write_bytes(value)
+                with self.assertRaisesRegex(agent.ClientError, "contain a connected credential"):
+                    self.invoke("create", "--name", "Private source", "--instructions", str(instructions), "--directory", str(context))
+                request.assert_not_called()
+                self.assertNotIn("xent_s_test-credential", self.stdout.getvalue())
+                if previous is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(previous)
+        # Synthetic token-looking fixtures remain byte-for-byte intact.
+        (context / "fixture.mjs").write_text("synthetic=xent_s_other-credential")
+        body = agent.service_intake("Fixture", instructions, context)
+        self.assertEqual(base64.b64decode(body["files"][0]["content"]), b"synthetic=xent_s_other-credential")
 
     def test_native_intake_rejects_symlinks_and_portable_path_collisions(self):
         context = self.root / "context"

@@ -1,0 +1,105 @@
+{
+  "startedAt": "2026-10-08T17:26:41.416Z",
+  "passed": true,
+  "controlPlane": "local",
+  "humanAuthentication": "cryptographically-verified-Clerk-fixture",
+  "services": [
+    "neon-postgres",
+    "vercel-ai-gateway",
+    "vercel-sandbox"
+  ],
+  "workflow": "astronomy-checkout",
+  "operations": [
+    {
+      "operation": "run",
+      "state": "passed",
+      "durationMs": 7204,
+      "cleanup": "stopped",
+      "chargeMicroUsd": 50000
+    },
+    {
+      "operation": "prepare",
+      "state": "ready",
+      "durationMs": 58742,
+      "cleanup": "stopped",
+      "chargeMicroUsd": 250000
+    },
+    {
+      "operation": "run",
+      "state": "passed",
+      "durationMs": 10265,
+      "cleanup": "stopped",
+      "chargeMicroUsd": 50000
+    }
+  ],
+  "checks": [
+    "hash-only-enrollment",
+    "pending-request-survives-Neon-restart",
+    "verified-human-approval",
+    "private-agent-credential",
+    "actual-gRPC-workflow-baseline",
+    "Eve-prepares-missing-payment",
+    "unchanged-native-client-and-fixtures",
+    "actual-generated-workflow-assertions",
+    "agent-actor-and-timestamped-logs",
+    "Neon-run-evidence-and-grant-survive-restart",
+    "idempotent-replay-without-extra-VM-or-credit",
+    "tenant-isolation",
+    "history-and-actual-outcome-analytics",
+    "revoke-blocks-account-access-and-retained-replay",
+    "revocation-durable-after-restart",
+    "historical-agent-identity-retained"
+  ],
+  "nativeEvidence": {
+    "assertions": 66,
+    "scenarios": [
+      {
+        "name": "successful-mixed-basket",
+        "outcome": "committed"
+      },
+      {
+        "name": "invalid-card",
+        "outcome": "stopped"
+      },
+      {
+        "name": "unsupported-card",
+        "outcome": "stopped"
+      },
+      {
+        "name": "expired-card",
+        "outcome": "stopped"
+      },
+      {
+        "name": "quote-rejected",
+        "outcome": "stopped"
+      },
+      {
+        "name": "gateway-unavailable",
+        "outcome": "stopped"
+      },
+      {
+        "name": "payment-deadline",
+        "outcome": "stopped"
+      },
+      {
+        "name": "carrier-after-payment",
+        "outcome": "stopped"
+      },
+      {
+        "name": "mastercard-canada",
+        "outcome": "committed"
+      },
+      {
+        "name": "empty-cart",
+        "outcome": "stopped"
+      },
+      {
+        "name": "negative-amount",
+        "outcome": "stopped"
+      }
+    ]
+  },
+  "originalFilesUnchanged": true,
+  "isolatedSchemaRemoved": true,
+  "finishedAt": "2026-10-08T17:28:02.800Z"
+}

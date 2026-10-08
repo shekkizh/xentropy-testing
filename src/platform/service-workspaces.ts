@@ -11,6 +11,7 @@ export interface ServiceRecord {
   state: 'draft' | 'preparing' | 'ready' | 'running' | 'passed' | 'failed' | 'cancelled';
   output: string; error?: string; startedAt?: string; finishedAt?: string;
   logs?: WorkspaceLog[]; outputTruncated?: boolean;
+  createdBy?: { type: 'human' } | { type: 'agent'; agentId: string; name: string };
 }
 export interface WorkspaceLog { at: string; stream: 'stdout' | 'stderr' | 'agent'; text: string }
 export function normalizeWorkspaceLogs(value: unknown, scrub: (text: string) => string = text => text, secrets: readonly string[] = []): WorkspaceLog[] {

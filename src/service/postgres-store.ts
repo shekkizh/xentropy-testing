@@ -27,6 +27,7 @@ export function databaseConnectionConfig(value: string): pg.ClientConfig {
 const empty = (): ServiceData => ({ version: 3, accounts: [], calls: [] });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const accountData = ({ workspaces: _workspaces, ...account }: ServiceAccount) => account;
+type StoredAgentAuthorization = NonNullable<ServiceData['agentAuthorizations']>[number];
 
 /** Shared durable storage with exactly one control-plane owner per schema.
  * Never reconnect transparently: a lost session also loses its ownership lock. */
@@ -76,6 +77,14 @@ export class PostgresPersistence {
         UNIQUE(account_id,idempotency_key))`);
       await store.query(`CREATE INDEX IF NOT EXISTS runs_account_history ON ${store.table('runs')} (account_id,position DESC)`);
       await store.query(`CREATE INDEX IF NOT EXISTS runs_workspace_history ON ${store.table('runs')} (account_id,workspace_id,started_at DESC)`);
+      await store.query(`CREATE TABLE IF NOT EXISTS ${store.table('agent_authorizations')} (
+        id TEXT PRIMARY KEY,
+        credential_hash TEXT NOT NULL UNIQUE CHECK (credential_hash ~ '^[a-f0-9]{64}$'),
+        code_hash TEXT NOT NULL UNIQUE CHECK (code_hash ~ '^[a-f0-9]{64}$'),
+        status TEXT NOT NULL CHECK (status IN ('pending','approved','denied')),
+        expires_at TIMESTAMPTZ NOT NULL, position BIGINT NOT NULL CHECK (position >= 0),
+        data TEXT NOT NULL CHECK (json_typeof(data::json) = 'object'))`);
+      await store.query(`CREATE INDEX IF NOT EXISTS agent_authorizations_expiry ON ${store.table('agent_authorizations')} (expires_at)`);
       await store.query('COMMIT');
       return store;
     } catch (error) {
@@ -92,6 +101,7 @@ export class PostgresPersistence {
     const accounts = await this.query(`SELECT data FROM ${this.table('accounts')} ORDER BY id`);
     const workspaces = await this.query(`SELECT account_id,id,record,spec FROM ${this.table('workspaces')} ORDER BY account_id,id`);
     const runs = await this.query(`SELECT data FROM ${this.table('runs')} ORDER BY position`);
+    const authorizations = await this.query(`SELECT data FROM ${this.table('agent_authorizations')} ORDER BY position,id`);
     const data = empty();
     data.accounts = accounts.rows.map(row => ({ ...JSON.parse(row.data), workspaces: {} }));
     const owners = new Map(data.accounts.map(account => [account.id, account]));
@@ -101,6 +111,7 @@ export class PostgresPersistence {
       owner.workspaces[row.id] = { record: JSON.parse(row.record), spec: JSON.parse(row.spec) };
     }
     data.calls = runs.rows.map(row => JSON.parse(row.data));
+    if (authorizations.rows.length) data.agentAuthorizations = authorizations.rows.map(row => JSON.parse(row.data));
     return data;
   }
   async save(next: ServiceData, previous: ServiceData) {
@@ -125,6 +136,17 @@ export class PostgresPersistence {
       for (const [position, call] of next.calls.entries()) {
         if (!same(call, previousCalls.get(call.id))) await this.saveCall(call, position);
       }
+      const previousAuthorizations = new Map((previous.agentAuthorizations ?? []).map((authorization, position) => [authorization.id, { authorization, position }]));
+      const retainedAuthorizations = new Set((next.agentAuthorizations ?? []).map(authorization => authorization.id));
+      // Only short-lived approval requests may be pruned. Account grants and
+      // execution evidence remain retained under their existing ledger rules.
+      for (const id of previousAuthorizations.keys()) if (!retainedAuthorizations.has(id)) {
+        await this.query(`DELETE FROM ${this.table('agent_authorizations')} WHERE id = $1`, [id]);
+      }
+      for (const [position, authorization] of (next.agentAuthorizations ?? []).entries()) {
+        const before = previousAuthorizations.get(authorization.id);
+        if (!same(authorization, before?.authorization) || before?.position !== position) await this.saveAgentAuthorization(authorization, position);
+      }
       await this.query('COMMIT');
     } catch {
       // Even a COMMIT whose reply was lost may have succeeded. Do not admit from
@@ -145,9 +167,16 @@ export class PostgresPersistence {
       ON CONFLICT(id) DO UPDATE SET state=EXCLUDED.state,data=EXCLUDED.data`,
     [call.id, call.accountId, call.workspaceId, call.operation, call.state, call.startedAt, position, call.key, JSON.stringify(call)]);
   }
+  private saveAgentAuthorization(authorization: StoredAgentAuthorization, position: number) {
+    return this.query(`INSERT INTO ${this.table('agent_authorizations')} (id,credential_hash,code_hash,status,expires_at,position,data)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT(id) DO UPDATE SET credential_hash=EXCLUDED.credential_hash,code_hash=EXCLUDED.code_hash,
+        status=EXCLUDED.status,expires_at=EXCLUDED.expires_at,position=EXCLUDED.position,data=EXCLUDED.data`,
+    [authorization.id, authorization.credentialHash, authorization.userCodeHash, authorization.status, authorization.expiresAt, position, JSON.stringify(authorization)]);
+  }
   async importEmpty(data: ServiceData) {
     const existing = await this.load();
-    if (existing.accounts.length || existing.calls.length) throw new Error('Import requires an empty database ledger. Existing database records have not been replaced.');
+    if (existing.accounts.length || existing.calls.length || existing.agentAuthorizations?.length) throw new Error('Import requires an empty database ledger. Existing database records have not been replaced.');
     await this.save(data, existing);
   }
   async close() {

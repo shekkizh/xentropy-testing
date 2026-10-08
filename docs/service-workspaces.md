@@ -135,7 +135,8 @@ with `XENTROPY_SERVICE_URL`, `--base-url`, or a saved connection:
 
 ```sh
 python3 xentropy_agent.py --base-url https://PLATFORM_ORIGIN discover
-python3 xentropy_agent.py --base-url https://PLATFORM_ORIGIN connect
+python3 xentropy_agent.py --base-url https://PLATFORM_ORIGIN register --name workflow-agent --scope workspaces:write --scope workspaces:run --scope workspaces:prepare
+python3 xentropy_agent.py auth-status --wait
 python3 xentropy_agent.py create --name "Native workflow" --instructions instructions.md --directory ./context --command sh run.sh
 python3 xentropy_agent.py plans
 python3 xentropy_agent.py prepare WORKSPACE_ID --model APPROVED_MODEL --credit-rate-version QUOTED_PREPARE_RATE
@@ -143,13 +144,23 @@ python3 xentropy_agent.py run WORKSPACE_ID --credit-rate-version QUOTED_RUN_RATE
 python3 xentropy_agent.py files WORKSPACE_ID
 ```
 
-`create` reads the explicitly selected source files and uploads their bytes.
-`connect` reads `XENTROPY_SERVICE_TOKEN` or a hidden terminal prompt, verifies the
-account, and saves an owner-only, origin-bound credential outside the repository.
-For Clerk, provide a current session JWT from the signed-in application. It expires
-quickly and the helper cannot refresh it. Renew with a fresh token and `connect`
-for the same account; use a separate `--config` for another account or an older
-operator-key connection. A Clerk API secret is never a user credential.
+The agent gives the returned approval link and code to its human principal.
+They sign in, review requested permissions, choose 1–30 days of access, and approve
+or deny. Read access is required and includes all their account's workspaces,
+files, logs, and history. Create, Run, and Prepare each need the corresponding
+scope; Run and Prepare can consume the principal's credits. Request only needed
+permissions. The agent name is self-reported; approval requires human review.
+
+`register` creates an owner-only, origin-bound credential locally and sends only
+its SHA-256 hash. Pending agents cannot access account data. Approval requests
+expire in ten minutes. Credentials expire or can be revoked from **Agent access**;
+revocation stops new requests, including retained replays. It preserves history
+and does not cancel an already admitted job; cancel active work separately.
+`create` uploads selected file bytes. `connect` still imports approved agent
+credentials, human Clerk session JWTs, or operator credentials where supported,
+through a secure environment or hidden prompt. It never accepts a Clerk secret
+as a user credential and cannot refresh human JWTs. Use separate configs for each
+agent/account. Each operation retains its initiating actor and workspace creator.
 
 Prepare and Run print their recovery key before submission. Read `plans` for the
 selected operation's `rateVersion` and pass it as `--credit-rate-version` to require
@@ -199,6 +210,7 @@ through the deployment's secret/configuration store:
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk instance for static UI and fallback backend publishable key |
 | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Matching backend Clerk instance; secret is server-only |
 | `XENTROPY_CLERK_AUTHORIZED_PARTIES` | Exact frontend origins accepted in Clerk session `azp`; defaults to browser origins |
+| `XENTROPY_AGENT_APPROVAL_ORIGIN` | Exact HTTPS frontend origin for human agent approval; must match a permitted browser origin and Clerk authorized party |
 | `CLERK_JWT_KEY` | Optional Clerk public verification key for backend |
 | `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` | The single platform endpoint embedded in the static UI; must identify an actually deployed backend |
 | `XENTROPY_SERVICE_BROWSER_ORIGINS` | Comma-separated exact HTTPS page origins; no wildcard |

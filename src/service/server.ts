@@ -7,6 +7,7 @@ import { CREDIT_CHARGE_POLICY, creditPricing, modelCreditTariffs, planCatalog, r
 import { HostedExecutionError } from '../hosting/errors.js';
 import { creditBalance, credentialHash, ServiceStore, type ServiceAccount, type ServiceCall, type ServiceData, type StoredServiceWorkspace } from './store.js';
 import { RUN_OUTCOMES, runAnalytics, runDetail, runOutcome, runSummary } from './history.js';
+import { activeAgentGrant, agentGrant, AgentAuthorizations, AgentAuthorizationError, authenticatedAgent, safeActor, safeAgent, type AgentScope, type ServiceActor } from './agent-auth.js';
 
 class ServiceError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly retryAfter?: number) { super(message); }
@@ -17,6 +18,7 @@ export interface ServiceOptions {
   databaseUrl?: string;
   databaseSchema?: string;
   clerk?: ClerkServiceAuthentication;
+  agentApprovalOrigin?: string;
   workspaces: HostedServiceWorkspaceOptions; workspaceExecutor?: WorkspaceExecutor;
   browserOrigins?: readonly string[]; allowLocalBrowserOrigins?: boolean;
   maxConcurrent?: number; allowedModels?: readonly string[]; now?: () => Date;
@@ -27,7 +29,7 @@ const CONTROL_BODY_BYTES = 16 * 1024;
 const WORKSPACE_TIMEOUT_MS = 240_000;
 const WORKSPACE_BODY_BYTES = 16 * 1024 * 1024;
 const workspacePath = (path: string) => /^\/v1\/workspaces(?:\/|$)/.test(path);
-const browserPath = (path: string) => workspacePath(path) || /^\/v1\/runs(?:\/|$)/.test(path) || ['/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/analytics'].includes(path);
+const browserPath = (path: string) => workspacePath(path) || /^\/v1\/(runs|agents|agent-authorizations)(?:\/|$)/.test(path) || ['/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/analytics', '/v1/agent'].includes(path);
 function historyQuery(query: Record<string, unknown>, allowed: string[]) {
   if (Object.entries(query).some(([key, value]) => !allowed.includes(key) || typeof value !== 'string' || !value.length)) {
     throw new ServiceError(400, 'invalid_query', 'Use supported history filters with one nonempty value each.');
@@ -61,7 +63,7 @@ const canonical = (value: unknown): string => {
   return JSON.stringify(value) ?? 'null';
 };
 function usageView(call: ServiceCall) {
-  return { id: call.id, model: call.model,
+  return { id: call.id, model: call.model, actor: safeActor(call.actor),
     workspaceId: call.workspaceId, operation: call.operation,
     startedAt: call.startedAt, finishedAt: call.finishedAt ?? null, state: call.state,
     durationMs: call.durationMs ?? null, admittedCalls: 1,
@@ -72,6 +74,8 @@ function usageView(call: ServiceCall) {
 export async function createService(options: ServiceOptions) {
   const browserOrigins = approvedBrowserOrigins(options);
   const clerkAuthenticate = options.clerk ? createClerkServiceAuthenticator(options.clerk) : undefined;
+  const approvalOrigin = options.agentApprovalOrigin;
+  if (approvalOrigin !== undefined && (!clerkAuthenticate || !browserOrigins.has(approvalOrigin) || !options.clerk?.authorizedParties.includes(approvalOrigin))) throw new Error('Agent approval requires Clerk and an exact approved browser origin.');
   const tariffs = modelCreditTariffs(options.modelCreditRates);
   const runRate = runCreditTariff(options.runCreditMicroUsd);
   const allowedModels = new Set(options.allowedModels ?? []);
@@ -82,26 +86,59 @@ export async function createService(options: ServiceOptions) {
   const store = await ServiceStore.open(options.directory, { databaseUrl: options.databaseUrl, schema: options.databaseSchema });
   const app = Fastify({ logger: false, bodyLimit: CONTROL_BODY_BYTES, requestTimeout: WORKSPACE_TIMEOUT_MS + 30_000 });
   const now = options.now ?? (() => new Date());
+  const agentAuthorizations = new AgentAuthorizations(store, now);
   const workspaceExecutor = options.workspaceExecutor ?? runHostedServiceWorkspace;
   const maxConcurrent = options.maxConcurrent ?? 1;
   if (!Number.isInteger(maxConcurrent) || maxConcurrent < 1 || maxConcurrent > 100) { await store.close(); throw new Error('Service concurrency must be between 1 and 100.'); }
   const controllers = new Set<AbortController>();
   const pending = new Set<Promise<unknown>>();
-  const workspaceControls = new Map<string, { controller: AbortController; done?: Promise<unknown> }>();
+  const workspaceControls = new Map<string, { controller: AbortController; done?: Promise<unknown>; operation: 'prepare' | 'run' }>();
   let closing = false;
-  const authenticatedAccounts = new WeakMap<FastifyRequest, string>();
-  function accountFor(request: FastifyRequest): ServiceAccount {
-    const id = authenticatedAccounts.get(request);
-    const account = store.snapshot().accounts.find(account => account.id === id);
+  type Principal = { type: 'human' | 'operator'; accountId: string } | { type: 'agent'; accountId: string; agentId: string };
+  const authenticatedPrincipals = new WeakMap<FastifyRequest, Principal>();
+  function requiredAgentScopes(request: FastifyRequest): AgentScope[] {
+    const path = request.routeOptions.url;
+    if (request.method === 'GET' && ['/v1/agent', '/v1/workspaces', '/v1/workspaces/:id', '/v1/workspaces/:id/files', '/v1/runs', '/v1/runs/:id', '/v1/analytics', '/v1/usage', '/v1/subscription'].includes(path ?? '')) return ['workspaces:read'];
+    if (request.method === 'POST') {
+      if (path === '/v1/workspaces') return ['workspaces:write'];
+      if (path === '/v1/workspaces/:id/run') return ['workspaces:run'];
+      if (path === '/v1/workspaces/:id/prepare') return ['workspaces:prepare'];
+      if (path === '/v1/workspaces/:id/cancel') return ['workspaces:run', 'workspaces:prepare'];
+    }
+    throw new ServiceError(403, 'human_required', 'This operation requires a signed-in human account.');
+  }
+  function accountFor(request: FastifyRequest, data = store.snapshot()): ServiceAccount {
+    const principal = authenticatedPrincipals.get(request);
+    const account = data.accounts.find(account => account.id === principal?.accountId);
     if (!account) throw new ServiceError(401, 'unauthorized', clerkAuthenticate ? 'Sign in with Clerk to use remote execution.' : 'Provide an operator-issued service bearer credential.');
+    if (principal?.type === 'agent') {
+      const grant = agentGrant(account, principal.agentId);
+      if (!activeAgentGrant(grant, now())) throw new ServiceError(401, 'agent_access_inactive', 'This agent credential is expired or revoked.');
+      if (!requiredAgentScopes(request).some(scope => grant.scopes.includes(scope))) throw new ServiceError(403, 'insufficient_scope', 'The agent is not approved for this operation.');
+    }
     return account;
   }
+  function humanAccount(request: FastifyRequest) {
+    if (authenticatedPrincipals.get(request)?.type !== 'human') throw new ServiceError(403, 'human_required', 'Sign in with Clerk to manage agent access.');
+    return accountFor(request);
+  }
+  function actorFor(request: FastifyRequest, data: ServiceData): ServiceActor {
+    const account = accountFor(request, data), principal = authenticatedPrincipals.get(request)!;
+    return principal.type === 'agent' ? { type: 'agent', agentId: principal.agentId, name: account.agents![principal.agentId].name } : { type: 'human' };
+  }
   async function authenticateAccount(request: FastifyRequest) {
+    if (/^Bearer xent_a_/.test(request.headers.authorization ?? '')) {
+      const match = authenticatedAgent(store.snapshot(), request.headers.authorization, now());
+      if (!match) throw new ServiceError(401, 'invalid_agent_credential', 'Provide an active agent credential.');
+      authenticatedPrincipals.set(request, { type: 'agent', accountId: match.account.id, agentId: match.grant.id });
+      accountFor(request);
+      return;
+    }
     if (clerkAuthenticate) {
       const identity = await clerkAuthenticate(request.headers.authorization);
       if (!identity) throw new ServiceError(401, 'unauthorized', 'Sign in with Clerk to use remote execution.');
       const account = await store.accountForIdentity(identity);
-      authenticatedAccounts.set(request, account.id);
+      authenticatedPrincipals.set(request, { type: 'human', accountId: account.id });
       return;
     }
     const token = /^Bearer (xent_s_[A-Za-z0-9_-]+)$/.exec(request.headers.authorization ?? '')?.[1];
@@ -113,7 +150,15 @@ export async function createService(options: ServiceOptions) {
       return expected.length === supplied.length && timingSafeEqual(expected, supplied);
     });
     if (!token || !account) throw new ServiceError(401, 'unauthorized', 'Provide an operator-issued service bearer credential.');
-    authenticatedAccounts.set(request, account.id);
+    authenticatedPrincipals.set(request, { type: 'operator', accountId: account.id });
+  }
+  const authorizationRates = new Map<string, { at: number; count: number }>();
+  function authorizationRate(request: FastifyRequest, kind: 'create' | 'poll' | 'lookup', accountId = '') {
+    const at = now().getTime(), key = `${kind}:${accountId}:${request.ip}`, limit = kind === 'poll' ? 120 : 10;
+    for (const [key, value] of authorizationRates) if (value.at <= at - 60_000) authorizationRates.delete(key);
+    const value = authorizationRates.get(key) ?? { at, count: 0 };
+    if (value.count >= limit || (authorizationRates.size >= 10000 && !authorizationRates.has(key))) throw new ServiceError(429, 'authorization_rate_limit', 'Wait before requesting agent authorization again.', 60);
+    value.count++; authorizationRates.set(key, value);
   }
   app.addHook('onRequest', async (request, reply) => {
     reply.header('cache-control', 'no-store');
@@ -134,19 +179,45 @@ export async function createService(options: ServiceOptions) {
       reply.header('access-control-allow-methods', 'GET, POST, OPTIONS').header('access-control-allow-headers', 'Authorization, Content-Type, Idempotency-Key');
       return reply.code(204).send();
     }
-    if (!['/v1/plans', '/v1/capabilities'].includes(path)) await authenticateAccount(request);
+    const anonymousAuthorization = request.method === 'POST' && ['/v1/agent-authorizations', '/v1/agent-authorizations/:id/poll'].includes(request.routeOptions.url ?? '');
+    if (!anonymousAuthorization && !['/v1/plans', '/v1/capabilities'].includes(path)) await authenticateAccount(request);
   });
-  for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/runs', '/v1/runs/*', '/v1/analytics']) app.options(path, async (_request, reply) => reply.code(204).send());
+  for (const path of ['/v1/workspaces', '/v1/workspaces/*', '/v1/capabilities', '/v1/subscription', '/v1/usage', '/v1/runs', '/v1/runs/*', '/v1/analytics', '/v1/agent', '/v1/agents', '/v1/agents/*', '/v1/agent-authorizations', '/v1/agent-authorizations/*']) app.options(path, async (_request, reply) => reply.code(204).send());
   app.get('/v1/plans', async () => ({ ...planCatalog(prepareRates, runRate), ...(clerkAuthenticate ? { assignment: 'clerk-self-service' } : {}) }));
   app.get('/v1/capabilities', async () => ({ available: !closing && options.workspaces.enabled && (Boolean(runRate) || Boolean(options.workspaces.trustedPreparation && preparationKey?.trim() && prepareRates.length)),
     service: 'native-workspaces', auth: clerkAuthenticate ? 'clerk-session' : 'operator-issued-bearer', authentication: options.clerk ? { mode: 'clerk', publishableKey: options.clerk.publishableKey, issuer: clerkIssuer(options.clerk.publishableKey) } : { mode: 'operator-issued-bearer' }, provider, sandboxProvider: 'vercel',
     isolation: 'per-workspace-microvm', persistentProcesses: false, billingActive: false,
     subscriptions: { free: 'available', paid: 'coming-soon' }, models: [...allowedModels], pricing, chargePolicy: CREDIT_CHARGE_POLICY, configurationOnly: true,
+    agentAuthorization: { supported: Boolean(clerkAuthenticate), registrationAvailable: Boolean(clerkAuthenticate && approvalOrigin), approvalOrigin: approvalOrigin ?? null, requestExpiresInSeconds: 600, maxGrantDays: 30 },
     storage: store.storage, limits: { seconds: WORKSPACE_TIMEOUT_MS / 1000, requestBytes: WORKSPACE_BODY_BYTES, concurrent: maxConcurrent },
     serviceWorkspaces: { available: !closing && Boolean(options.workspaces?.enabled && runRate), prepareAvailable: !closing && Boolean(options.workspaces?.enabled && options.workspaces.trustedPreparation && preparationKey?.trim()) && prepareRates.length > 0,
       execution: 'bounded-native-workflow', path: '/v1/workspaces', seconds: WORKSPACE_TIMEOUT_MS / 1000, cleanupSeconds: 30, maxFiles: 500, maxFileBytes: 8 * 1024 * 1024,
       maxInstructionsBytes: 256 * 1024, requestBytes: WORKSPACE_BODY_BYTES, schemasRequired: false, publicPorts: false, persistentProcesses: false,
       persistentArtifacts: true, configurationOnly: true, modelRequiredFor: 'prepare', browserOrigins: [...browserOrigins] } }));
+  app.post('/v1/agent-authorizations', async (request, reply) => {
+    if (!approvalOrigin || !clerkAuthenticate) throw new ServiceError(503, 'agent_enrollment_unavailable', 'Agent enrollment is not configured.');
+    if (closing) throw new ServiceError(503, 'service_stopping', 'The service is stopping.');
+    authorizationRate(request, 'create');
+    return reply.code(201).send(await agentAuthorizations.create(request.body, approvalOrigin));
+  });
+  app.post<{ Params: { id: string } }>('/v1/agent-authorizations/:id/poll', async request => {
+    authorizationRate(request, 'poll');
+    if (request.body !== undefined && (!request.body || typeof request.body !== 'object' || Array.isArray(request.body) || Object.keys(request.body).length)) throw new ServiceError(400, 'invalid_request', 'Polling accepts an empty object.');
+    return agentAuthorizations.poll(request.params.id, request.headers.authorization);
+  });
+  app.get<{ Querystring: { userCode?: string } }>('/v1/agent-authorizations', async request => {
+    const account = humanAccount(request); authorizationRate(request, 'lookup', account.id); historyQuery(request.query, ['userCode']);
+    return agentAuthorizations.lookup(account, request.query.userCode);
+  });
+  app.post<{ Params: { id: string } }>('/v1/agent-authorizations/:id/approve', async request => agentAuthorizations.approve(humanAccount(request).id, request.params.id, request.body));
+  app.post<{ Params: { id: string } }>('/v1/agent-authorizations/:id/deny', async request => agentAuthorizations.deny(humanAccount(request).id, request.params.id, request.body));
+  app.get('/v1/agents', async request => Object.values(humanAccount(request).agents ?? {}).map(safeAgent));
+  app.post<{ Params: { id: string } }>('/v1/agents/:id/revoke', async request => agentAuthorizations.revoke(humanAccount(request).id, request.params.id, request.body));
+  app.get('/v1/agent', async request => {
+    const account = accountFor(request), principal = authenticatedPrincipals.get(request)!;
+    if (principal.type !== 'agent') throw new ServiceError(403, 'agent_required', 'Use the agent credential to inspect its grant.');
+    return safeAgent(account.agents![principal.agentId]);
+  });
   app.get('/v1/subscription', async request => {
     const account = accountFor(request);
     const data = store.snapshot();
@@ -209,6 +280,7 @@ export async function createService(options: ServiceOptions) {
     const key = request.headers['idempotency-key'];
     if (typeof key !== 'string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(key)) throw new ServiceError(400, 'invalid_idempotency_key', 'Send an 8–128 character Idempotency-Key.');
     return store.update(data => {
+      const actor = actorFor(request, data);
       const existing = data.calls.find(call => call.accountId === account.id && call.key === key);
       if (existing) {
         if (existing.fingerprint !== fingerprint) throw new ServiceError(409, 'idempotency_conflict', 'This key already identifies a different request.');
@@ -226,7 +298,7 @@ export async function createService(options: ServiceOptions) {
       if (rate.amountMicroUsd > balance.remainingMicroUsd) throw new ServiceError(402, 'credits_exhausted', 'This operation exceeds the remaining monthly simulation credits. Credits reset at the next UTC calendar month; no overage is charged.');
       if (data.calls.filter(call => call.state === 'running').length >= maxConcurrent) throw new ServiceError(503, 'service_busy', 'All shared workers are busy. Retry this request later.', 1);
       const charge = { amountMicroUsd: rate.amountMicroUsd, rateVersion: rate.rateVersion, period: period(startedAt) };
-      const call: ServiceCall = { id: randomUUID(), accountId: account.id, key, fingerprint, ...fields, charge, startedAt, state: 'running' };
+      const call: ServiceCall = { id: randomUUID(), accountId: account.id, key, fingerprint, ...fields, charge, startedAt, state: 'running', actor };
       data.calls.push(call);
       reserve?.(data, call);
       return { existing: false, call };
@@ -270,8 +342,9 @@ export async function createService(options: ServiceOptions) {
       try { spec = await validateHostedServiceSpec(request.body); }
       catch { throw new ServiceError(400, 'invalid_service_workspace', 'Provide valid workspace instructions, command, and files within the workspace limits.'); }
       return store.update(data => {
+        const createdBy = actorFor(request, data);
         if (closing || controller.signal.aborted) throw new ServiceError(409, 'execution_cancelled', 'The request was cancelled before creation.');
-        const record: ServiceRecord = { id: randomUUID(), name: spec.name, instructions: spec.instructions, command: [...spec.command!], state: 'draft', output: '' };
+        const record: ServiceRecord = { id: randomUUID(), name: spec.name, instructions: spec.instructions, command: [...spec.command!], state: 'draft', output: '', createdBy };
         data.accounts.find(value => value.id === account.id)!.workspaces[record.id] = { record, spec };
         return record;
       });
@@ -307,7 +380,7 @@ export async function createService(options: ServiceOptions) {
       delete record.error; delete record.finishedAt; delete record.logs; delete record.outputTruncated;
       // Register cancellation in the same admission turn as the busy state;
       // there must not be a persisted running record without its controller.
-      workspaceControls.set(controlKey, tracking);
+      workspaceControls.set(controlKey, Object.assign(tracking, { operation }));
     }).catch(error => { releaseControl(); throw error; });
     if (call.existing) {
       if (call.call.error) throw new ServiceError(call.call.error.status, call.call.error.code, call.call.error.message);
@@ -336,6 +409,7 @@ export async function createService(options: ServiceOptions) {
       controller.signal.throwIfAborted();
       const record: ServiceRecord = { id, name: savedSpec.name, instructions: savedSpec.instructions, command: [...savedSpec.command!],
         state: completed.record.state, output: scrubWorkspaceOutput(completed.record.output, completed.record.logs, logs, scrub), startedAt: call.call.startedAt, finishedAt: now().toISOString(),
+        ...(workspaceFor(account, id).record.createdBy ? { createdBy: workspaceFor(account, id).record.createdBy } : {}),
         ...(logs !== undefined ? { logs } : {}),
         ...(completed.record.outputTruncated !== undefined ? { outputTruncated: completed.record.outputTruncated } : {}),
         ...(typeof completed.record.error === 'string' ? { error: scrub(completed.record.error) } : {}) };
@@ -389,12 +463,17 @@ export async function createService(options: ServiceOptions) {
     const account = accountFor(request);
     workspaceFor(account, request.params.id);
     if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body) || Object.keys(request.body).length) throw new ServiceError(400, 'invalid_request', 'Cancel accepts an empty object.');
+    const principal = authenticatedPrincipals.get(request)!;
     const control = workspaceControls.get(`${account.id}:${request.params.id}`);
+    if (principal.type === 'agent' && control) {
+      const scope = control.operation === 'prepare' ? 'workspaces:prepare' : 'workspaces:run';
+      if (!agentGrant(account, principal.agentId)!.scopes.includes(scope)) throw new ServiceError(403, 'insufficient_scope', 'The agent is not approved to cancel this operation.');
+    }
     if (control) { control.controller.abort(); await control.done?.catch(() => {}); }
     return workspaceFor(store.snapshot().accounts.find(value => value.id === account.id)!, request.params.id).record;
   });
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof ServiceError) { if (error.retryAfter) reply.header('retry-after', error.retryAfter); return reply.code(error.status).send({ code: error.code, error: error.message }); }
+    if (error instanceof ServiceError || error instanceof AgentAuthorizationError) { if (error.retryAfter) reply.header('retry-after', error.retryAfter); return reply.code(error.status).send({ code: error.code, error: error.message }); }
     if ((error as { statusCode?: number }).statusCode === 413) return reply.code(413).send({ code: 'body_limit', error: workspacePath(request.url.split('?')[0]) ? 'Workspace request bodies are limited to 16 MiB.' : 'Free request bodies are limited to 16 KiB.' });
     if ((error as { statusCode?: number }).statusCode === 400) return reply.code(400).send({ code: 'invalid_request', error: 'Provide a valid JSON request.' });
     return reply.code(500).send({ code: 'service_error', error: 'The control plane could not persist or serve this operation.' });

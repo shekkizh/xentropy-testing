@@ -1,6 +1,6 @@
 ---
 name: xentropy-workflows
-description: Build hosted service simulations from instructions, documents, source files, and native test clients, then prepare and run workflows on Xentropy.
+description: Connect a coding agent with human-approved account access, build hosted service simulations from native files, run workflow tests, and inspect retained history and analytics on Xentropy.
 ---
 
 # Xentropy workflows
@@ -23,31 +23,53 @@ Provide `--base-url`, `XENTROPY_SERVICE_URL`, or a previously saved hosted confi
 There is no default endpoint. A missing deployment cannot be replaced by local
 registration or execution.
 
+Request a separate agent credential with only the scopes needed for the task:
+
 ```sh
 python3 xentropy_agent.py --base-url https://SERVICE_ORIGIN discover
-python3 xentropy_agent.py --base-url https://SERVICE_ORIGIN connect
-python3 xentropy_agent.py models
+python3 xentropy_agent.py --base-url https://SERVICE_ORIGIN register --name workflow-agent --scope workspaces:write --scope workspaces:run
+python3 xentropy_agent.py auth-status --wait
 python3 xentropy_agent.py plans
 python3 xentropy_agent.py credits
 ```
 
-`connect` accepts `XENTROPY_SERVICE_TOKEN` or a hidden interactive prompt. In Clerk
-mode, use a current session JWT obtained by the user through the signed-in
-application; never request their Clerk secret key or account password. Session
-JWTs expire quickly. The helper saves one but cannot refresh it; obtain a fresh
-token and run `connect` again for the same account when rejected. It does not
-provide a browser login or long-lived agent credential. Deployments without Clerk
-use operator-issued credentials. Use a new `--config` when changing auth modes or
-accounts. Keep credentials out of context, repositories, and output. The default
-config is the private, origin-bound `~/.config/xentropy/service-agent.json`.
-Existing hosted configs are supported; local registration credentials are not.
+Give the returned approval link and code to the human principal. They sign in,
+review the agent name and permissions, choose an expiry, and explicitly approve
+or deny. Never approve on their behalf or use their session to approve yourself.
+Approval is pending for ten minutes; access can last 1–30 days and is revocable
+from the account's Agent access panel. The agent name is self-reported.
+
+`workspaces:read` is required and reads all workspaces, files, history, analytics,
+and credits in that principal's account. `workspaces:write` permits creation;
+`workspaces:run` permits Run and Run cancellation; `workspaces:prepare` permits Prepare
+and preparation cancellation, including model credits. Request Prepare only when needed.
+Scope approval permits API access; it does not authorize unrelated tasks or spend.
+Perform operations within the user's instructions and approved credit budget.
+
+The helper creates a secret locally and sends only its hash for registration.
+It stores the secret in an owner-only, origin-bound file outside the repository:
+`~/.config/xentropy/service-agent.json`. Do not print it or place it in chat,
+source, a URL, or uploaded files. Use a separate `--config` for each agent/account.
+Existing credentials are never overwritten by registration. Pending agents cannot
+use account APIs. `auth-status` observes the poll interval and stops on transport
+errors; a lost registration response requires a new request with a separate config.
+
+`connect` can import an already approved agent credential through the secure
+`XENTROPY_SERVICE_TOKEN` environment or a hidden terminal prompt. Existing human
+Clerk session and operator-key configurations remain supported. For human Clerk
+sessions, use a current session JWT from the signed-in application; never request
+a password or Clerk secret key. The helper cannot refresh that JWT. If agent access
+expires or is revoked, request a new human approval with a separate config; do not
+fall back to a human credential. See the [API reference](references/api.md) for
+registration and scope details.
 
 ## Create, inspect, and run
 
 Write concise UTF-8 instructions and select relevant context for upload.
 `--directory` packages source, documentation, tests, and binary fixtures while
-preserving relative paths, original bytes, and executable flags. Secret-bearing
-configuration and dependency directories are omitted. Review the selected files
+preserving relative paths, original bytes, and executable flags. Standard credential filenames
+and dependency directories are omitted. A connected secret in instructions or
+selected file bytes is rejected before upload. Review the selected files
 before uploading. Do not include real service credentials in a simulation.
 
 ```sh
@@ -59,6 +81,10 @@ python3 xentropy_agent.py run WORKSPACE_ID --credit-rate-version QUOTED_RUN_RATE
 python3 xentropy_agent.py status WORKSPACE_ID
 python3 xentropy_agent.py cancel WORKSPACE_ID
 python3 xentropy_agent.py usage
+python3 xentropy_agent.py history --workspace WORKSPACE_ID
+python3 xentropy_agent.py run-details RUN_ID
+python3 xentropy_agent.py run-files RUN_ID --snapshot input
+python3 xentropy_agent.py analytics --days all
 ```
 
 Read `plans` or `discover` for the published 64-character `rateVersion` for the
@@ -87,7 +113,11 @@ Prepare and Run print an operation key before submission. On an unknown outcome,
 retain that key and the original parameters, inspect `status` and `usage`, then
 use the same command with `--idempotency-key` to recover the same operation. Never
 silently submit a new billable operation. A replay keeps the original charge even
-if prices have changed. Check cancellation and cleanup evidence.
+if prices have changed. Check cancellation and cleanup evidence. Use `history` and `run-details` for the
+recorded actor, immutable input hash, actual outcome, timestamped logs, lifecycle
+events, and charge. `run-files` prints retained file bytes without altering them.
+Missing legacy evidence stays unknown; analytics excludes unknown outcomes from
+pass-rate calculations.
 
 Upload limits are 500 files, 8 MiB decoded total, and 256 KiB instructions. Native
 file formats do not need conversion; interpretation depends on available sandbox

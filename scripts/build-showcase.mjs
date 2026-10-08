@@ -57,10 +57,11 @@ await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-work
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');
 await cp('skills/xentropy-workflows/scripts/xentropy_agent.py', 'dist/resources/xentropy_agent.py');
 const stage = 'dist/.plugin-stage';
-await mkdir(stage);
+await mkdir(`${stage}/xentropy`, { recursive: true });
 try {
-  await cp('plugin/.codex-plugin', `${stage}/.codex-plugin`, { recursive: true });
-  await cp('skills', `${stage}/skills`, { recursive: true, filter: path => !path.includes('__pycache__') && !path.endsWith('.pyc') });
+  await cp('plugin/plugin.json', `${stage}/xentropy/plugin.json`);
+  await cp('plugin/.codex-plugin', `${stage}/xentropy/.codex-plugin`, { recursive: true });
+  await cp('skills', `${stage}/xentropy/skills`, { recursive: true, filter: path => !path.includes('__pycache__') && !path.endsWith('.pyc') });
   execFileSync('zip', ['-qr', resolve('dist/resources/xentropy-plugin.zip'), '.'], { cwd: stage });
 } finally { await rm(stage, { recursive: true, force: true }); }
 

@@ -72,11 +72,23 @@ manual run on `main`, then opt in to automatic runs for relevant changes with
 ## Agent integration
 
 Use the bundled [agent skill](skills/xentropy-workflows/SKILL.md) and Python helper.
-The helper uses the hosted `/v1` API for `create`, `list`, `prepare`, `run`,
-`status`, `cancel`, `files`, `credits`, and `usage`. Set `XENTROPY_SERVICE_URL`,
-pass `--base-url`, or use a saved connection before calling it. `connect` verifies
-and privately saves an account credential; `create` uploads selected file bytes.
-Management metadata uses JSON; the services' protocols remain unchanged.
+Set `XENTROPY_SERVICE_URL`, pass `--base-url`, or use a saved connection. An agent
+runs `register --name NAME --scope workspaces:write --scope workspaces:run`, gives
+the approval link/code to its human principal, then runs `auth-status --wait`.
+The human signs in and approves a subset of permissions for 1–30 days. Access is
+revocable in the account's **Agent access** panel; read permission includes all
+account workspaces and history. Add `workspaces:prepare` only for preparation.
+
+The helper keeps its locally generated secret in an owner-only file; registration
+sends only a hash. Each agent gets a separate identity tied to the principal's
+account and subscription. Workflow history records who initiated each operation.
+The helper supports creation, preparation, execution, cancellation, file inspection,
+credits, usage, history, logs, and analytics. `connect` remains compatible with
+existing human sessions and operator credentials. Management metadata uses JSON;
+the services' native protocols remain unchanged. The agent workflow passed a
+[real-service checkout test](docs/evidence/agent-workflow-live-2026-10-08.json) with
+Neon, AI Gateway, and Vercel Sandboxes; its control plane and verified human
+identity were local fixtures. The public site still needs a persistent backend.
 
 ## Agent evaluation benchmark
 

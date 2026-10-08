@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const path = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
+  const workspacePage = path === '/services';
   const navigation = [
     { label: 'Product', href: '/' }, { label: 'Demo', href: '/demo' },
     { label: 'Platform', href: '/services' }, { label: 'Guides', href: '/resources/' },
@@ -20,7 +21,10 @@ export function SiteHeader() {
         </nav>
         <div className="site-header-actions">
           <a className="site-agent-link" href="/agents">For agents</a>
-          <Button asChild size="sm"><a href={path === '/demo' ? '/services' : '/demo'}>{path === '/demo' ? 'Open platform' : 'Try the demo'}<ArrowUpRight size={14} /></a></Button>
+          {workspacePage ? <Button asChild size="sm"><a href="#account-access">Account</a></Button> : <>
+            <a className="site-auth-link" href="/services?auth=sign-in">Sign in</a>
+            <Button asChild size="sm"><a href="/services?auth=sign-up">Get started<ArrowUpRight size={14} /></a></Button>
+          </>}
           <button className="site-menu-button" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="site-navigation" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>

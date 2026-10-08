@@ -18,7 +18,7 @@ function intake(overrides: Record<string, unknown> = {}) {
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection, consumeAuthIntent, openAuth, openRequestedAuth};', context);
   context.intake.state.serviceOrigin = 'https://runtime.example';
   return { ...context.intake, element };
 }
@@ -667,4 +667,90 @@ test('folder traversal protects the draft before its first asynchronous director
   finishBatch([droppedFile('new-client.js', [1])]); await dropping;
   assert.equal(subject.element('#workspace-name').value, 'My folder draft');
   assert.deepEqual(Array.from(subject.state.files, (entry: any) => entry.path), ['old-client.js', 'new-client.js']);
+});
+
+
+test('account rendering keeps signed-in platform failures distinct from sign-in and session expiry', async () => {
+  let failed = true;
+  const subject = intake({fetch: async (url: string) => url.endsWith('/subscription') && failed ? response({error: 'Platform temporarily unavailable.'}, 503) : response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()])});
+  clerkSession(subject); subject.state.clerk.user.primaryEmailAddress = {emailAddress: 'ada@example.test'};
+  await assert.rejects(() => subject.connectHosted(), /temporarily unavailable/);
+  subject.renderConnection();
+  assert.equal(subject.element('#account-title').textContent, 'Welcome back');
+  assert.equal(subject.element('#account-identity').textContent, 'ada@example.test');
+  assert.match(subject.element('#hosted-auth-status').textContent, /Signed in/);
+  assert.equal(subject.element('#hosted-account').hidden, true);
+  assert.equal(subject.element('#hosted-connection').hidden, true);
+  assert.equal(subject.element('#retry-connection').hidden, false);
+  assert.equal(subject.element('#runtime-state').textContent, 'Platform connection failed');
+  failed = false; await subject.connectHosted();
+  assert.equal(subject.state.connectionError, null); assert.equal(subject.element('#retry-connection').hidden, true);
+  subject.state.clerk.session.getToken = async () => null;
+  await assert.rejects(() => subject.apiRequest('/subscription'), /session has expired/);
+  assert.equal(subject.element('#hosted-sign-in').textContent, 'Sign in again');
+  assert.equal(subject.element('#hosted-account').hidden, false);
+  assert.equal(subject.element('#hosted-sign-up').hidden, true);
+  assert.equal(subject.element('#retry-connection').hidden, true);
+  assert.equal(subject.element('#runtime-state').textContent, 'Session expired');
+});
+
+test('allowlisted auth entries are consumed once and preserve example, query values, and hash', async () => {
+  for (const intent of ['sign-in', 'sign-up']) {
+    const urls: string[] = [], opened: string[] = [];
+    const subject = intake({location: {href: `https://xentropy.tech/services?auth=${intent}&example=order-fulfillment&source=header#account-access`}, history: {replaceState: (_state: unknown, _unused: string, url: string) => urls.push(url)}});
+    subject.state.clerk = {openSignIn: () => opened.push('sign-in'), openSignUp: () => opened.push('sign-up')};
+    subject.consumeAuthIntent(); subject.openRequestedAuth(); subject.openRequestedAuth();
+    assert.deepEqual(urls, ['/services?example=order-fulfillment&source=header#account-access']);
+    assert.deepEqual(opened, [intent]);
+    subject.state.clerk.user = {id: 'user'}; subject.state.clerk.session = {id: 'session'};
+    subject.consumeAuthIntent(); subject.openRequestedAuth();
+    assert.deepEqual(opened, [intent], 'A signed-in direct entry never reopens the modal.');
+  }
+  const subject = intake({location: {href: 'https://xentropy.tech/services?auth=https://untrusted.test'}});
+  subject.consumeAuthIntent(); assert.equal(subject.state.requestedAuth, null);
+});
+
+test('sign-in remains available without an endpoint, and provider errors offer only reload sign-in', () => {
+  const subject = intake(); subject.state.serviceOrigin = null; subject.state.authConfigured = true;
+  subject.state.clerk = {openSignIn() {}, openSignUp() {}};
+  subject.renderConnection();
+  assert.equal(subject.element('#hosted-account').hidden, false);
+  assert.equal(subject.element('#hosted-sign-in').disabled, false);
+  assert.equal(subject.element('#runtime-state').textContent, 'Platform unavailable');
+  assert.equal(subject.element('#retry-connection').hidden, true);
+  subject.state.authError = 'Account sign-in could not load.'; subject.renderConnection();
+  assert.equal(subject.element('#reload-sign-in').hidden, false);
+  assert.equal(subject.element('#hosted-account').hidden, true);
+  assert.equal(subject.element('#retry-connection').hidden, true);
+});
+
+
+test('a late token-refresh failure from the previous account cannot disconnect the current account', async () => {
+  const subject = intake({fetch: async (url: string) => response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()])});
+  clerkSession(subject); await subject.connectHosted();
+  let rejectOldToken: (reason: Error) => void = () => {};
+  subject.state.clerk.session.getToken = () => new Promise((_resolve, reject) => {rejectOldToken = reject;});
+  const oldRequest = subject.apiRequest('/subscription');
+  clerkSession(subject, 'user-b', 'session-b'); subject.resetHostedSession(); await subject.connectHosted();
+  rejectOldToken(new Error('Old session refresh failed'));
+  await assert.rejects(() => oldRequest, /session changed/);
+  assert.equal(subject.state.remote.userId, 'user-b');
+  assert.equal(subject.state.connectionError, null); assert.equal(subject.state.sessionExpired, false);
+  assert.equal(subject.element('#runtime-state').textContent, 'Connected to Xentropy');
+  assert.equal(subject.element('#retry-connection').hidden, true);
+});
+
+
+test('a temporary token refresh error preserves an uncertain request and its recovery key', async () => {
+  const subject = intake({fetch: async (url: string) => response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord('ready')])});
+  clerkSession(subject); await subject.connectHosted();
+  const remote = subject.state.remote;
+  subject.state.attempt = {id: 'remote-1', key: 'recover-this-request', ambiguous: true};
+  subject.state.clerk.session.getToken = async () => {throw new Error('Temporarily offline');};
+  await subject.refreshSubscription();
+  assert.equal(subject.state.remote, remote);
+  assert.equal(subject.state.attempt.key, 'recover-this-request');
+  assert.equal(subject.state.attempt.ambiguous, true);
+  assert.equal(subject.state.sessionExpired, false);
+  assert.match(subject.state.remote.subscriptionError, /unavailable/);
 });

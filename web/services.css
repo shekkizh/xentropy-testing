@@ -144,4 +144,17 @@ summary:hover{color:var(--foreground)}
 @media(max-width:680px){input,textarea,select,.workspace-library select{font-size:16px}.workspace-topbar nav{font-size:12px}.workspace-sidebar nav a{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.context-dropzone{transition:none}}
 
-.account-actions {display: flex; align-items: center; gap: 0.75rem; margin: 0.75rem 0;}
+.account-access{padding:21px;margin-bottom:22px;scroll-margin-top:22px;background:var(--card)}
+.account-overview{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.account-overview>div:first-child{min-width:0}
+.account-access h2{font-size:20px;letter-spacing:-.4px}
+.account-access .hint{max-width:760px;margin:8px 0 0;font-size:13px}
+#account-identity{margin:8px 0 0;font-size:14px;font-weight:550;overflow-wrap:anywhere}
+.account-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+.account-platform-status{border-top:1px solid var(--border);padding-top:15px;margin-top:16px;font-size:13px}
+.account-platform-status .button,#reload-sign-in{margin-top:13px}
+.account-access .hosted-connection{margin-top:16px}
+#hosted-user-button{flex:none}
+#disconnect-hosted{margin-top:14px}
+#hosted-connected{max-width:760px}
+@media(max-width:680px){.account-access{padding:17px}.account-access h2{font-size:19px}.account-overview{align-items:flex-start}.account-actions .button{min-height:42px}}

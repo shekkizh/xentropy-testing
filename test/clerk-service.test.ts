@@ -105,7 +105,7 @@ test('verified users receive exactly one persisted free account under concurrent
   } finally { await f.close(); }
 });
 
-test('Clerk tenants isolate CRUD, exports, execution, usage, credits and idempotency keys', async () => {
+test('Clerk tenants isolate CRUD, file inspection, execution, usage, credits and idempotency keys', async () => {
   const f = await fixture();
   try {
     const alice = headers(token()); const bob = headers(token('user_bob'));
@@ -113,7 +113,8 @@ test('Clerk tenants isolate CRUD, exports, execution, usage, credits and idempot
     assert.equal(created.statusCode, 201, created.body);
     const id = created.json().id;
     assert.deepEqual((await f.app.inject({ url: '/v1/workspaces', headers: bob })).json(), []);
-    for (const suffix of ['', '/export']) assert.equal((await f.app.inject({ url: `/v1/workspaces/${id}${suffix}`, headers: bob })).statusCode, 404);
+    for (const suffix of ['', '/files']) assert.equal((await f.app.inject({ url: `/v1/workspaces/${id}${suffix}`, headers: bob })).statusCode, 404);
+    assert.equal((await f.app.inject({ url: `/v1/workspaces/${id}/export`, headers: alice })).statusCode, 404);
     for (const operation of ['run', 'prepare', 'cancel']) assert.equal((await f.app.inject({ method: 'POST', url: `/v1/workspaces/${id}/${operation}`, headers: { ...bob, 'idempotency-key': 'same-tenant-key' }, payload: operation === 'prepare' ? { model: 'unauthorized' } : {} })).statusCode, 404);
     const request = { method: 'POST' as const, url: `/v1/workspaces/${id}/run`, headers: { ...alice, 'idempotency-key': 'same-tenant-key' }, payload: {} };
     const run = await f.app.inject(request); assert.equal(run.statusCode, 200, run.body);
@@ -123,8 +124,15 @@ test('Clerk tenants isolate CRUD, exports, execution, usage, credits and idempot
     assert.equal((await f.app.inject({ url: '/v1/usage', headers: bob })).json().records.length, 0);
     assert.equal((await f.app.inject({ url: '/v1/subscription', headers: bob })).json().credits.remainingMicroUsd, 5_000_000);
     assert.equal((await f.app.inject({ url: '/v1/subscription', headers: alice })).json().credits.remainingMicroUsd, 4_950_000);
-    const files = (await f.app.inject({ url: `/v1/workspaces/${id}/export`, headers: alice })).json().files;
-    for (const original of spec.files) { const stored = files.find((file: { path: string }) => file.path === original.path); assert.deepEqual(Buffer.from(stored.content, stored.encoding === 'base64' ? 'base64' : 'utf8'), Buffer.from(original.content, original.encoding === 'base64' ? 'base64' : 'utf8')); }
+    const inspected = await f.app.inject({ url: `/v1/workspaces/${id}/files`, headers: alice });
+    assert.equal(inspected.statusCode, 200, inspected.body);
+    assert.deepEqual(inspected.json(), { files: run.json().spec.files });
+    const files = inspected.json().files;
+    for (const original of spec.files) {
+      const stored = files.find((file: { path: string }) => file.path === original.path);
+      assert.deepEqual(Buffer.from(stored.content, stored.encoding === 'base64' ? 'base64' : 'utf8'), Buffer.from(original.content, original.encoding === 'base64' ? 'base64' : 'utf8'));
+      assert.equal(stored.executable, original.executable === true);
+    }
   } finally { await f.close(); }
 });
 

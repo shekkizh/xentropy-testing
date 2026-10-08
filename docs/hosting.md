@@ -1,7 +1,7 @@
 # Hosting generic workspaces
 
 Deploy the static `dist/` site and a single persistent Node.js 24 control plane.
-The site drafts workspaces and connects directly to the operator's HTTPS runtime.
+The site drafts workspaces and uses one configured HTTPS platform endpoint.
 It contains no serverless execution gateway. Do not place the control-plane ledger
 on ephemeral storage or run multiple writers against it.
 
@@ -12,12 +12,12 @@ npm run build
 npm run start:service
 ```
 
-Set `XENTROPY_SERVICE_DATA_DIR` to a private persistent directory. For remote
+Set `XENTROPY_SERVICE_DATA_DIR` to a private persistent directory. For
 browser users, configure the matching Clerk publishable and secret keys plus exact
 frontend origins before serving. A verified Clerk session provisions the user's
 free account automatically; no account-creation CLI step or operator key is needed.
-Clerk user management applies only to the remote service. Local Codex authentication
-is unchanged.
+The static developer site uses the same endpoint and account flow; it provides
+no local execution or agent registration routes.
 
 `npm run service:account -- create --name pilot-team --plan free` is only for an
 operator-managed deployment without Clerk. In that mode, securely deliver the issued credential, retain only
@@ -36,20 +36,20 @@ issuer and authorized party to match these settings. `CLERK_JWT_KEY` is optional
 for local signature verification. Secret and Gateway keys belong only on the
 backend and are never static build output or uploaded workspace content.
 
-The static UI defaults to `NEXT_PUBLIC_XENTROPY_RUNTIME_MODE=production` when the
-mode is unset. Set `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` to the deployed HTTPS
-execution origin. A missing origin leaves remote execution unconfigured; it never
-falls back to a local backend. The browser checks that the runtime advertises the
-same Clerk instance before sending a session token.
+Set `NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN` to the deployed HTTPS execution origin
+before building the static UI. The build embeds it in the
+`xentropy-service-origin` meta tag. The browser uses that endpoint; it has no
+runtime origin selector. A missing origin leaves execution unavailable and never
+falls back to another backend. The browser verifies the service's advertised
+Clerk instance before sending a session token.
 
-For a local hosted-service test, set `NEXT_PUBLIC_XENTROPY_RUNTIME_MODE=local`.
-This selects `http://127.0.0.1:4318`, or the loopback origin provided by
-`NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN`, and ignores the production origin.
-Use matching development Clerk keys on the static build and local service. The
-mode selects the service URL, not Clerk credentials, and does not start a backend.
-Vercel production builds reject local mode. These settings apply at build time;
-rebuild after changing them. The separate `npm start` local Codex workflow remains
-available without Clerk.
+For contributor testing, configure the endpoint explicitly to a development
+control plane, use matching development Clerk keys, and permit its exact browser
+origin on the service. Explicit `NODE_ENV=development`/`test` or
+`VERCEL_ENV=development` permits a loopback service origin;
+`VERCEL_ENV=production` always requires a non-loopback HTTPS origin. Loopback
+addresses are development configuration, not a customer execution mode. `npm start` serves static site files only. It does not
+start a control plane. Configuration changes require rebuilding the static site.
 
 The `/services` CSP allows the configured development Clerk domain and the
 production domain `clerk.xentropy.tech`. If changing Clerk domains, update
@@ -87,13 +87,13 @@ operation is disabled; published prices appear at `GET /v1/plans`. Shared worker
 capacity remains operational, with no account call-count or time-window quota.
 Keep `XENTROPY_SERVICE_TRUSTED_PREPARATION` unset for supplied-code execution only.
 Preparation is an explicit operator opt-in for trusted code. Eve with
-`zai/glm-5.3-flash` through Vercel AI Gateway is the default remote agent; configure
+`zai/glm-5.3-flash` through Vercel AI Gateway is the default hosted preparation agent; configure
 `AI_GATEWAY_API_KEY`. The Gateway credential remains in the control plane.
 `XENTROPY_SERVICE_AGENT=codex` selects the legacy guest broker. Protect and retain
 the private `eve-traces/` directory alongside the ledger.
 
-Verify `/v1/capabilities`, authenticated workspace creation, run output, exported
-bytes, and provider cleanup after deployment. Capabilities report configuration,
+Verify `/v1/capabilities`, authenticated workspace creation, run output, inspected
+file bytes through `/v1/workspaces/:id/files`, and provider cleanup after deployment. Capabilities report configuration,
 not a provider health check. Do not describe a public runtime as deployed until
 that deployed runtime has been verified.
 

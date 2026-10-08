@@ -15,19 +15,26 @@ test('public config rejects malformed keys and origins before build publication'
   for (const origin of ['http://remote.example', 'https://name:password@runtime.example', 'https://runtime.example/path', 'https://runtime.example?token=x']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
 });
 
-test('production is the default and never silently selects a local runtime', () => {
-  const env = {NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: 'https://runtime.example.test', NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN: 'http://localhost:4318'};
-  assert.equal(publicServiceConfig(env).serviceOrigin, 'https://runtime.example.test');
-  assert.equal(publicServiceConfig({...env, NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: 'production'}).serviceOrigin, 'https://runtime.example.test');
-  for (const origin of ['http://127.0.0.1:4318', 'https://localhost:4318', 'https://[::1]:4318', 'https://127.0.0.2:4318', 'https://localhost.:4318', 'https://test.localhost:4318']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
-  for (const mode of ['', 'staging', 'false']) assert.throws(() => publicServiceConfig({NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: mode}));
+test('one explicit platform endpoint is used without a runtime mode or implicit fallback', () => {
+  const legacy = {NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: 'local', NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN: 'http://localhost:4318'};
+  assert.deepEqual(publicServiceConfig(legacy), {publishableKey: '', serviceOrigin: ''});
+  assert.equal(publicServiceConfig({...legacy, NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: 'https://platform.example.test'}).serviceOrigin, 'https://platform.example.test');
+  assert.equal(publicServiceConfig({NODE_ENV: 'development'}).serviceOrigin, '');
 });
-test('explicit local mode selects only a loopback service and cannot ship to production', () => {
-  const env = {NEXT_PUBLIC_XENTROPY_RUNTIME_MODE: 'local', NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: 'https://runtime.example.test'};
-  assert.equal(publicServiceConfig(env).serviceOrigin, 'http://127.0.0.1:4318');
-  assert.equal(publicServiceConfig({...env, NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN: 'http://localhost:14319'}).serviceOrigin, 'http://localhost:14319');
-  for (const origin of ['', 'https://runtime.example.test']) assert.throws(() => publicServiceConfig({...env, NEXT_PUBLIC_XENTROPY_LOCAL_SERVICE_ORIGIN: origin}));
-  assert.throws(() => publicServiceConfig({...env, VERCEL_ENV: 'production'}));
+test('production and unspecified environments require a non-loopback HTTPS platform endpoint', () => {
+  const loopbackOrigins = ['http://127.0.0.1:4318', 'https://localhost:4318', 'https://[::1]:4318', 'https://127.0.0.2:4318', 'https://localhost.:4318', 'https://test.localhost:4318'];
+  for (const environment of [{}, {NODE_ENV: 'production'}, {VERCEL_ENV: 'production'}, {VERCEL_ENV: 'production', NODE_ENV: 'test'}, {VERCEL_ENV: 'preview'}]) {
+    for (const origin of loopbackOrigins) assert.throws(() => publicServiceConfig({...environment, NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
+    assert.equal(publicServiceConfig({...environment, NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: 'https://platform.example.test'}).serviceOrigin, 'https://platform.example.test');
+  }
+});
+test('operator development permits only explicitly configured loopback HTTP endpoints', () => {
+  for (const environment of [{NODE_ENV: 'development'}, {NODE_ENV: 'test'}, {VERCEL_ENV: 'development'}]) {
+    for (const origin of ['http://127.0.0.1:14319', 'http://localhost:14319', 'http://[::1]:14319', 'https://localhost:14319']) {
+      assert.equal(publicServiceConfig({...environment, NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}).serviceOrigin, origin);
+    }
+    for (const origin of ['http://platform.example.test', 'http://localhost:14319/path', 'http://name:password@localhost:14319', 'http://localhost:14319?token=x', 'file:///']) assert.throws(() => publicServiceConfig({...environment, NEXT_PUBLIC_XENTROPY_SERVICE_ORIGIN: origin}));
+  }
 });
 test('every services security policy permits both deployed Clerk script origins', () => {
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));

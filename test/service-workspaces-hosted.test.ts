@@ -48,15 +48,19 @@ test('hosted workspace CRUD preserves native bytes and executable flags with acc
     assert.equal((await f.app.inject({ url: '/v1/workspaces' })).statusCode, 401);
     const binary = Buffer.alloc(1024 * 1024 + 1, 0xff);
     const expected = new Map([['docs/service.md', Buffer.from('# Original\nNative interfaces.\n')], ['fixtures/request.cbor', binary], ['tests/run.sh', Buffer.from('#!/bin/sh\nexit 0\n')]]);
-    const created = await f.create(spec({ files: [...expected].map(([path, bytes]) => ({ path, content: bytes.toString('base64'), encoding: 'base64', ...(path.endsWith('.sh') ? { executable: true } : {}) })) }));
+    const original = spec({ files: [...expected].map(([path, bytes]) => ({ path, content: bytes.toString('base64'), encoding: 'base64', ...(path.endsWith('.sh') ? { executable: true } : {}) })) });
+    const created = await f.create(original);
     assert.equal(created.state, 'draft');
     assert.equal(created.command[0], 'sh');
     const route = `/v1/workspaces/${created.id}`;
-    const exported = (await f.app.inject({ url: `${route}/export`, headers: f.headers })).json();
-    for (const file of exported.files) assert.deepEqual(Buffer.from(file.content, file.encoding === 'base64' ? 'base64' : 'utf8'), expected.get(file.path));
-    assert.equal(exported.files.find((file: { path: string }) => file.path === 'tests/run.sh').executable, true);
+    const inspected = await f.app.inject({ url: `${route}/files`, headers: f.headers });
+    assert.equal(inspected.statusCode, 200, inspected.body);
+    assert.deepEqual(inspected.json(), { files: original.files.map(file => ({ ...file, executable: file.executable === true })) });
+    for (const file of inspected.json().files) assert.deepEqual(Buffer.from(file.content, file.encoding === 'base64' ? 'base64' : 'utf8'), expected.get(file.path));
+    assert.equal((await f.app.inject({ url: `${route}/files` })).statusCode, 401);
     assert.deepEqual((await f.app.inject({ url: '/v1/workspaces', headers: f.other })).json(), []);
-    for (const suffix of ['', '/export']) assert.equal((await f.app.inject({ url: route + suffix, headers: f.other })).statusCode, 404);
+    for (const suffix of ['', '/files']) assert.equal((await f.app.inject({ url: route + suffix, headers: f.other })).statusCode, 404);
+    assert.equal((await f.app.inject({ url: '/v1/workspaces/missing/files', headers: f.headers })).statusCode, 404);
     assert.equal((await f.execute(created.id, 'run', 'not-your-workspace', f.other)).statusCode, 404);
     assert.equal((await f.app.inject({ method: 'POST', url: `${route}/cancel`, headers: f.other, payload: {} })).statusCode, 404);
     assert.equal((await f.app.inject({ method: 'POST', url: '/v1/workspaces', headers: f.headers, payload: spec({ files: [{ path: '../outside', content: 'no' }] }) })).statusCode, 400);
@@ -64,6 +68,23 @@ test('hosted workspace CRUD preserves native bytes and executable flags with acc
     const oversized = await f.app.inject({ method: 'POST', url: '/v1/workspaces', headers: f.headers, payload: { ...spec(), instructions: 'x'.repeat(16 * 1024 * 1024) } });
     assert.equal(oversized.statusCode, 413); assert.match(oversized.json().error, /16 MiB/);
     assert.equal((await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 0);
+  } finally { await f.close(); }
+});
+
+test('retired workspace exports return 404 without executing or charging', async () => {
+  let executions = 0;
+  const f = await fixture({ workspaceExecutor: async request => { executions++; return completed(request); } });
+  try {
+    const created = await f.create();
+    for (const method of ['GET', 'POST'] as const) {
+      const response = await f.app.inject({ method, url: `/v1/workspaces/${created.id}/export`, headers: f.headers });
+      assert.equal(response.statusCode, 404, response.body);
+      assert.equal(response.json().files, undefined);
+    }
+    assert.equal(executions, 0);
+    const subscription = (await f.app.inject({ url: '/v1/subscription', headers: f.headers })).json();
+    assert.equal(subscription.admittedCalls, 0);
+    assert.equal(subscription.credits.usedMicroUsd, 0);
   } finally { await f.close(); }
 });
 
@@ -97,6 +118,7 @@ test('prepare and run use the workspace ledger, replay saved artifacts, and keep
     assert.equal(replay.json().record.state, 'ready');
     assert.equal(replay.json().spec.files.some((file: { path: string }) => file.path === 'run.txt'), false);
     assert.equal((await f.app.inject({ url: `/v1/workspaces/${created.id}`, headers: f.headers })).json().state, 'passed');
+    assert.deepEqual((await f.app.inject({ url: `/v1/workspaces/${created.id}/files`, headers: f.headers })).json(), { files: ran.json().spec.files });
     f.advance();
     assert.equal((await invoke('second-workspace-call')).json().replayed, true);
     assert.equal(executions, 3);
@@ -108,6 +130,7 @@ test('prepare and run use the workspace ledger, replay saved artifacts, and keep
     try {
       const saved = await reopened.inject({ method: 'POST', url: `/v1/workspaces/${created.id}/prepare`, headers: { ...f.headers, 'idempotency-key': 'prepare-request' }, payload: { model: 'chosen-model' } });
       assert.equal(saved.json().replayed, true, saved.body); assert.deepEqual(saved.json().spec, prepared.json().spec);
+      assert.deepEqual((await reopened.inject({ url: `/v1/workspaces/${created.id}/files`, headers: f.headers })).json(), { files: ran.json().spec.files });
       assert.equal((await reopened.inject({ url: '/v1/subscription', headers: f.headers })).json().admittedCalls, 3);
     } finally { await reopened.close(); }
   } finally { await f.close(); }

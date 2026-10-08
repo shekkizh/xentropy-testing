@@ -5,26 +5,20 @@ prepares ordinary executable software. Existing clients talk directly to that
 software using their own protocol. State and concurrency semantics come from the
 implementation and tests, not a platform response generator.
 
-Local preparation uses Codex's workspace-write isolation and a temporary Codex
-home containing only the required CLI authentication. Local workspaces retain canonical directory and context paths only. Preparation
-works in the existing directory and can change its files; selected external paths
-are context references. Local Run executes trusted
-code with local network access, under a process-group deadline and cancellation.
-It can host a foreground service until cancelled or its 30-minute limit expires.
-
-Remote preparation and execution use a fresh Vercel Sandbox each time, with a
+Preparation and execution use a fresh Vercel Sandbox each time, with a
 240-second provisioning/execution budget and up to 30 seconds for independent
 cleanup. The VM is the isolation boundary for hosted Codex. The service and client
 run together; persistent processes and arbitrary public ports are not offered.
-Remote workspace files and evidence persist in the account's control-plane storage.
+Workspace files and evidence persist in the account's control-plane storage.
 
-Remote model authorization is injected by the provider's egress broker, never
-copied into guest files or environment. Preparation is disabled by default.
-Trusted guest code can invoke the approved provider routes under operator funding;
-requested-model selection and fixed Xentropy credit charges do not enforce
-per-request supplier token or currency budgets. Untrusted public preparation
-requires an enforcing relay.
-Supplied-code Run receives no model authorization.
+Eve preparation runs its agent on the control plane and executes its shell tool
+as an unprivileged user in the sandbox. The operator's Gateway and Sandbox
+credentials never enter guest files or environment. The explicit Codex option
+uses an egress broker for approved model routes; trusted guest code can invoke
+those routes under operator funding. Preparation is disabled by default and is
+an operator opt-in for trusted workspaces. Fixed Xentropy operation credits do
+not establish a supplier spending ceiling. Supplied-code Run receives no model
+authorization.
 
 Retain deadlines, native protocol assertions, output and file validation,
 authorization, idempotency, durable credit reservations, crash recovery, and confirmed

@@ -1,7 +1,7 @@
 {
   "name": "xentropy",
   "version": "0.5.0",
-  "description": "Prepare native service simulations from instructions and files, then run existing clients and tests.",
+  "description": "Build hosted service simulations from instructions and files, then run existing clients and tests on Xentropy.",
   "author": {
     "name": "Xentropy",
     "url": "https://xentropy.tech"
@@ -10,8 +10,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Xentropy",
-    "shortDescription": "Prepare services and run native workflow tests",
-    "longDescription": "Prepare native service simulations from instructions and files, then run existing clients and tests.",
+    "shortDescription": "Build and test hosted service workspaces",
+    "longDescription": "Build hosted service simulations from instructions and files, then run existing clients and tests on Xentropy.",
     "developerName": "Xentropy",
     "category": "Developer Tools",
     "capabilities": [
@@ -20,7 +20,7 @@
     ],
     "websiteURL": "https://xentropy.tech",
     "defaultPrompt": [
-      "Use Xentropy to simulate missing services from my files and run my existing tests."
+      "Use Xentropy to create a hosted workspace from my files, simulate missing services, and run my existing tests."
     ],
     "brandColor": "#18181b"
   }

@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/resources.css">
 <script src="/site-footer.js" defer></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: generate the missing service and run your tests", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: generate the missing service and run your tests", "description": "Use Xentropy alongside WireMock to prepare runnable dependencies from instructions, specs, and code. Run your existing clients and integration tests through native interfaces.", "datePublished": "2026-10-05", "dateModified": "2026-10-05", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script><link rel="stylesheet" href="/ui/style.css"><script type="module" src="/ui/site.js"></script></head>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Xentropy", "item": "https://xentropy.tech/"}, {"@type": "ListItem", "position": 2, "name": "Resources", "item": "https://xentropy.tech/resources/"}, {"@type": "ListItem", "position": 3, "name": "Xentropy vs WireMock: generate the missing service and run your tests", "item": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}, {"@type": "Article", "headline": "Xentropy vs WireMock: generate the missing service and run your tests", "description": "Use Xentropy alongside WireMock to prepare runnable dependencies from instructions, specs, and code. Run your existing clients and integration tests through native interfaces.", "datePublished": "2026-10-05", "dateModified": "2026-10-07", "author": {"@type": "Organization", "name": "Xentropy", "url": "https://xentropy.tech/"}, "mainEntityOfPage": "https://xentropy.tech/resources/xentropy-vs-wiremock/"}]}</script><link rel="stylesheet" href="/ui/style.css"><script type="module" src="/ui/site.js"></script></head>
 
 <body><a class="skip-link" href="#content">Skip to content</a><header class="resource-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/resources/" aria-current="false">Resources</a><a href="/agents">For agents</a><a href="/services">Open the platform ↗</a></nav>
 </header>
@@ -50,7 +50,7 @@
 
 <p>Your checkout client and integration tests are ready, but the shipping integration is still being built. You have its routes, pricing rules, and error conditions in specs or selected code.</p>
 <div class="workflow-strip" aria-label="Example workflow"><span>Inventory</span><span aria-hidden="true">→</span><span>Pricing</span><span aria-hidden="true">→</span><span>Simulated shipping</span><span aria-hidden="true">→</span><strong>Your checkout tests</strong></div>
-<p>Create a service workspace with those files and your existing client. Ask the agent to implement shipping with the same interface and preserve the client. Inspect the files, run the workspace, and point your tests at the local service.</p>
+<p>Create a service workspace with those files and your existing client. Ask the agent to implement shipping with the same interface and preserve the client. Inspect the files, run the workspace, and run your tests against the service in the platform sandbox.</p>
 <ul class="case-questions"><li><strong>Normal order:</strong> does checkout combine price and shipping into the expected quote?</li>
 <li><strong>Insufficient stock:</strong> does your application reject the order correctly?</li>
 <li><strong>Carrier unavailable:</strong> does your application handle the shipping failure correctly?</li>
@@ -66,31 +66,31 @@
 
 <tr><th scope="row">You need behavior across calls or a specific protocol.</th><td>Describe it and inspect the implementation. State and protocol behavior come from the service code.</td><td>Use supported mock-runtime features and extensions.</td></tr>
 
-<tr><th scope="row">You need a test artifact you can inspect and reuse.</th><td>Export the generated code, supplied files, instructions, and launch command.</td><td>Keep configured mock definitions for controlled regression coverage.</td></tr>
+<tr><th scope="row">You need a workspace you can inspect and rerun.</th><td>Inspect generated code, supplied files, instructions, and the launch command in your account workspace.</td><td>Keep configured mock definitions for controlled regression coverage.</td></tr>
 
 </tbody></table></div>
 
 <section><h2>Use Xentropy when the test needs a runnable service implementation.</h2>
 
 <p>WireMock serves configured matching and response behavior and supports stateful scenarios. WireMock Cloud also uses AI to build simulations from service evidence. <a href="https://wiremock.org/docs/stubbing/">Stubbing documentation</a> · <a href="https://wiremock.org/docs/stateful-behaviour/">Stateful scenarios</a> · <a href="https://www.wiremock.io/solutions/ai-testing">Cloud AI authoring</a>.</p>
-<p>Xentropy’s service workspace prepares ordinary software from your instructions and files, then runs it outside a specialized mock runtime. This is the reason to add it: use the same clients, native payloads, and test commands with an implementation you can inspect and export. Keep your WireMock scenarios for regression coverage you already control.</p>
+<p>Xentropy’s service workspace prepares ordinary software from your instructions and files, then runs it outside a specialized mock runtime. This is the reason to add it: use the same clients, native payloads, and test commands with an implementation you can inspect and rerun on the platform. Keep your WireMock scenarios for regression coverage you already control.</p>
 
 </section>
 
 <section><h2>Put Xentropy to work on your blocked integration</h2>
 
 <ol><li><strong>Bring the missing service’s behavior.</strong> Add instructions and selected files: specs, code, configuration, fixtures, clients, or tests. Describe its interfaces, ports, dependency expectations, and the outcome you need to check.</li>
-<li><strong>Prepare the service.</strong> On your local platform, select a model and choose “Prepare with Codex.” Inspect the generated implementation and launch command.</li>
-<li><strong>Run your existing tests.</strong> Choose “Run workspace.” Connect your clients to the service’s native interface or execute the test command in the workspace. Inspect output, refine the behavior, and export the files for reuse.</li>
+<li><strong>Prepare the service.</strong> In your account workspace, select an available model and prepare the dependency. Inspect the generated implementation and launch command.</li>
+<li><strong>Run your existing tests.</strong> Choose “Run workspace.” Run the service and your clients together through their native interfaces in the workspace. Inspect output and retained files, refine the behavior, and rerun the tests on the platform.</li>
 </ol>
-<div class="article-actions"><a class="resource-button" href="/services">Create a service workspace →</a><a href="/resources/service-workspaces.md">Local setup and execution guide</a></div>
-<p class="source-note">The public page saves and exports a draft. Preparation and execution run on your local platform with your Codex account.</p>
+<div class="article-actions"><a class="resource-button" href="/services">Create a service workspace →</a><a href="/resources/service-workspaces.md">Workspace setup and execution guide</a></div>
+<p class="source-note">The public page saves a browser draft. Account operations require the configured hosted platform, which is not yet deployed for the public site. Loading an example does not start execution or spend credits.</p>
 
 </section>
 
 <section><h2>What runs, and what your tests prove</h2>
 
-<p>Service workspaces prepare and run ordinary code locally. Clients communicate directly with that code; Xentropy does not require input/output schemas or convert native payloads to JSON. Protocols, state, and error behavior depend on the implementation you supply or generate. Keep the application under test real and use your assertions to verify behavior.</p>
+<p>Service workspaces prepare and run ordinary code in hosted sandboxes. Clients communicate directly with that code; Xentropy does not require input/output schemas or convert native payloads to JSON. Protocols, state, and error behavior depend on the implementation you supply or generate. Keep the application under test real and use your assertions to verify behavior.</p>
 
 <p>Inspect generated code and run trusted workspaces. A successful preparation or process exit is not proof that the service matches production; your behavioral tests establish that evidence.</p>
 
@@ -98,7 +98,7 @@
 
 <aside class="next-step"><h2>You have the service knowledge. Run the integration.</h2>
 <p>Start with the missing dependency that is holding up your tests. Bring its rules and files, prepare the implementation, and run your existing client.</p>
-<div class="article-actions"><a class="resource-button" href="/services">Use Xentropy →</a><a href="/resources/service-workspaces.md">Get running locally</a></div>
+<div class="article-actions"><a class="resource-button" href="/services">Use Xentropy →</a><a href="/resources/service-workspaces.md">Build on the platform</a></div>
 </aside>
 </article>
 </main>

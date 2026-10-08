@@ -13,42 +13,32 @@ ordinary runnable software; tests communicate through its native interfaces,
 including REST, RPC, CBOR, text, and binary formats. No input/output contract or
 service-payload conversion is required.
 
-## Local setup
+## Build on Xentropy
 
-```sh
-npm ci
-npx codex login
-npm start
-```
+Open `/services`, sign in, and describe the missing service or workflow. Upload
+its instructions, source, fixtures, and existing tests. Create a workspace,
+prepare the missing implementation when preparation is enabled, inspect the files,
+and run the native tests on the platform. Existing executable code can run without
+preparation. The default command is `sh run.sh`; Run uses no model.
 
-Open `http://127.0.0.1:4317`. Describe the task, enter the existing working
-directory and any additional context paths, and create a workspace. Local setup
-stores paths only: no inputs are copied or uploaded. Preparation edits the original
-working directory; Run uses the current files there. Prepare with Codex, inspect the generated files, then run. Existing
-code can run directly with its own command. The default entrypoint is `sh run.sh`.
-Set `CODEX_MODEL` to suggest a preparation model. Run uses no model.
+The browser uses one platform endpoint configured by the deployment. It supports
+Clerk sign-in, account creation, profile management, and sign-out. Each account
+has separate workspace history and credits. Selected file bytes are uploaded;
+services and native clients run together in fresh Vercel Sandboxes. Files and
+output persist, while VM processes do not. Each operation has a four-minute
+budget and no persistent public service ports.
 
-Local execution runs trusted code on this machine. Local preparation uses the
-machine's Codex CLI authentication in an isolated temporary Codex home. The
-local platform does not use Clerk; remote accounts sign in separately.
-
-## Remote execution
-
-The remote workspace page supports Clerk sign-in, account creation, profile
-management, and sign-out. It connects to an operator-provided HTTPS runtime with
-verified short-lived session tokens. Each Clerk user has a separate persisted
-account, workspace history, and credit balance. Remote setup
-accepts drag-and-drop files and folders of any regular file type, preserving bytes.
-It uploads instructions and files and runs the service and native client together in a fresh
-Vercel Sandbox. Files and output persist; VM processes do not. Hosted execution
-is bounded to four minutes, with no persistent public service ports.
+The [astronomy checkout](/services?example=astronomy-checkout) and
+[order fulfillment](/services?example=order-fulfillment) starters open as drafts.
+Loading an example does not create a workspace, run code, or spend credits.
 
 See [workspace setup and API](docs/service-workspaces.md),
-[operator deployment](docs/hosting.md), [account setup](docs/sandbox-service.md),
-and [architecture](docs/architecture.md). The Vercel site is static: Clerk and Gateway
-keys are configured, but no persistent execution backend or default runtime origin
-is deployed yet. Building this repository does not create that API. Production
-sign-in also needs a production Clerk instance; the current keys are development keys.
+[operator deployment](docs/hosting.md), [accounts and credits](docs/sandbox-service.md),
+and [architecture](docs/architecture.md). The Vercel site is static: no persistent
+execution backend or platform origin is deployed yet. Building this repository
+does not create that API. Until an operator configures it, the site shows execution
+as unavailable. Production execution also requires matching production Clerk keys
+on the website and backend.
 
 ## Free hosted subscription
 
@@ -79,10 +69,11 @@ manual run on `main`, then opt in to automatic runs for relevant changes with
 ## Agent integration
 
 Use the bundled [agent skill](skills/xentropy-workflows/SKILL.md) and Python helper.
-One command family manages native workspaces locally or with `--remote`:
-`create`, `list`, `prepare`, `run`, `status`, `cancel`, and `export`.
-The helper references local paths by default and packages file bytes only with `--remote`. Management metadata uses JSON;
-the services' protocols remain unchanged.
+The helper uses the hosted `/v1` API for `create`, `list`, `prepare`, `run`,
+`status`, `cancel`, `files`, `credits`, and `usage`. Set `XENTROPY_SERVICE_URL`,
+pass `--base-url`, or use a saved connection before calling it. `connect` verifies
+and privately saves an account credential; `create` uploads selected file bytes.
+Management metadata uses JSON; the services' protocols remain unchanged.
 
 ## Agent evaluation benchmark
 
@@ -93,7 +84,17 @@ deliberate fault controls, isolated grading, repeated trials and retained failur
 See [dataset research](benchmarks/service-fidelity/RESEARCH.md) for complementary
 benchmarks and the limits of this initial service-subset track.
 
-## Development
+## Contributor development
+
+These commands build and verify the repository. `npm start` serves the static
+developer site at `http://127.0.0.1:4317`; it has no local workspace execution API
+or agent registration. Configure a service endpoint and authentication explicitly
+to test hosted operations. See [operator setup](docs/hosting.md).
+
+```sh
+npm ci
+npm start
+```
 
 ```sh
 npm run check
@@ -115,7 +116,7 @@ workspace records to version 3.
 Calendar months containing unpriced legacy operations conservatively use the
 full included balance; the next UTC month resets normally. Older component-ledger
 formats are rejected without modification; use a new data directory for those.
-Old helper credentials
-likewise require a new config path (and a new local registration name, or revoke
-the old registration first). No compatibility adapter for the removed execution
-paths is provided.
+Legacy local helper credentials require a new config path and a fresh hosted
+connection. Existing hosted helper configs remain supported.
+The retired local management API, registration, and workspace export routes have
+no compatibility adapter.

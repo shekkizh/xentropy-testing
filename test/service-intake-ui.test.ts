@@ -13,12 +13,13 @@ function intake(overrides: Record<string, unknown> = {}) {
   };
   const context = vm.createContext({
     document: { querySelector: element, createElement: () => ({ setAttribute() {}, append() {} }), addEventListener() {} },
-    localStorage: { setItem() {} }, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {}, URL, AbortSignal, AbortController, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
+    localStorage: { setItem() {} }, history: {replaceState() {}}, TextEncoder, TextDecoder, Uint8Array, structuredClone, btoa, atob, Option: class {}, URL, AbortSignal, AbortController, crypto: {randomUUID}, setTimeout: () => 1, clearTimeout() {}, ...overrides,
   });
   const source = readFileSync(new URL('../web/services.js', import.meta.url), 'utf8');
   const startup = /initialize\(\)\.catch\(error => message\(error\.message, true\)\);\s*$/;
   assert.match(source, startup, 'Update the test harness if browser startup changes.');
-  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, localIntake, pathDrop, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection};', context);
+  vm.runInContext(source.replace(startup, '') + '\nglobalThis.intake = {normalizeSpec, addFiles, state, specification, captureDroppedItems, readDroppedFiles, wireDropZone, remoteOrigin, remotePath, apiRequest, connectHosted, disconnectHosted, executeWorkspace, responseRecord, inspectFiles, loadExample, saveDraft, autoConnectHosted, renderCredits, refreshSubscription, refreshRecords, resetHostedSession, sameClerkSession, renderConnection};', context);
+  context.intake.state.serviceOrigin = 'https://runtime.example';
   return { ...context.intake, element };
 }
 const spec = (files: unknown[]) => ({ name: 'Native service', instructions: 'Preserve its native protocol.', files });
@@ -45,7 +46,7 @@ test('browser intake enforces aggregate byte and file-count limits', () => {
   ])), /8 MiB/);
 });
 
-test('browser import retains BOM bytes, executable metadata, and a custom command', () => {
+test('browser draft retains BOM bytes, executable metadata, and a custom command', () => {
   const { normalizeSpec, state, specification, element } = intake();
   const normalized = normalizeSpec({ ...spec([{ path: 'run.sh', content: '\ufeffecho native', encoding: 'utf8', executable: true }]), command: ['node', 'src/service.js'] });
   assert.equal(Buffer.from(normalized.files[0].content, 'base64').toString('hex'), Buffer.from('\ufeffecho native').toString('hex'));
@@ -150,12 +151,12 @@ const remoteCapabilities = {models: ['approved-model'], pricing: {kind: 'fixed-w
 const remoteSubscription = (usedMicroUsd = 0) => ({status: 'active', plan: {id: 'free', name: 'Free subscription', monthlyPriceUsd: 0, monthlyCreditMicroUsd: 5000000}, credits: {unit: 'micro-USD', includedMicroUsd: 5000000, usedMicroUsd, remainingMicroUsd: Math.max(0, 5000000 - usedMicroUsd), resetsAt: '2026-11-01T00:00:00.000Z', rollover: false}});
 const response = (value: unknown, status = 200) => ({ok: status >= 200 && status < 300, status, json: async () => value});
 
-test('hosted connection uses only the selected origin, memory credential, fixed paths, and its own record IDs', async () => {
+test('hosted connection uses only the configured origin, memory credential, fixed paths, and its own record IDs', async () => {
   const calls: {url: string; options: any}[] = [], stored: string[] = [];
   const subject = intake({fetch: async (url: string, options: any) => {calls.push({url, options}); return response(url.endsWith('/capabilities') ? remoteCapabilities : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);}, localStorage: {setItem: (_key: string, value: string) => stored.push(value)}});
   subject.state.records = [{...remoteRecord(), id: 'local-only'}]; subject.state.selected = 'local-only';
-  subject.state.runtime = {csrf: 'local-csrf'}; subject.element('#model').value = 'local-model';
-  await subject.connectHosted('https://runtime.example.com/', 'xent_s_test');
+  subject.state.serviceOrigin = 'https://runtime.example.com';
+  await subject.connectHosted('xent_s_test');
   assert.equal(subject.state.selected, 'remote-1'); assert.equal(subject.state.records.some((item: any) => item.id === 'local-only'), false);
   assert.equal(subject.element('#model').value, 'approved-model');
   for (const call of calls) {
@@ -165,18 +166,18 @@ test('hosted connection uses only the selected origin, memory credential, fixed 
   }
   await subject.addFiles([{...file('native.cbor', [0, 255]), webkitRelativePath: ''}]);
   assert.ok(stored.length); assert.ok(stored.every(value => !value.includes('xent_s_test') && !value.includes('local-csrf')));
-  subject.state.runtime = null; await subject.disconnectHosted();
+  await subject.disconnectHosted();
   assert.equal(subject.state.remote, null); assert.equal(subject.state.selected, null); assert.equal(subject.state.records.length, 0);
 });
 
-test('hosted connection rejects unsafe origins and capability/auth failures without changing local selection', async () => {
+test('hosted connection rejects unsafe origins and capability/auth failures without changing the current selection', async () => {
   const {remoteOrigin, remotePath} = intake();
-  for (const origin of ['http://remote.example', 'http://[::1]:4318', 'https://user:pass@runtime.example', 'https://runtime.example/base', 'https://runtime.example?token=x', 'https://runtime.example/#x', 'file:///tmp/a']) assert.throws(() => remoteOrigin(origin));
-  assert.equal(remoteOrigin('http://127.0.0.1:4318'), 'http://127.0.0.1:4318');
+  for (const origin of ['http://remote.example', 'https://user:pass@runtime.example', 'https://runtime.example/base', 'https://runtime.example?token=x', 'https://runtime.example/#x', 'file:///tmp/a']) assert.throws(() => remoteOrigin(origin));
+  for (const origin of ['http://127.0.0.1:4318', 'http://[::1]:4318', 'http://localhost:4318']) assert.equal(remoteOrigin(origin), origin);
   for (const path of ['/models', '//other.example', '/service-workspaces/../accounts', '/service-workspaces/id?token=x']) assert.throws(() => remotePath(path));
   for (const failure of [response({serviceWorkspaces: {available: false}}), response({error: 'bad xent_s_test'}, 401)]) {
     const subject = intake({fetch: async () => failure}); subject.state.selected = 'local-only';
-    await assert.rejects(() => subject.connectHosted('https://runtime.example', 'xent_s_test'), error => !String(error).includes('xent_s_test'));
+    await assert.rejects(() => subject.connectHosted('xent_s_test'), error => !String(error).includes('xent_s_test'));
     assert.equal(subject.state.selected, 'local-only'); assert.equal(subject.state.remote, null);
   }
 });
@@ -194,12 +195,12 @@ test('hosted execution normalizes synchronous envelopes and recovers an uncertai
     }
     throw new Error('Unexpected request');
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   await subject.executeWorkspace('run');
   assert.equal(subject.state.attempt.ambiguous, true); assert.match(subject.element('#message').textContent, /Recover last request/);
   await subject.executeWorkspace('run', true);
   assert.equal(keys[0], keys[1]); assert.equal(subject.state.attempt, null); assert.equal(subject.state.records[0].state, 'passed');
-  assert.equal(subject.state.exported.files[0].content, 'AP+A'); assert.match(subject.element('#record-hosting').textContent, /Replayed result/);
+  assert.equal(subject.state.inspectedFiles[0].content, 'AP+A'); assert.match(subject.element('#record-hosting').textContent, /Replayed result/);
   await subject.executeWorkspace('run'); assert.notEqual(keys[2], keys[1], 'An intentional new run needs a fresh admission key.');
 });
 
@@ -215,7 +216,7 @@ test('a hosted request remains cancellable while its synchronous response is pen
     if (url.endsWith('/workspaces')) return response([remoteRecord('ready')]);
     admitted(); return pending;
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   const operation = subject.executeWorkspace('run');
   await admission;
   assert.ok(subject.state.operation); assert.equal(subject.element('#cancel-workspace').disabled, false);
@@ -233,36 +234,30 @@ test('quota rejection restores the last known record and does not schedule an au
     if (options.method === 'POST') {posts++; return response({error: 'Daily admission limit reached.'}, 429);}
     throw new Error('Status connection lost');
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test'); await subject.executeWorkspace('run');
+  await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
   assert.equal(posts, 1); assert.equal(subject.state.records[0].state, 'ready'); assert.equal(subject.state.attempt, null);
   assert.match(subject.element('#message').textContent, /Daily admission limit/);
 });
 
 
-test('run-only hosted runtimes explain local preparation and disable unavailable model actions', async () => {
+test('run-only platforms explain unavailable preparation and disable model actions', async () => {
   const subject = intake({fetch: async (url: string) => response(url.endsWith('/capabilities') ? {...remoteCapabilities, serviceWorkspaces: {...remoteCapabilities.serviceWorkspaces, prepareAvailable: false}} : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()])});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   assert.equal(subject.element('#prepare-workspace').disabled, true); assert.equal(subject.element('#model').disabled, true);
   assert.equal(subject.element('#run-workspace').disabled, false);
-  assert.match(subject.element('#account-help').textContent, /Hosted preparation is disabled/);
-  assert.match(subject.element('#account-help').textContent, /prepare locally and explicitly select.*files for upload/);
+  assert.match(subject.element('#account-help').textContent, /Platform preparation is unavailable/);
+  assert.match(subject.element('#account-help').textContent, /run uploaded code using its existing launch command/);
 });
 
 
-test('local browser intake saves only paths and never reads dropped file bytes', async () => {
-  const api = intake(); api.state.runtime = { csrf: 'test' };
-  api.element('#workspace-name').value = 'Local'; api.element('#workspace-instructions').value = 'Read original files';
-  api.element('#local-directory').value = '/work/project'; api.element('#local-paths').value = '/context/spec.pdf\n/context/large.bin';
-  let read = false;
-  await assert.rejects(api.addFiles([{name:'source.txt', size:1, arrayBuffer:async()=>{read=true; return new ArrayBuffer(1);}}]), /path references only/);
-  assert.equal(read, false);
-  const local = api.specification(); assert.equal(local.directory, '/work/project'); assert.equal('files' in local, false);
-  api.pathDrop({preventDefault(){},stopPropagation(){},currentTarget:{id:'local-paths'}, dataTransfer:{getData:()=>''}});
-  assert.match(api.element('#message').textContent, /hides the original file path/);
-  api.pathDrop({preventDefault(){},stopPropagation(){},currentTarget:{id:'local-paths'}, dataTransfer:{getData:(type:string)=>type==='text/uri-list'?'file:///context/another%20file.docx':''}});
-  assert.match(api.element('#local-paths').value, /another file.docx/);
-  api.state.remote = { origin: 'https://runtime.example' };
-  const remote = api.specification(); assert.equal('directory' in remote, false); assert.equal('paths' in remote, false);
+test('browser rejects retired local reference drafts and never falls back to a local API', async () => {
+  let requests = 0;
+  const api = intake({fetch: async () => {requests++; throw new Error('Unexpected fetch');}});
+  assert.throws(() => api.normalizeSpec({name: 'Local', instructions: 'Read files', directory: '/work/project', paths: []}), /Local path references are not supported/);
+  await assert.rejects(() => api.apiRequest('/service-workspaces'), /configured platform/);
+  api.state.serviceOrigin = null;
+  await assert.rejects(() => api.connectHosted('xent_s_test'), /no endpoint is configured/);
+  assert.equal(requests, 0);
 });
 
 test('remote folder intake preserves arbitrary file extensions', async () => {
@@ -275,7 +270,7 @@ test('remote folder intake preserves arbitrary file extensions', async () => {
 
 test('hosted connection shows authenticated free credits and the selected operation prices', async () => {
   const subject = intake({fetch: async (url: string) => response(url.endsWith('/capabilities') ? remoteCapabilities : url.endsWith('/subscription') ? remoteSubscription(1250000) : [remoteRecord()])});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   assert.equal(subject.element('#hosted-plan').textContent, 'Free subscription · $0/month');
   assert.equal(subject.element('#hosted-monthly-credits').textContent, '$5.00');
   assert.equal(subject.element('#hosted-remaining-credits').textContent, '$3.75');
@@ -290,7 +285,7 @@ test('hosted connection shows authenticated free credits and the selected operat
   assert.equal(subject.element('#hosted-plan').textContent, '');
 });
 
-test('prepare, a disconnected run, and its replay refresh credits without double charging or exporting credentials', async () => {
+test('prepare, a disconnected run, and its replay refresh credits without double charging or persisting credentials', async () => {
   let used = 0, subscriptions = 0;
   const charged = new Map<string, string>(), stored: string[] = [];
   const subject = intake({localStorage: {setItem: (_key: string, value: string) => stored.push(value)}, fetch: async (url: string, options: any) => {
@@ -305,7 +300,7 @@ test('prepare, a disconnected run, and its replay refresh credits without double
     }
     throw new Error('Unexpected request');
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   await subject.executeWorkspace('prepare');
   assert.equal(subject.element('#hosted-remaining-credits').textContent, '$4.50');
   await subject.executeWorkspace('run');
@@ -320,7 +315,7 @@ test('prepare, a disconnected run, and its replay refresh credits without double
   assert.match(subject.element('#record-hosting').textContent, /Replayed result/);
   await subject.addFiles([{...file('native.cbor', [0, 255]), webkitRelativePath: ''}]);
   assert.ok(stored.every(value => !value.includes('xent_s_test')));
-  assert.equal(JSON.stringify(subject.state.exported).includes('xent_s_test'), false);
+  assert.equal(JSON.stringify(subject.state.inspectedFiles).includes('xent_s_test'), false);
 });
 
 test('credit exhaustion refreshes the balance and preserves the last record without a new admission', async () => {
@@ -332,7 +327,7 @@ test('credit exhaustion refreshes the balance and preserves the last record with
     if (url.endsWith('/run')) {posts++; return response({code: 'credits_exhausted', error: 'Monthly credits are exhausted.'}, 402);}
     return response(remoteRecord('ready'));
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   await subject.executeWorkspace('run');
   assert.equal(posts, 1); assert.equal(reads, 3);
   assert.equal(subject.state.records[0].state, 'ready'); assert.equal(subject.state.attempt, null);
@@ -343,7 +338,7 @@ test('credit exhaustion refreshes the balance and preserves the last record with
 test('subscription authentication errors preserve selection and never echo the credential', async () => {
   const denied = intake({fetch: async (url: string) => url.endsWith('/subscription') ? response({error: 'Expired xent_s_secret'}, 401) : response(remoteCapabilities)});
   denied.state.records = [remoteRecord()]; denied.state.selected = 'remote-1';
-  await assert.rejects(() => denied.connectHosted('https://runtime.example', 'xent_s_secret'), error => !String(error).includes('xent_s_secret'));
+  await assert.rejects(() => denied.connectHosted('xent_s_secret'), error => !String(error).includes('xent_s_secret'));
   assert.equal(denied.state.remote, null); assert.equal(denied.state.selected, 'remote-1');
   let balanceReads = 0;
   const subject = intake({fetch: async (url: string) => {
@@ -352,7 +347,7 @@ test('subscription authentication errors preserve selection and never echo the c
     if (url.endsWith('/workspaces')) return response([remoteRecord('ready')]);
     return response({record: remoteRecord('passed'), callId: 'call-1'});
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_secret');
+  await subject.connectHosted('xent_s_secret');
   await subject.executeWorkspace('run');
   assert.equal(subject.state.records[0].state, 'passed', 'A balance refresh error cannot erase completed execution.');
   assert.equal(subject.element('#hosted-remaining-credits').textContent, 'Unavailable');
@@ -374,7 +369,7 @@ test('fresh preparation refreshes prices, preserves the selected model, and show
     posts++; body = JSON.parse(options.body); used = 250000;
     return response({callId: 'prepared', record: remoteRecord('ready'), charge: {amountMicroUsd: 250000, rateVersion: 'c'.repeat(64), period: '2026-10'}});
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   subject.element('#model').value = 'approved-model';
   await subject.executeWorkspace('prepare');
   assert.equal(capabilityReads, 2); assert.equal(subject.element('#model').value, 'approved-model');
@@ -404,7 +399,7 @@ test('a changed price is a definite rejection, refreshes the quote, and waits fo
     }
     return response(remoteRecord('ready'));
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test'); await subject.executeWorkspace('run');
+  await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
   assert.equal(posts, 1); assert.equal(subject.state.attempt, null); assert.equal(subject.state.records[0].state, 'ready');
   assert.equal(subject.element('#recover-request').hidden, true);
   assert.match(subject.element('#message').textContent, /Review the current price/);
@@ -425,7 +420,7 @@ test('known pre-admission 503 errors restore the record and allow explicit retry
       if (options.method === 'POST') {posts++; return response({code, error: 'No operation was admitted.'}, 503);}
       return response(remoteRecord('ready'));
     }});
-    await subject.connectHosted('https://runtime.example', 'xent_s_test'); await subject.executeWorkspace('run');
+    await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
     assert.equal(posts, 1, code); assert.equal(subject.state.attempt, null, code);
     assert.equal(subject.state.records[0].state, 'ready', code); assert.equal(subject.element('#recover-request').hidden, true, code);
     assert.equal(subject.element('#run-workspace').disabled, false, code);
@@ -444,7 +439,7 @@ test('recovery retains the original quote and charge while current prices change
     if (++runs === 1) throw new Error('Disconnected after admission');
     return response({callId: 'original-run', replayed: true, record: remoteRecord('passed'), charge: {amountMicroUsd: 100000, rateVersion: 'a'.repeat(64), period: '2026-10'}});
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test'); await subject.executeWorkspace('run');
+  await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
   subject.state.remote.capabilities.pricing.runRate = {amountMicroUsd: 200000, rateVersion: 'b'.repeat(64)};
   await subject.executeWorkspace('run', true);
   assert.equal(capabilityReads, 2, 'Recovery must not requote an admitted operation.');
@@ -463,7 +458,7 @@ test('manual Refresh updates tariffs and missing prices prevent a fresh admissio
     if (options.method === 'POST') posts++;
     return response(remoteRecord('ready'));
   }});
-  await subject.connectHosted('https://runtime.example', 'xent_s_test');
+  await subject.connectHosted('xent_s_test');
   hasRate = false; await subject.refreshRecords();
   assert.match(subject.element('#operation-credit-help').textContent, /Run: price unavailable/);
   await subject.executeWorkspace('run');
@@ -480,7 +475,7 @@ test('unknown server failures remain ambiguous and retain their original admissi
       if (url.endsWith('/workspaces')) return response([remoteRecord('ready')]);
       posts++; return response({...failure, error: 'Execution outcome is uncertain.'}, failure.status);
     }});
-    await subject.connectHosted('https://runtime.example', 'xent_s_test'); await subject.executeWorkspace('run');
+    await subject.connectHosted('xent_s_test'); await subject.executeWorkspace('run');
     assert.equal(posts, 1); assert.equal(subject.state.attempt.ambiguous, true);
     assert.equal(subject.state.attempt.body.creditRateVersion, 'a'.repeat(64));
     assert.equal(subject.element('#recover-request').hidden, false);
@@ -498,14 +493,14 @@ function clerkSession(subject: any, user = 'user-a', session = 'session-a') {
 }
 function clerkCapabilities() {return {...remoteCapabilities, authentication: {mode: 'clerk', publishableKey: browserClerkKey, issuer: 'https://accounts.example.test'}};}
 
-test('Clerk discovers the selected runtime anonymously, then requests the current session token for every remote request', async () => {
+test('Clerk discovers the configured platform anonymously, then requests the current session token for every remote request', async () => {
   const calls: any[] = [];
   const subject = intake({fetch: async (url: string, options: any) => {
     calls.push({url, options});
     return response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);
   }});
   const tokenCount = clerkSession(subject);
-  await subject.connectHosted('https://runtime.example', 'xent_s_ignored');
+  await subject.connectHosted('xent_s_ignored');
   assert.equal(calls[0].options.headers, undefined); assert.equal(calls[0].options.credentials, 'omit'); assert.equal(calls[0].options.redirect, 'error');
   assert.equal(tokenCount(), 3); assert.equal(subject.state.remote.token, undefined);
   assert.deepEqual(calls.slice(1).map(call => call.options.headers.authorization), ['Bearer session-token-1', 'Bearer session-token-2', 'Bearer session-token-3']);
@@ -515,16 +510,15 @@ test('Clerk discovers the selected runtime anonymously, then requests the curren
   assert.equal(subject.element('#hosted-user-button').hidden, false);
 });
 
-test('Clerk refuses mismatched discovery before sending a session token, and local requests stay anonymous', async () => {
+test('Clerk refuses mismatched discovery before sending a session token, and disconnected requests never fall back', async () => {
   for (const authentication of [{mode: 'operator-issued-bearer'}, {mode: 'clerk', publishableKey: 'another-key', issuer: 'https://accounts.example.test'}, {mode: 'clerk', publishableKey: browserClerkKey, issuer: 'https://another.example.test'}]) {
     const calls: any[] = [];
     const subject = intake({fetch: async (_url: string, options: any) => {calls.push(options); return response({...remoteCapabilities, authentication});}});
     const tokenCount = clerkSession(subject);
-    await assert.rejects(() => subject.connectHosted('https://runtime.example', ''), /does not use this page/);
+    await assert.rejects(() => subject.connectHosted(''), /does not use this page/);
     assert.equal(tokenCount(), 0); assert.equal(calls.length, 1); assert.equal(calls[0].headers, undefined);
-    subject.state.runtime = {csrf: 'local-csrf'};
-    await subject.apiRequest('/service-workspaces', 'GET', undefined, {}, null);
-    assert.equal(calls[1].headers.authorization, undefined); assert.equal(calls[1].headers['x-xentropy-csrf'], 'local-csrf'); assert.equal(tokenCount(), 0);
+    await assert.rejects(() => subject.apiRequest('/service-workspaces', 'GET', undefined, {}, null), /configured platform/);
+    assert.equal(calls.length, 1); assert.equal(tokenCount(), 0);
   }
 });
 
@@ -535,24 +529,142 @@ test('Clerk account changes discard pending workspace responses and clear tenant
     if (waiting) return new Promise(resolve => {finish = resolve;});
     return response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);
   }});
-  clerkSession(subject); await subject.connectHosted('https://runtime.example', ''); waiting = true;
+  clerkSession(subject); await subject.connectHosted(''); waiting = true;
   const pending = subject.refreshRecords();
   await new Promise(resolve => setImmediate(resolve));
   subject.state.clerk.user = {id: 'user-b'}; subject.state.clerk.session = {id: 'session-b'};
   subject.resetHostedSession();
   finish(response([{...remoteRecord(), id: 'old-user-secret-workspace'}]));
   await assert.rejects(() => pending, /session changed/);
-  assert.equal(subject.state.remote, null); assert.equal(subject.state.selected, null); assert.equal(subject.state.records.length, 0); assert.equal(subject.state.exported, null);
+  assert.equal(subject.state.remote, null); assert.equal(subject.state.selected, null); assert.equal(subject.state.records.length, 0); assert.equal(subject.state.inspectedFiles, null);
 });
 
 test('Clerk null tokens and unauthorized sessions disconnect without falling back to operator credentials', async () => {
   for (const expiry of ['null-token', 'unauthorized']) {
     let calls = 0, expired = false;
     const subject = intake({fetch: async (url: string) => {calls++; return expired ? response({error: 'Session expired'}, 401) : response(url.endsWith('/capabilities') ? clerkCapabilities() : url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);}});
-    clerkSession(subject); await subject.connectHosted('https://runtime.example', ''); const connectedCalls = calls; expired = true;
+    clerkSession(subject); await subject.connectHosted(''); const connectedCalls = calls; expired = true;
     if (expiry === 'null-token') subject.state.clerk.session.getToken = async () => null;
     await assert.rejects(() => subject.apiRequest('/subscription'));
     assert.equal(subject.state.remote, null); assert.equal(subject.state.records.length, 0);
     assert.equal(calls - connectedCalls, expiry === 'null-token' ? 0 : 1);
   }
+});
+
+
+test('file inspection uses the files route and preserves bytes and executable metadata', async () => {
+  const files = [{path: 'run.sh', content: 'echo ok', executable: true}, {path: 'native.cbor', content: 'AP+A', encoding: 'base64'}];
+  const calls: string[] = [];
+  const subject = intake({fetch: async (url: string) => {calls.push(url); return response({files});}});
+  subject.state.remote = {origin: subject.state.serviceOrigin, token: 'xent_s_test'};
+  subject.state.selected = 'remote-1';
+  await subject.inspectFiles();
+  assert.deepEqual(calls, ['https://runtime.example/v1/workspaces/remote-1/files']);
+  assert.equal(subject.state.inspectedFiles[0].executable, true);
+  assert.equal(subject.state.inspectedFiles[1].content, 'AP+A');
+  assert.throws(() => subject.remotePath('/service-workspaces/remote-1/export'), /Unsupported/);
+});
+
+test('allowlisted examples load as byte-preserving drafts without platform requests or spending', async () => {
+  for (const example of ['astronomy-checkout', 'order-fulfillment']) {
+    const calls: any[] = [];
+    const subject = intake({location: {href: `https://xentropy.tech/services?example=${example}`}, fetch: async (url: string, options: any) => {
+      calls.push({url, options});
+      return {ok: true, text: async () => JSON.stringify({...spec([{path: 'fixture.cbor', content: 'AP+A', encoding: 'base64'}]), command: ['node', 'test.js']})};
+    }});
+    await subject.loadExample();
+    assert.equal(calls.length, 1); assert.equal(calls[0].url, `/resources/demos/${example}.workspace.json`);
+    assert.equal(calls[0].options.redirect, 'error');
+    assert.equal(subject.state.files[0].content, 'AP+A');
+    assert.deepEqual(Array.from(subject.state.command), ['node', 'test.js']);
+    assert.match(subject.element('#message').textContent, /no credits have been spent/);
+    assert.equal(subject.state.records.length, 0);
+  }
+});
+
+test('unknown or invalid examples preserve the current draft', async () => {
+  let calls = 0;
+  const subject = intake({location: {href: 'https://xentropy.tech/services?example=../../private'}, fetch: async () => {calls++; throw new Error('Unexpected fetch');}});
+  subject.state.files = [encoded('keep.bin', 'AP+A')];
+  await subject.loadExample();
+  assert.equal(calls, 0); assert.equal(subject.state.files[0].path, 'keep.bin');
+  assert.match(subject.element('#message').textContent, /example is not available/);
+  const invalid = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment'}, fetch: async () => ({ok: true, text: async () => JSON.stringify({...spec([]), directory: '/private'})})});
+  invalid.state.files = [encoded('keep.bin', 'AP+A')];
+  await invalid.loadExample();
+  assert.equal(invalid.state.files[0].path, 'keep.bin');
+  assert.match(invalid.element('#message').textContent, /Local path references/);
+});
+
+
+test('example launches consume their URL and preserve edits made while loading', async () => {
+  let finish: (value: string) => void = () => {};
+  const pending = new Promise<string>(resolve => {finish = resolve;});
+  const urls: string[] = [];
+  const subject = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment&view=files#draft'}, history: {replaceState: (_state: unknown, _unused: string, url: string) => urls.push(url)}, fetch: async () => ({ok: true, text: () => pending})});
+  const loading = subject.loadExample();
+  subject.element('#workspace-name').value = 'My edited draft'; subject.saveDraft();
+  finish(JSON.stringify(spec([]))); await loading;
+  assert.deepEqual(urls, ['/services?view=files#draft']);
+  assert.equal(subject.element('#workspace-name').value, 'My edited draft');
+  assert.match(subject.element('#message').textContent, /your edits were kept/);
+});
+
+test('a Clerk account change aborts a pending connection and lets the new account connect', async () => {
+  let oldSignal: AbortSignal | undefined;
+  let notifyStalled: () => void = () => {};
+  const stalled = new Promise<void>(resolve => {notifyStalled = resolve;});
+  let firstSubscription = true;
+  const subject = intake({fetch: async (url: string, options: any) => {
+    if (url.endsWith('/capabilities')) return response(clerkCapabilities());
+    if (url.endsWith('/subscription') && firstSubscription) {
+      firstSubscription = false; oldSignal = options.signal; notifyStalled();
+      return new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('Aborted'))));
+    }
+    return response(url.endsWith('/subscription') ? remoteSubscription() : [remoteRecord()]);
+  }});
+  clerkSession(subject); subject.autoConnectHosted(); await stalled;
+  assert.equal(subject.state.connecting, true); assert.equal(subject.state.busy, true);
+  clerkSession(subject, 'user-b', 'session-b'); subject.resetHostedSession(); subject.autoConnectHosted();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(oldSignal?.aborted, true);
+  assert.equal(subject.state.connecting, false); assert.equal(subject.state.busy, false);
+  assert.equal(subject.state.remote.userId, 'user-b'); assert.equal(subject.state.records[0].id, 'remote-1');
+});
+
+
+test('example loading cannot mix its instructions with an in-flight file upload in either completion order', async () => {
+  for (const first of ['example', 'upload']) {
+    let finishExample: (value: string) => void = () => {}, finishRead: (value: ArrayBuffer) => void = () => {};
+    const exampleText = new Promise<string>(resolve => {finishExample = resolve;});
+    const fileBytes = new Promise<ArrayBuffer>(resolve => {finishRead = resolve;});
+    const subject = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment'}, fetch: async () => ({ok: true, text: () => exampleText})});
+    subject.element('#workspace-name').value = 'My draft'; subject.element('#workspace-instructions').value = 'My instructions';
+    subject.state.command = ['node', 'old-client.js']; subject.state.files = [encoded('old-client.js')];
+    const loading = subject.loadExample();
+    const uploading = subject.addFiles([{name: 'new-client.js', size: 1, arrayBuffer: () => fileBytes}]);
+    const example = JSON.stringify({name: 'Example', instructions: 'Example instructions', command: ['sh', 'run-example.sh'], files: [encoded('run-example.sh')]});
+    if (first === 'example') {finishExample(example); await loading; finishRead(Uint8Array.of(1).buffer); await uploading;}
+    else {finishRead(Uint8Array.of(1).buffer); await uploading; finishExample(example); await loading;}
+    assert.equal(subject.element('#workspace-name').value, 'My draft');
+    assert.equal(subject.element('#workspace-instructions').value, 'My instructions');
+    assert.deepEqual(Array.from(subject.state.command), ['node', 'old-client.js']);
+    assert.deepEqual(Array.from(subject.state.files, (entry: any) => entry.path), ['old-client.js', 'new-client.js']);
+  }
+});
+
+test('folder traversal protects the draft before its first asynchronous directory batch', async () => {
+  let finishExample: (value: string) => void = () => {}, finishBatch: (value: unknown[]) => void = () => {};
+  const exampleText = new Promise<string>(resolve => {finishExample = resolve;});
+  const subject = intake({location: {href: 'https://xentropy.tech/services?example=order-fulfillment'}, fetch: async () => ({ok: true, text: () => exampleText})});
+  subject.element('#workspace-name').value = 'My folder draft'; subject.state.files = [encoded('old-client.js')];
+  const loading = subject.loadExample();
+  let batches = 0;
+  const root = {name: 'service', isDirectory: true, isFile: false, createReader: () => ({readEntries: (resolve: (value: unknown[]) => void) => {if (batches++ === 0) finishBatch = resolve; else resolve([]);}})};
+  subject.wireDropZone();
+  const dropping = subject.element('#context-dropzone').ondrop(dropEvent([{kind: 'file', webkitGetAsEntry: () => root}]));
+  finishExample(JSON.stringify({name: 'Example', instructions: 'Example', files: [encoded('run-example.sh')]})); await loading;
+  finishBatch([droppedFile('new-client.js', [1])]); await dropping;
+  assert.equal(subject.element('#workspace-name').value, 'My folder draft');
+  assert.deepEqual(Array.from(subject.state.files, (entry: any) => entry.path), ['old-client.js', 'new-client.js']);
 });

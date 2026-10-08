@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import '../docs.css';
 
 const guides = [
-  { title: 'Run a real workflow with a simulated dependency', description: 'Two downloadable examples: gRPC checkout and durable order recovery. Run a baseline, prepare a replacement, and compare the results.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
+  { title: 'Run a real workflow with a simulated dependency', description: 'Open gRPC checkout or durable order recovery in the platform. Prepare a replacement, run the tests, and compare the results.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
   {
     title: 'Xentropy and Postman',
     description: 'Use the API requests and tests you already have with a prepared service dependency.',
@@ -68,7 +68,7 @@ export default function ResourcesPage() {
 
       <Card className="resource-docs-link">
         <CardContent>
-          <div><h2>Ready to set it up?</h2><p>Read the workspace, agent, and hosted execution documentation.</p></div>
+          <div><h2>Ready to build?</h2><p>Read the platform workspace, agent, and hosted execution documentation.</p></div>
           <Button asChild variant="outline"><a href="/docs">Open docs <ArrowRight aria-hidden="true" /></a></Button>
         </CardContent>
       </Card>

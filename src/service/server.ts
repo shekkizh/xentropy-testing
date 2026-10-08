@@ -2,7 +2,7 @@ import { clerkIssuer, createClerkServiceAuthenticator, type ClerkServiceAuthenti
 import Fastify, { type FastifyRequest } from 'fastify';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { runHostedServiceWorkspace, validateHostedServiceSpec, type HostedServiceWorkspaceOptions, type HostedServiceWorkspaceResult } from '../hosting/service-workspace.js';
-import type { ServiceWorkspaceSpec, ServiceRecord } from '../platform/service-workspaces.js';
+import type { ServiceWorkspaceFile, ServiceWorkspaceSpec, ServiceRecord } from '../platform/service-workspaces.js';
 import { CREDIT_CHARGE_POLICY, creditPricing, modelCreditTariffs, planCatalog, runCreditTariff, servicePlan } from './plans.js';
 import { HostedExecutionError } from '../hosting/errors.js';
 import { creditBalance, credentialHash, ServiceStore, type ServiceAccount, type ServiceCall, type ServiceData, type StoredServiceWorkspace } from './store.js';
@@ -210,7 +210,9 @@ export async function createService(options: ServiceOptions) {
   }
   app.get('/v1/workspaces', async request => Object.values(accountFor(request).workspaces).map(workspace => workspace.record));
   app.get<{ Params: { id: string } }>('/v1/workspaces/:id', async request => workspaceFor(accountFor(request), request.params.id).record);
-  app.get<{ Params: { id: string } }>('/v1/workspaces/:id/export', async request => workspaceFor(accountFor(request), request.params.id).spec);
+  app.get<{ Params: { id: string }; Reply: { files: ServiceWorkspaceFile[] } }>('/v1/workspaces/:id/files', async request => ({
+    files: workspaceFor(accountFor(request), request.params.id).spec.files,
+  }));
   app.post<{ Body: ServiceWorkspaceSpec }>('/v1/workspaces', { bodyLimit: WORKSPACE_BODY_BYTES }, async (request, reply) => {
     const record = await tracked(request, async ({ controller }) => {
       if (closing) throw new ServiceError(503, 'service_stopping', 'The service is stopping.');

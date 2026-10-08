@@ -34,14 +34,16 @@ and an outer evaluation agent do not answer this first value question.
 
 | Stage | Deliverable | Evidence and gate | Current status |
 | --- | --- | --- | --- |
-| 1. Use our own execution path | Existing hosted browser connection plus visible monthly credits; versioned operation prices and durable reservations; runnable own-platform workload | Deterministic checks verify account isolation, credit exhaustion/reset, replay, failure accounting, and actual local platform routes in the workload | Integration implemented; validation runs are recorded separately |
+| 1. Use our own execution path | Existing hosted browser connection plus visible monthly credits; versioned operation prices and durable reservations; runnable own-platform workload | Deterministic checks verify account isolation, credit exhaustion/reset, replay, failure accounting, and native platform behavior in the workload | Integration implemented; validation runs are recorded separately |
 | 2. Verify actual managed execution | Run the own-platform native workload through `/v1/workspaces` in a real Vercel Sandbox | Passing output, injected regression detected, confirmed cleanup, retained replay, and exactly one original credit charge in the saved report | Verified for the supplied-code own-platform workload on 2026-10-06; public runtime deployment and hosted preparation are separate |
 | 3. Test the missing-dependency wedge | One actual blocked workflow; prepare one replacement from instructions while preserving the consumer and independent tests | Same tests against replacement and a reference/real implementation; compare setup and correction effort with coding agent plus shell/CI | Pending selection of an actual development dependency |
 | 4. Verify independent reuse | Two or three teams bring their own blocked workflow and use the existing product | At least two return for a second change and identify a concrete paid pilot budget or commitment | Pending independent users; no customer evidence claimed |
 
-Stage 1's own-platform workload starts Xentropy's actual local platform inside a
-workspace and exercises its native management routes, authorization boundaries,
-original binary client, and an injected failing fixture. It is a supplied-code
+The recorded Stage 1 workload started the then-current internal platform inside
+a workspace and exercised its native management routes, authorization boundaries,
+original binary client, and an injected failing fixture. Those historical local
+management routes are now retired from the customer surface; the recorded
+evidence remains unchanged. It is a supplied-code
 workload, not proof that an unavailable external dependency has been simulated
 faithfully. It performs no model inference.
 

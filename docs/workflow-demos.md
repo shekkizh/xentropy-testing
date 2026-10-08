@@ -1,88 +1,71 @@
-# Run real workflows with replacement services
+# Build and test a replacement service
 
-These examples use separate processes and native network protocols. You can run
-the supplied implementation first, then ask Xentropy to prepare a replacement and
-execute the same workflow checks. They are bounded examples, not complete cloud
-applications or a claim of full protocol compatibility.
-
-Choose one:
+These examples run separate processes over native network protocols. Open a
+starter on Xentropy, prepare its missing dependency, and execute the supplied
+workflow checks. They are bounded tutorials, not complete cloud applications or
+a claim of full protocol compatibility. Their clients and tests are visible.
 
 | Example | Workflow | Missing dependency | What the checks establish |
 | --- | --- | --- | --- |
-| [Astronomy checkout](#astronomy-checkout) | Cart, quote, charge, shipment, order completion | gRPC payment service | Correct success and failure propagation across service calls |
-| [Order fulfillment](#order-fulfillment) | Publish, consume, commit, acknowledge, recover | Stateful Streams service over RESP2 | Pending-job recovery and application-level deduplication |
+| [Astronomy checkout](/services?example=astronomy-checkout) | Cart, quote, charge, shipment, order completion | gRPC payment service | Success and failure propagation across service calls |
+| [Order fulfillment](/services?example=order-fulfillment) | Publish, consume, commit, acknowledge, recover | Stateful Streams service over RESP2 | Pending-job recovery and application-level deduplication |
 
-The example ZIP contains a supplied runnable implementation. The preparation
-workspace JSON omits that implementation so the agent must create it. Tests and
-clients remain included: this is a transparent tutorial, not a held-out benchmark.
+## Open an example on Xentropy
 
-## What you need
+1. Choose an example above. It loads instructions, source files, and the launch
+   command as a browser draft. The missing dependency is excluded from the files.
+2. Review the draft and sign in to the configured platform.
+3. Create the workspace, choose an advertised model, and review the credits
+   before preparing the missing dependency.
+4. Inspect the generated files. The implementation should preserve the supplied
+   client and tests.
+5. Run the workspace and inspect its execution result, output, and assertions.
+   Preparation completion is separate from a passing run.
+6. Refine the instructions when behavior differs and test again. Use assertions
+   for both successful behavior and failure propagation.
 
-Install Node.js 24, npm, and a POSIX shell (macOS, Linux, or WSL).
-Astronomy checkout downloads pinned npm dependencies. Order fulfillment uses
-standard libraries. No cloud account is required to run the supplied examples.
+Loading a starter never creates a workspace, prepares code, runs tests, or spends
+credits. The browser accepts only the two known example IDs and fetches their
+starter data from `/resources/demos/<id>.workspace.json`; there is no user JSON
+import flow. Each admitted Prepare or Run consumes its quoted credits, including
+failed attempts. Inspect retained files and results on the platform.
 
-For local Xentropy preparation, install the repository dependencies, sign in to
-Codex, and start the platform:
-
-```sh
-npm ci
-npx codex login
-npm start
-```
-
-Open `http://127.0.0.1:4317/services`. Local preparation uses your Codex login.
-Hosted preparation can use Eve and `zai/glm-5.3-flash` through the operator's AI
-Gateway configuration. That model choice belongs to the runtime, not these files.
+The public static site currently has no configured persistent execution backend.
+The deployment must supply a [platform endpoint and authentication](/docs/hosting)
+before the steps that create or execute a workspace are available. Recorded
+reports and the introductory browser simulation remain accessible meanwhile.
 
 ## Astronomy checkout
 
-[Download the complete example](/resources/demos/astronomy-checkout.zip) ·
-[Download the preparation workspace](/resources/demos/astronomy-checkout.workspace.json)
+[Open astronomy checkout](/services?example=astronomy-checkout)
 
 This is an authored checkout slice using pinned OpenTelemetry Astronomy Shop
-Protocol Buffers interfaces. It is not the full Astronomy Shop deployment. Read
-`upstream/NOTICE.md` in the download for the upstream version and reused files.
-Payment and shipping represent test operations; no money moves or parcels ship.
-
-The workflow is:
+Protocol Buffers interfaces, not the full Astronomy Shop deployment. The starter
+includes `upstream/NOTICE.md` identifying the upstream version and reused files.
+Payment and shipping are test operations; no money moves or parcels ship.
 
 ```text
 Cart and catalog → Shipping quote → Payment charge → Shipment → Order completion
 ```
 
-Extract the ZIP, enter its directory and run:
+The starter omits the payment implementation. Its instructions ask the agent to
+create `candidate/server.mjs`, and the platform launch command is
+`sh run.sh candidate/server.mjs`. The runner installs pinned dependencies, starts
+services in the sandbox, invokes native gRPC clients, checks outcomes, and shuts
+down its child processes. An assertion failure exits nonzero.
 
-```sh
-sh run.sh
-```
-
-The runner starts the services on loopback, invokes the native gRPC clients,
-checks workflow outcomes, and shuts down its child processes. A passing process
-exits zero; an assertion failure exits nonzero. Read the emitted evidence for the
-actual scenarios and counts; the browser gallery does not execute this code.
-
-To prepare your own payment replacement, follow the included `instructions.md`.
-Use the preparation workspace, which excludes the supplied payment implementation.
-The launch command is:
-
-```sh
-sh run.sh candidate/server.mjs
-```
-
-Inspect both the happy path and failures. A payment rejection must prevent
-shipment and completed-order state. An earlier quote failure must prevent the
-payment call. A transport failure must be reported, rather than becoming a
-successful response. Inspect the included tests for the precise supported cases.
+Inspect both happy paths and failures. A payment rejection must prevent shipment
+and completed-order state. An earlier quote failure must prevent the payment
+call. A transport failure must be reported. The included tests define the exact
+supported cases.
 
 ## Order fulfillment
 
-[Download the complete example](/resources/demos/order-fulfillment.zip) ·
-[Download the preparation workspace](/resources/demos/order-fulfillment.workspace.json)
+[Open order fulfillment](/services?example=order-fulfillment)
 
-This example is an authored fulfillment application using a bounded subset of the
-[Valkey Streams protocol](https://valkey.io/topics/streams-intro/). It has separate
-queue and worker processes and durable local application state.
+This authored fulfillment application uses a bounded subset of the
+[Valkey Streams protocol](https://valkey.io/topics/streams-intro/). It runs queue
+and worker processes with durable application state inside the workspace.
 
 ```text
 Publish order → Read consumer-group job → Commit inventory + receipt → Acknowledge
@@ -90,111 +73,57 @@ Publish order → Read consumer-group job → Commit inventory + receipt → Ack
                       Reclaim pending job → Resume or detect prior commit
 ```
 
-Extract the ZIP, enter its directory and run:
+The starter omits the queue simulator and asks the agent to implement
+`dependency.mjs`. The platform launch command is `sh run.sh candidate`.
+The application prevents duplicate inventory changes by committing its order
+receipt and inventory change atomically before acknowledging the message.
 
-```sh
-sh run.sh
-```
+Checks cover interruptions around the application commit, pending-job recovery,
+and durable state across restarts. A passing tutorial does not establish full
+Valkey compatibility or production reliability. Each platform operation runs in
+a fresh VM, so its command recreates the required runtime environment.
 
-The supplied queue simulator implements only the commands needed by this
-workflow. Its scope is documented in the download. The application—not the
-queue—prevents duplicate inventory changes by committing its order receipt and
-inventory change atomically before acknowledging the message.
+## Inspect recorded evidence
 
-The preparation workspace omits the queue simulator. Ask Xentropy to implement
-`dependency.mjs` using `instructions.md`, then run:
+The runners print machine-readable results and write evidence into the workspace.
+Inspect scenario status and resulting application state, not only transport status.
+A supplied baseline passing is distinct from a generated candidate passing.
+A recorded sandbox run does not establish a permanently deployed backend.
 
-```sh
-sh run.sh candidate
-```
-
-The checks cover interruptions around the application commit, pending-job recovery,
-and durable state across restarts. Read the README for comparing the same client
-with an actual Valkey server. A demo passing does not establish complete Valkey
-compatibility or production reliability.
-
-## Prepare and run in Xentropy
-
-### Local workspace
-
-1. Download the preparation workspace JSON, then unpack it into a fresh folder:
-
-   ```sh
-   node scripts/unpack-demo.mjs /absolute/path/to/example.workspace.json /absolute/path/to/new-folder
-   ```
-
-   Run this command from the Xentropy repository. The destination must not exist;
-   the unpacker validates the paths before writing any files.
-2. In the local platform, enter that folder as **Working directory**. Copy the
-   contents of `instructions.md` into **Instructions** and give the workspace a name.
-3. Under **Use an existing launch command**, enter the command from the downloaded
-   JSON, one argument per line. The commands are also shown above.
-4. Create the workspace and select **Prepare with Codex**. Review what the agent
-   wrote. It should implement the missing dependency and keep the client and
-   checks unchanged.
-5. Select **Run workspace**. Preparation completion is not a test pass: inspect
-   the separate run result, process output, and evidence file.
-6. Introduce a deliberate regression in the generated dependency, then rerun.
-   For example, accept a rejected payment or forget pending entries on restart.
-   The relevant assertion should fail. Restore the implementation afterwards.
-
-### Hosted workspace
-
-The public website currently has no default execution backend. To use remote
-execution, an operator must deploy the [hosted runtime](/docs/hosting) and configure
-its URL and matching Clerk instance. The downloadable examples are usable locally
-while that deployment is pending.
-
-1. Open `/services`, sign in, and connect to the configured runtime.
-2. Choose **Import draft** and select the preparation workspace JSON. It already
-   contains the instructions, source files and candidate launch command.
-3. Create the workspace. Choose an advertised model and prepare it.
-4. Inspect the generated files, then run the workspace. Each hosted operation
-   uses a fresh sandbox, so dependencies must be installed by the launch command.
-5. Export the prepared workspace and keep the actual run output. Hosted operations
-   consume the credits shown before admission.
-
-## Inspect the evidence
-
-The runners print machine-readable results and write local evidence. Inspect the
-scenario status and resulting application state, not only an HTTP/gRPC status.
-A bundled implementation passing is distinct from an agent-generated candidate
-passing. Likewise, a recorded hosted run is not a permanently deployed backend.
-
-The checkout demo includes a [recorded Eve run](/resources/evidence/workflow-demos/astronomy-checkout/report.json),
-a [prepared workspace](/resources/evidence/workflow-demos/astronomy-checkout/prepared.workspace.json),
+The checkout example includes a
+[recorded Eve report](/resources/evidence/workflow-demos/astronomy-checkout/report.json)
 and a [viewer trace](/resources/evidence/workflow-demos/astronomy-checkout/viewer.jsonl).
-Eve used `zai/glm-5.3-flash`; the generated payment service passed 66 workflow
-assertions across 11 scenarios in a fresh Vercel Sandbox. The full baseline's
-71 assertions include five additional upstream-oracle checks, which are excluded
-from the preparation workspace. Input hashes were checked before and after the
-hosted run. This is one observed run, not an aggregate model reliability score.
+Eve used `zai/glm-5.3-flash`; its generated payment service passed 66 workflow
+assertions across 11 scenarios in a fresh Vercel Sandbox. The internal baseline's
+71 assertions include five additional upstream-oracle checks excluded from the
+starter. Input hashes were checked before and after the hosted run. This is one
+observed run, not an aggregate model reliability score.
 
-To replay that generated workspace locally, download the prepared JSON, unpack it
-with `scripts/unpack-demo.mjs`, and run `sh run.sh candidate/server.mjs` in the new
-folder. It needs no model key: it reruns the already-generated implementation.
+The Node-only order example has a
+[recorded Eve report](/resources/evidence/workflow-demos/order-fulfillment/report.json)
+and a [viewer trace](/resources/evidence/workflow-demos/order-fulfillment/viewer.jsonl).
+Its generated queue passed all 24 assertions in a fresh sandbox, with supplied
+files unchanged before and after execution. An earlier Python attempt could not
+start in the Node-only sandbox; that environment mismatch led to the portable
+Node revision. These are recorded outcomes from particular attempts.
 
-The Node-only order example also has a [recorded Eve run](/resources/evidence/workflow-demos/order-fulfillment/report.json),
-[prepared workspace](/resources/evidence/workflow-demos/order-fulfillment/prepared.workspace.json),
-and [viewer trace](/resources/evidence/workflow-demos/order-fulfillment/viewer.jsonl).
-Its generated queue passed all 24 assertions in a fresh sandbox, with the supplied
-files unchanged before and after execution. Replay its prepared workspace with
-`sh run.sh candidate`. An earlier Python attempt could not start in the Node-only
-sandbox; that environment mismatch led to the portable Node revision. These are
-recorded outcomes from specific attempts, not a guarantee that every preparation
-will pass.
-
-For Eve preparation, the runtime operator can enable `XENTROPY_EVE_TRACE_DIRECTORY`.
-The adapter retains sanitized viewer traces and conversion metadata. Load a viewer
-trace into the [agent trace viewer](https://shekkizh.com/tools/agent-trace).
-Application workflow evidence and the agent's preparation trace explain different
-parts of the result; keep both with the exported workspace.
+Operator-enabled Eve traces explain preparation, while application evidence
+explains workflow behavior. Open a viewer trace in the
+[agent trace viewer](https://shekkizh.com/tools/agent-trace). Private preparation
+traces are retained by the operator; uploading a trace publicly is never automatic.
 
 ## Apply this to your application
 
-Keep your real client and tests. Replace the example service specification with
-instructions for one unavailable dependency, including its protocol, state
-transitions, error conditions and restart behavior. Start with the subset your
-workflow uses. Add an assertion for each behavior you rely on, and compare against
-the original service when available. Expand the supported surface only after the
-existing cases pass.
+Keep your real client and tests. Upload instructions for one unavailable
+dependency, including protocol, state transitions, error conditions, and restart
+behavior. Begin with the subset your workflow uses. Add an assertion for each
+behavior you rely on, and compare against the original service when available.
+Expand the supported surface after the existing cases pass.
+
+## Contributor verification
+
+The repository retains executable baselines under `demos/` for `npm run test:demos`.
+These internal fixtures support regression testing and upstream comparisons.
+Recorded evidence under `docs/evidence/` remains immutable. Customer examples
+open platform drafts; the public site does not package baseline ZIPs or prepared
+workspace downloads for execution elsewhere.

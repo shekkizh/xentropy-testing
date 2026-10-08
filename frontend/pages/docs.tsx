@@ -68,7 +68,7 @@ export default function DocsPage({ slug }: { slug?: string }) {
             <header className="reading-page-heading">
               <Badge variant="secondary"><BookOpen aria-hidden="true" size={13} /> Documentation</Badge>
               <h1>Build and run your workspace.</h1>
-              <p>Set up a local runtime, connect your agent, or run native tests in a hosted sandbox.</p>
+              <p>Build a workspace, connect your agent, and run native tests on Xentropy.</p>
             </header>
             <section className="docs-index-grid" aria-label="Documentation guides">
               {entries.map(([key, entry]) => (

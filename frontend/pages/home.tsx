@@ -10,7 +10,7 @@ export default function HomePage() {
       <div className="hero-message">
         <Badge variant="secondary" className="eyebrow-badge"><span className="accent-dot" /> BUILT FOR THE WHOLE WORKFLOW</Badge>
         <h1 id="home-title">Missing a service?<br /><span>Keep testing.</span></h1>
-        <p>Turn your instructions and files into a runnable service. Test your workflow before every dependency is ready.</p>
+        <p>Build and test service dependencies on the Xentropy platform. Turn your instructions and files into runnable services for your workflow.</p>
         <div className="hero-actions"><Button asChild size="lg"><a href="/demo"><Play size={15} fill="currentColor" /> Try the demo</a></Button><Button asChild variant="outline" size="lg"><a href="/services">Open platform <ArrowUpRight size={16} /></a></Button></div>
         <span className="hero-caption">Explore a checkout example. No setup required.</span>
       </div>
@@ -31,13 +31,13 @@ export default function HomePage() {
         </div>
       </a>
     </section>
-    <section className="principles-strip" aria-label="How Xentropy fits your workflow"><div className="product-container"><span><FileText size={17} /> Your instructions & files</span><span><Code2 size={17} /> Your native clients</span><span><Terminal size={17} /> Local or hosted execution</span><span><Check size={17} /> Outcomes you can inspect</span></div></section>
+    <section className="principles-strip" aria-label="How Xentropy fits your workflow"><div className="product-container"><span><FileText size={17} /> Your instructions & files</span><span><Code2 size={17} /> Your native clients</span><span><Terminal size={17} /> Hosted execution</span><span><Check size={17} /> Outcomes you can inspect</span></div></section>
     <section className="product-container workflow-section" id="how-it-works" aria-labelledby="how-title">
       <div className="section-intro"><div><span className="small-label">LESS WAITING. MORE TESTING.</span><h2 id="how-title">Bring the rules.<br />Run the real client.</h2></div><p>Use the context you already have to fill a gap in your test environment.</p></div>
       <div className="how-grid">
         <Card><CardContent className="how-card"><span className="step-number">01</span><FileText size={24} /><h3>Describe the service</h3><p>Add behavior, specs, source, and fixtures. Keep files in their original formats.</p></CardContent></Card>
-        <Card><CardContent className="how-card"><span className="step-number">02</span><Code2 size={24} /><h3>Prepare runnable code</h3><p>A coding agent builds the service from your context. Review the files before running.</p></CardContent></Card>
-        <Card><CardContent className="how-card"><span className="step-number">03</span><Workflow size={24} /><h3>Test the outcome</h3><p>Run your existing client or tests. Inspect the output and see where the flow breaks.</p></CardContent></Card>
+        <Card><CardContent className="how-card"><span className="step-number">02</span><Code2 size={24} /><h3>Prepare runnable code</h3><p>A coding agent builds the service from your context. Inspect the generated files in your platform workspace.</p></CardContent></Card>
+        <Card><CardContent className="how-card"><span className="step-number">03</span><Workflow size={24} /><h3>Test the outcome</h3><p>Run your existing client or tests in a hosted sandbox. Inspect the output and see where the flow breaks.</p></CardContent></Card>
       </div>
     </section>
     <section className="product-container example-section" aria-labelledby="example-title"><div className="example-copy"><Badge variant="secondary">INTERACTIVE EXAMPLE</Badge><h2 id="example-title">A valid response is only<br />part of the story.</h2><p>What happens when stock runs out? Or shipping goes offline? Try all three paths and follow the result through checkout.</p><Button asChild variant="outline"><a href="/demo">Explore the checkout demo <ArrowRight size={15} /></a></Button></div><div className="example-cases"><div><CheckCircle2 size={18} className="success-text" /><span><strong>Happy path</strong><small>Stock reserved. Order confirmed.</small></span><Badge variant="secondary">201</Badge></div><div><Layers3 size={18} /><span><strong>Low inventory</strong><small>Stop before an order is created.</small></span><Badge variant="outline">409</Badge></div><div><Workflow size={18} /><span><strong>Shipping unavailable</strong><small>Keep inventory unchanged.</small></span><Badge variant="outline">503</Badge></div></div></section>

@@ -1,114 +1,162 @@
 import { test, expect } from '@playwright/test';
-import { mkdtemp, writeFile, rm, realpath } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { capabilities, configurePlatform, connectOperator, operatorToken, platformOrigin, rateVersion, subscription } from './fixtures.js';
 
-test('local setup references original files, runs native tests in place, and exports paths only', async ({ page }) => {
-  const source = await realpath(await mkdtemp(join(tmpdir(), 'xentropy-browser-original-')));
-  try {
-  const errors: string[] = [];
+test('a missing platform endpoint leaves an editable draft and never attempts local execution', async ({ page }) => {
+  await configurePlatform(page, '');
+  const apiRequests: string[] = [], errors: string[] = [];
+  page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url()); });
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Describe it. Attach it. Test it.' })).toBeVisible();
-  await expect(page.locator('#runtime-state')).toHaveText('Connected to local runtime');
-  await expect(page.getByRole('link', { name: /builder/i })).toHaveCount(0);
-  await page.getByLabel('Name', { exact: true }).fill('Existing native client');
-  await page.getByLabel('What should this workspace do?').fill('Run the supplied client with its native binary payload.');
-  await expect(page.locator('#remote-intake')).toBeHidden();
-  await page.getByLabel('Working directory', {exact:true}).fill(source);
-  await writeFile(join(source, 'request.cbor'), Buffer.from([0xa1,0x61,0x78,0x01]));
-  await writeFile(join(source, 'client.mjs'), `import http from 'node:http';
-import {readFileSync} from 'node:fs';
-import assert from 'node:assert/strict';
-const bytes = readFileSync('request.cbor');
-const server = http.createServer(async (req,res) => {
-  assert.equal(req.method, 'PUT'); assert.equal(req.url, '/rpc?native=1');
-  assert.equal(req.headers['content-type'], 'application/cbor');
-  const chunks=[]; for await (const chunk of req) chunks.push(chunk);
-  assert.deepEqual(Buffer.concat(chunks), bytes);
-  res.writeHead(200, {'content-type':'application/cbor'}); res.end(bytes);
-});
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-try {
- const result = await fetch('http://127.0.0.1:'+server.address().port+'/rpc?native=1', {method:'PUT', headers:{'content-type':'application/cbor'}, body:bytes});
- assert.equal(result.status,200); assert.deepEqual(Buffer.from(await result.arrayBuffer()),bytes);
- console.log('Native PUT and CBOR assertions passed');
-} finally { await new Promise(resolve => server.close(resolve)); }`);
-  await page.getByText('Use an existing launch command', { exact: true }).click();
-  await page.getByLabel('Command, one argument per line').fill('node\nclient.mjs');
-  await page.getByRole('button', { name: 'Create workspace', exact: true }).click();
-  await expect(page.locator('#record-state')).toHaveText('draft');
-  await writeFile(join(source, 'request.cbor'), Buffer.from([0,255,128]));
-  await page.getByRole('button', { name: 'Run workspace', exact: true }).click();
-  await expect(page.locator('#record-state')).toHaveText('passed', { timeout: 15_000 });
-  await expect(page.getByLabel('Workspace output')).toContainText('Native PUT and CBOR assertions passed');
-  await page.getByRole('button', { name: 'Inspect workspace' }).click();
-  await expect(page.locator('#generated-files')).toBeVisible();
-  await expect(page.locator('#file-preview')).toContainText(source);
-  await expect(page.locator('#download-file')).toBeHidden();
-  const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export workspace' }).click();
-  const download = await downloading;
-  const stream = await download.createReadStream();
-  const chunks: Buffer[] = []; for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
-  const exported = JSON.parse(Buffer.concat(chunks).toString());
-  expect(exported.directory).toBe(source); expect(exported.files).toBeUndefined();
-  await page.reload();
-  await expect(page.locator('#saved-workspaces')).toContainText('Existing native client');
-  expect(errors).toEqual([]);
-  await page.screenshot({ path: 'artifacts/platform-desktop.png', fullPage: true });
-  } finally { await rm(source, {recursive:true, force:true}); }
-});
-
-test('mobile local path drop never uploads bytes and explains hidden browser paths', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/services');
-  await expect(page.locator('#local-intake')).toBeVisible();
-  await page.locator('#local-paths').evaluate(element => {
-    const data = new DataTransfer();
-    data.items.add(new File([Uint8Array.from([0, 255, 128])], 'native.cbor', { type: 'application/cbor' }));
-    element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
-  });
-  await expect(page.getByRole('status')).toContainText('no file bytes were read');
-  await page.locator('#local-paths').evaluate(element => {
-    const data = new DataTransfer(); data.setData('text/uri-list', 'file:///original/spec.pdf');
-    element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
-  });
-  await expect(page.locator('#local-paths')).toHaveValue('/original/spec.pdf');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: 'artifacts/platform-mobile.png', fullPage: true });
+  await expect(page.locator('#runtime-state')).toContainText(/unavailable/i);
+  await page.getByLabel('Name', { exact: true }).fill('A browser draft');
+  await page.getByLabel('What should this workspace do?').fill('Build an API from the attached examples.');
+  await page.locator('#context-files').setInputFiles({ name: 'request.cbor', mimeType: 'application/cbor', buffer: Buffer.from([0, 255, 128]) });
+  await expect(page.locator('#context-list')).toContainText('request.cbor');
+  await expect(page.getByRole('button', { name: 'Create workspace', exact: true })).toBeDisabled();
+  await expect(page.locator('#hosted-origin, #local-intake, #local-directory, #local-paths, #export-draft, #import-draft, #draft-file, #export-workspace')).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-runtime', 'local');
+  await page.reload();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('A browser draft');
+  await expect(page.locator('#context-list')).toContainText('request.cbor');
+  expect(apiRequests).toEqual([]); expect(errors).toEqual([]);
 });
 
-test('remote connection accepts native file drops and uploads bytes without local path metadata', async ({ page }) => {
-  let body: any;
-  await page.route('https://runtime.example/**', async route => {
-    const path = new URL(route.request().url()).pathname;
-    let result: unknown = [];
-    if (path === '/v1/capabilities') result = {serviceWorkspaces:{available:true,prepareAvailable:false,seconds:240},models:[]};
-    if (path === '/v1/subscription') result = {plan:{id:'free',monthlyPriceUsd:0},credits:{unit:'micro-USD',includedMicroUsd:5000000,usedMicroUsd:0,remainingMicroUsd:5000000,resetsAt:'2026-11-01T00:00:00Z',rollover:false}};
-    if (route.request().method() === 'POST') {
-      body = route.request().postDataJSON();
-      result = {id:'remote-1',name:body.name,instructions:body.instructions,command:['sh','run.sh'],state:'draft',output:''};
-    }
-    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
+  test(`${viewport.name} platform uploads native bytes, runs, and inspects generated files`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await configurePlatform(page);
+    const errors: string[] = [], requests: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let body: any, runKey: string | undefined, usedMicroUsd = 0;
+    let record: any;
+    const files = [{ path: 'request.cbor', encoding: 'base64', content: 'AP+A' }, { path: 'run.sh', encoding: 'utf8', content: '#!/bin/sh\necho Native assertions passed\n', executable: true }];
+    await page.route(`${platformOrigin}/**`, async route => {
+      const request = route.request(), path = new URL(request.url()).pathname;
+      requests.push(path);
+      expect(request.headers().authorization).toBe(`Bearer ${operatorToken}`);
+      let result: unknown;
+      if (path === '/v1/capabilities') result = capabilities;
+      else if (path === '/v1/subscription') result = subscription(usedMicroUsd);
+      else if (path === '/v1/workspaces' && request.method() === 'GET') result = record ? [record] : [];
+      else if (path === '/v1/workspaces' && request.method() === 'POST') {
+        body = request.postDataJSON(); record = { id: 'native-workspace', name: body.name, instructions: body.instructions, command: body.command, state: 'draft', output: '' }; result = record;
+      } else if (path === '/v1/workspaces/native-workspace/run') {
+        runKey = request.headers()['idempotency-key']; usedMicroUsd = 1234;
+        expect(request.postDataJSON()).toEqual({ creditRateVersion: rateVersion });
+        record = { ...record, state: 'passed', output: 'Native assertions passed' };
+        result = { callId: 'native-run', record, charge: { amountMicroUsd: 1234, rateVersion, period: '2026-10' }, hosting: { cleanup: 'stopped' } };
+      } else if (path === '/v1/workspaces/native-workspace/files') result = { files };
+      else if (path === '/v1/workspaces/native-workspace') result = record;
+      else throw new Error(`Unexpected platform request: ${path}`);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
+    });
+    await page.goto('/services');
+    await connectOperator(page);
+    await page.getByLabel('Name', { exact: true }).fill('Original bytes');
+    await page.getByLabel('What should this workspace do?').fill('Use the attached binary format.');
+    await page.locator('#context-dropzone').evaluate(element => {
+      const data = new DataTransfer(); data.items.add(new File([Uint8Array.from([0, 255, 128])], 'request.cbor', { type: 'application/cbor' }));
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+    });
+    await expect(page.locator('#context-list')).toContainText('request.cbor');
+    await page.getByText('Use an existing launch command', { exact: true }).click();
+    await page.getByLabel('Command, one argument per line').fill('sh\nrun.sh');
+    await page.getByRole('button', { name: 'Create workspace', exact: true }).click();
+    await expect(page.locator('#record-state')).toHaveText('draft');
+    expect(body.directory).toBeUndefined(); expect(body.paths).toBeUndefined();
+    expect(body.files[0]).toMatchObject({ path: 'request.cbor', encoding: 'base64', content: 'AP+A' });
+    await page.getByRole('button', { name: 'Run workspace', exact: true }).click();
+    await expect(page.locator('#record-state')).toHaveText('passed');
+    await expect(page.getByLabel('Workspace output')).toContainText('Native assertions passed');
+    await expect(page.locator('#hosted-remaining-credits')).toHaveText('$4.998766');
+    expect(runKey).toBeTruthy();
+    await page.getByRole('button', { name: 'Inspect workspace' }).click();
+    await expect(page.locator('#generated-files')).toBeVisible();
+    await expect(page.locator('#generated-file-select')).toContainText('request.cbor');
+    await page.locator('#generated-file-select').selectOption('run.sh');
+    await expect(page.locator('#file-preview')).toContainText('Native assertions passed');
+    await page.locator('#generated-file-select').selectOption('request.cbor');
+    const downloading = page.waitForEvent('download');
+    await page.locator('#download-file').click();
+    const stream = await (await downloading).createReadStream();
+    const chunks: Buffer[] = []; for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks)).toEqual(Buffer.from([0, 255, 128]));
+    expect(requests.some(path => path.endsWith('/export') || path.startsWith('/api/'))).toBe(false);
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(operatorToken);
+    expect(await page.locator('body').innerText()).not.toContain(operatorToken);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+    await page.screenshot({ path: `output/playwright/platform-${viewport.name}.png`, fullPage: true });
   });
-  await page.goto('/');
-  await page.getByLabel('Working directory', {exact:true}).fill('/local/path-never-uploaded');
-  await page.getByText('Connect hosted runtime', {exact:true}).click();
-  await page.getByLabel('Runtime origin', {exact:true}).fill('https://runtime.example');
-  await page.getByLabel('Service credential', {exact:true}).fill('xent_s_browser-test');
-  await page.getByRole('button', {name:'Connect',exact:true}).click();
-  await expect(page.locator('#remote-intake')).toBeVisible();
-  await expect(page.locator('#local-intake')).toBeHidden();
-  await page.getByLabel('Name', {exact:true}).fill('Original bytes');
-  await page.getByLabel('What should this workspace do?').fill('Use the attached binary format.');
-  await page.locator('#context-dropzone').evaluate(element => {
-    const data = new DataTransfer(); data.items.add(new File([Uint8Array.from([0,255,128])], 'slides.key'));
-    element.dispatchEvent(new DragEvent('drop', {bubbles:true,cancelable:true,dataTransfer:data}));
+}
+
+test('an uncertain run recovers using the same admission key without another charge', async ({ page }) => {
+  await configurePlatform(page);
+  const record = { id: 'recovery-workspace', name: 'Recover a native client run', instructions: 'Keep its original result.', command: ['sh', 'run.sh'], state: 'ready', output: '' };
+  const requests: { key: string | undefined; body: unknown }[] = [];
+  let usedMicroUsd = 0;
+  await page.route(`${platformOrigin}/**`, async route => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    let result: unknown;
+    if (path === '/v1/capabilities') result = capabilities;
+    else if (path === '/v1/subscription') result = subscription(usedMicroUsd);
+    else if (path === '/v1/workspaces') result = [record];
+    else if (path === '/v1/workspaces/recovery-workspace') result = record;
+    else if (path.endsWith('/run')) {
+      requests.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() });
+      usedMicroUsd = 1234;
+      if (requests.length === 1) { await route.abort('failed'); return; }
+      record.state = 'passed'; record.output = 'Recovered original result';
+      result = { callId: 'original-run', replayed: true, record, charge: { amountMicroUsd: 1234, rateVersion, period: '2026-10' } };
+    } else throw new Error(`Unexpected platform request: ${path}`);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) });
   });
-  await expect(page.locator('#context-list')).toContainText('slides.key');
-  await page.getByRole('button', {name:'Create workspace',exact:true}).click();
-  await expect(page.locator('#record-state')).toHaveText('draft');
-  expect(body.directory).toBeUndefined(); expect(body.paths).toBeUndefined();
-  expect(body.files[0]).toMatchObject({path:'slides.key',encoding:'base64',content:'AP+A'});
+  await page.goto('/services'); await connectOperator(page);
+  await page.getByRole('button', { name: 'Run workspace', exact: true }).click();
+  await expect(page.locator('#recover-request')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run workspace', exact: true })).toBeDisabled();
+  await page.locator('#recover-request').click();
+  await expect(page.locator('#record-state')).toHaveText('passed');
+  await expect(page.locator('#record-output')).toHaveText('Recovered original result');
+  await expect(page.locator('#record-hosting')).toContainText('Replayed result');
+  await expect(page.locator('#hosted-remaining-credits')).toHaveText('$4.998766');
+  await expect(page.locator('#recover-request')).toBeHidden();
+  expect(requests).toHaveLength(2); expect(requests[0].key).toBeTruthy(); expect(requests[1]).toEqual(requests[0]);
+});
+
+for (const example of ['astronomy-checkout', 'order-fulfillment']) {
+  test(`${example} opens as a reviewable draft and preserves later edits across reloads`, async ({ page }) => {
+    await configurePlatform(page, '');
+    const requests: string[] = [], mutations: string[] = [];
+    page.on('request', request => {
+      requests.push(new URL(request.url()).pathname);
+      if (!['GET', 'HEAD'].includes(request.method())) mutations.push(request.url());
+    });
+    await page.goto(`/services?example=${example}`);
+    await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue('');
+    await expect(page.locator('#context-list')).toContainText('run.sh');
+    await expect(page.getByLabel('Command, one argument per line')).toHaveValue(/run\.sh/);
+    await expect(page.getByRole('button', { name: 'Create workspace', exact: true })).toBeDisabled();
+    expect(requests).toContain(`/resources/demos/${example}.workspace.json`);
+    expect(new URL(page.url()).searchParams.has('example')).toBe(false);
+    await page.getByLabel('Name', { exact: true }).fill(`My edited ${example}`);
+    await page.getByLabel('What should this workspace do?').fill('Keep my changes to this example.');
+    await page.getByRole('button', { name: 'Remove run.sh', exact: true }).click();
+    await page.reload();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(`My edited ${example}`);
+    await expect(page.getByLabel('What should this workspace do?')).toHaveValue('Keep my changes to this example.');
+    await expect(page.getByRole('button', { name: 'Remove run.sh', exact: true })).toHaveCount(0);
+    expect(requests.filter(path => path === `/resources/demos/${example}.workspace.json`)).toHaveLength(1);
+    expect(mutations).toEqual([]);
+  });
+}
+
+test('unknown example values never become a fetch path', async ({ page }) => {
+  await configurePlatform(page, '');
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.goto('/services?example=..%2Fprivate');
+  await expect(page.locator('#message')).toContainText(/unknown|unavailable|not available/i);
+  expect(requests.some(url => new URL(url).pathname.startsWith('/resources/demos/'))).toBe(false);
+  await expect(page.locator('#context-list li')).toHaveCount(0);
 });

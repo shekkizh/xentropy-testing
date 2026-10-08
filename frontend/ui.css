@@ -46,6 +46,8 @@
 .site-navigation a:hover, .site-navigation a[aria-current="page"] { color: var(--header-foreground); }
 .site-navigation a[aria-current="page"]::after { position: absolute; bottom: 0; content: ''; height: 2px; background: var(--primary); width: 100%; }
 .site-header-actions { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.site-header-actions .site-auth-link { color: var(--header-foreground); text-decoration: none; font-size: 13px; font-weight: 500; white-space: nowrap; padding-block: 10px; }
+.site-header-actions .site-auth-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .site-header-actions .site-agent-link { color: var(--header-muted); text-decoration: none; font-size: 12px; white-space: nowrap; }
 .site-menu-button { display: none; border: 1px solid var(--header-border); background: transparent; color: var(--header-foreground); width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
 .site-menu-button svg { width: 18px; height: 18px; }

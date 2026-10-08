@@ -7,9 +7,11 @@ exchange their own requests and responses; Xentropy does not translate payloads.
 
 ## Start from instructions and files
 
-Open `/services`. The deployment supplies the platform endpoint; sign in to use
-your account. The public static site does not yet have a deployed execution
-backend, so execution remains unavailable until that endpoint is configured.
+Open `/services` and choose **Create account**, or **Sign in** if you already have
+an account. Account access stays above the workspace editor; the site header also
+provides **Sign in** and **Get started** links. Xentropy loads your workspaces
+automatically after authentication. The public static site does not yet have a
+deployed execution backend, so execution remains unavailable until that endpoint is configured.
 See [deployment status](hosting.md). There is no local execution fallback.
 
 1. Give the workspace a name and describe the behavior and test task. Include
@@ -55,8 +57,8 @@ or through its `files` API; there is no workspace JSON import/export handoff.
 
 ## Account and execution
 
-With Clerk configured, sign in or create an account and use the account menu to
-manage your profile or sign out. The browser obtains a current session token for
+With Clerk configured, use the account card above the editor to sign in or create
+an account. Once signed in, use its account menu to manage your profile or sign out. The browser obtains a current session token for
 each API request, verifies the service advertises the matching Clerk instance,
 and clears private account records when the signed-in user changes. Deployments
 without Clerk can accept an operator-issued account credential at the same fixed

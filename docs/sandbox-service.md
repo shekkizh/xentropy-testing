@@ -6,10 +6,12 @@ Start with one unavailable dependency and its existing consumer. Prepare the
 missing implementation, run the native tests, then check the same tests against
 the real service when available.
 
-The browser uses a single deployment-configured platform endpoint. Sign in or
-create an account with Clerk when configured; the account menu manages your
-profile and sign-out. The browser obtains a current session token for each
-management request using Clerk's SDK renewal and never saves it in a draft.
+The browser uses a single deployment-configured platform endpoint. The account
+card above the editor offers **Create account** and **Sign in**. After Clerk
+authentication, workspaces load automatically and the account menu manages your
+profile and sign-out. Account status and execution availability are shown
+separately. If workspace loading fails, retry from the account card.
+The browser obtains a current session token for each management request using Clerk's SDK renewal and never saves it in a draft.
 Deployments without Clerk can use an operator-issued account credential.
 
 An operator must deploy the persistent execution service and configure the

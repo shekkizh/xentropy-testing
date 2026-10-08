@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Xentropy local and optional hosted agent client. Python standard library only."""
+"""Xentropy hosted platform agent client. Python standard library only."""
 
 import argparse
 import base64
 import getpass
-import http.cookiejar
 import json
 import os
 from pathlib import Path
@@ -20,17 +19,14 @@ import urllib.request
 import uuid
 import warnings
 
-DEFAULT_URL = "http://127.0.0.1:4317"
-DEFAULT_CONFIG = Path.home() / ".config" / "xentropy" / "agent.json"
-DEFAULT_SERVICE_CONFIG = Path.home() / ".config" / "xentropy" / "service-agent.json"
+DEFAULT_CONFIG = Path.home() / ".config" / "xentropy" / "service-agent.json"
 HOSTED_TIMEOUT = 285
 MAX_RESPONSE = 8 * 1024 * 1024
 MAX_SERVICE_REQUEST = 16 * 1024 * 1024
 MAX_SERVICE_FILES = 8 * 1024 * 1024
 MAX_SERVICE_INSTRUCTIONS = 256 * 1024
 MAX_SERVICE_FILE_COUNT = 500
-SERVICE_ROUTE = "/api/service-workspaces"
-REMOTE_SERVICE_ROUTE = "/v1/workspaces"
+SERVICE_ROUTE = "/v1/workspaces"
 OMIT_DIRECTORIES = {".git", "node_modules", ".venv", "venv", "__pycache__", ".aws", ".ssh", ".config", ".codex", ".cache"}
 OMIT_FILES = {".git", ".codex", ".npmrc", ".netrc", ".pypirc", "credentials", "credentials.json", "credentials.ini", "secrets.json", "secrets.yaml", "secrets.yml", "id_rsa", "id_ed25519"}
 SECRETS = set()
@@ -73,6 +69,19 @@ def emit(value):
     print(redact(json.dumps(value, indent=2)))
 
 
+def emit_files(value):
+    # File contents are evidence, so never silently rewrite credential-like source.
+    # Refuse actual connected credentials instead of changing bytes in the response.
+    serialized = json.dumps(value, indent=2)
+    contents = [serialized.encode("utf-8")]
+    for entry in value.get("files", []):
+        content = entry.get("content", "")
+        contents.append(base64.b64decode(content, validate=True) if entry.get("encoding") == "base64" else content.encode("utf-8"))
+    if any(secret.encode("utf-8") in content for secret in SECRETS for content in contents):
+        raise ClientError("Workspace files contain a connected credential; refusing to print it. Remove that credential from the workspace and rotate it.")
+    print(serialized)
+
+
 class Client:
     def __init__(self, origin, token=None):
         self.origin = base_url(origin)
@@ -80,12 +89,12 @@ class Client:
         if token:
             SECRETS.add(token)
         self.opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), NoRedirect(),
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            urllib.request.ProxyHandler({}), NoRedirect())
 
     def request(self, path, method="GET", body=None, headers=None, timeout=30, raw=False):
-        managed = path in ("/v1/capabilities", "/v1/subscription", "/v1/usage", REMOTE_SERVICE_ROUTE) or path.startswith(REMOTE_SERVICE_ROUTE + "/")
-        if not path.startswith("/api/") and path != "/services" and not managed:
+        route = urllib.parse.urlsplit(path).path
+        supported = route in ("/v1/capabilities", "/v1/plans", "/v1/subscription", "/v1/usage", SERVICE_ROUTE) or re.fullmatch(r"/v1/workspaces/[^/]+(?:/(?:files|prepare|run|cancel))?", route)
+        if not supported:
             raise ClientError("Unsupported runtime path.")
         values = {"Accept": "application/json"}
         if self.token:
@@ -93,7 +102,7 @@ class Client:
         if headers:
             values.update(headers)
         data = None if body is None else json.dumps(body).encode("utf-8")
-        service_request = any(path == route or path.startswith(route + "/") for route in (SERVICE_ROUTE, REMOTE_SERVICE_ROUTE))
+        service_request = route == SERVICE_ROUTE or route.startswith(SERVICE_ROUTE + "/")
         if data is not None:
             limit = MAX_SERVICE_REQUEST if service_request else 1024 * 1024
             if len(data) > limit:
@@ -114,7 +123,7 @@ class Client:
                 message = json.loads(error.read(8192)).get("error", error.reason)
             except (ValueError, AttributeError):
                 message = error.reason
-            if error.code == 401 and managed and session_token(self.token):
+            if error.code == 401 and session_token(self.token):
                 raise ClientError("Runtime HTTP 401: Clerk session expired or was rejected. Obtain a fresh session token from the signed-in application, set XENTROPY_SERVICE_TOKEN securely, and run connect again. The helper cannot refresh Clerk sessions; retain any operation recovery key.") from None
             raise ClientError("Runtime HTTP %s: %s" % (error.code, message)) from None
         except (urllib.error.URLError, TimeoutError) as error:
@@ -131,11 +140,10 @@ def read_config(path):
     if os.name == "posix" and stat.S_IMODE(path.stat().st_mode) & 0o077:
         raise ClientError("Credential file must be owner-only. Run chmod 600 on %s." % path)
     config = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(config, dict) or config.get("format") != 1 or not isinstance(config.get("remote"), bool):
-        raise ClientError("Unsupported credential file. Register/connect using a new --config path.")
-    prefix = "xent_s_" if config["remote"] else "xen_"
-    clerk = config["remote"] and config.get("authentication") == "clerk"
-    if (clerk and not session_token(config.get("token"))) or (not clerk and not str(config.get("token", "")).startswith(prefix)):
+    if not isinstance(config, dict) or not (config.get("format") == 2 or (config.get("format") == 1 and config.get("remote") is True)):
+        raise ClientError("Unsupported credential file. Connect to the hosted platform using a new --config path.")
+    clerk = config.get("authentication") == "clerk"
+    if (clerk and not session_token(config.get("token"))) or (not clerk and not re.fullmatch(r"xent_s_[A-Za-z0-9_-]+", str(config.get("token", "")))):
         raise ClientError("Invalid agent credential file.")
     SECRETS.add(config["token"])
     config["base_url"] = base_url(config["base_url"])
@@ -144,7 +152,7 @@ def read_config(path):
 
 def write_private(path, value):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # Exclusive creation prevents overwriting another account or an existing export.
+    # Exclusive creation prevents overwriting another account credential.
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump(value, handle, indent=2)
@@ -203,7 +211,7 @@ def service_intake(name, instructions, directory, command=None):
             relative = path.relative_to(directory).as_posix()
             if "\\" in relative or any(ord(character) < 32 for character in relative):
                 raise ClientError("Unsupported service file path: %s" % relative)
-            # Avoid collisions when an export is used on a case-insensitive filesystem.
+            # Keep uploaded paths portable across sandbox filesystems.
             parts = relative.split("/")
             for length in range(1, len(parts) + 1):
                 prefix = "/".join(parts[:length])
@@ -227,55 +235,37 @@ def service_intake(name, instructions, directory, command=None):
     return body
 
 
-def local_intake(name, instructions, directory, command=None, context_paths=None):
-    """Persist paths only: never open, traverse, encode, or copy local context."""
-    directory = directory.expanduser().resolve(strict=True)
-    instructions = instructions.expanduser().resolve(strict=True)
-    if not directory.is_dir() or not instructions.is_file():
-        raise ClientError("Choose an existing working directory and instructions file.")
-    paths = [instructions, *(path.expanduser().resolve(strict=True) for path in (context_paths or []))]
-    if any(not path.is_file() and not path.is_dir() for path in paths):
-        raise ClientError("Context paths must be existing regular files or directories.")
-    body = {"name": name, "instructions": "Follow the instructions in " + json.dumps(str(instructions)) + ". Use the referenced files in place.",
-            "directory": str(directory), "paths": list(dict.fromkeys(str(path) for path in paths))}
-    if command is not None:
-        if not command:
-            raise ClientError("--command needs an executable and optional arguments; place it last.")
-        body["command"] = command
-    return body
-
-
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument("--remote", action="store_true", help="Use the managed hosted native service runtime")
-    result.add_argument("--base-url", default=os.environ.get("XENTROPY_URL"), help="Runtime origin; otherwise saved origin or 127.0.0.1:4317")
-    result.add_argument("--config", type=Path, help="Credential path outside the repository; hosted and local defaults are separate")
+    result.add_argument("--base-url", default=os.environ.get("XENTROPY_SERVICE_URL"), help="Hosted service origin; required unless XENTROPY_SERVICE_URL or a saved config supplies it")
+    result.add_argument("--config", type=Path, help="Private credential path outside the repository")
     sub = result.add_subparsers(dest="command", required=True)
-    sub.add_parser("discover", help="Read public runtime discovery")
-    sub.add_parser("connect", help="Verify and save a Clerk session token or legacy service credential from the environment or hidden prompt")
-    registration = sub.add_parser("register", help="Register with the local runtime")
-    registration.add_argument("--name", required=True)
-    sub.add_parser("profile", help="Read current agent identity and runtime capabilities")
-    sub.add_parser("models", help="List available models")
-    sub.add_parser("list", help="List native service workspaces")
-    creating = sub.add_parser("create", help="Reference an existing local directory, or upload files with --remote")
+    sub.add_parser("discover", help="Read public platform capabilities and credit tariffs")
+    sub.add_parser("connect", help="Verify and save a Clerk session token or operator credential from the environment or hidden prompt")
+    sub.add_parser("profile", help="Read current account and platform capabilities")
+    sub.add_parser("models", help="List approved preparation models")
+    sub.add_parser("plans", help="Read the current published credit tariffs")
+    sub.add_parser("credits", help="Read the account subscription and remaining credits")
+    usage = sub.add_parser("usage", help="Inspect operation and charge history")
+    usage.add_argument("--limit", type=int, default=100, help="Number of operations, from 1 to 100")
+    usage.add_argument("--before", help="Cursor from an earlier usage response")
+    sub.add_parser("list", help="List hosted service workspaces")
+    creating = sub.add_parser("create", help="Upload selected source and context files into a hosted workspace")
     creating.add_argument("--name", required=True)
-    creating.add_argument("--instructions", type=Path, required=True, help="Existing instructions file; remote execution requires UTF-8 task text")
-    creating.add_argument("--directory", type=Path, required=True, help="Directory containing source, documents, tests, and binary fixtures")
-    creating.add_argument("--context", type=Path, action="append", help="Additional local file/folder path; repeat as needed")
+    creating.add_argument("--instructions", type=Path, required=True, help="UTF-8 instructions file")
+    creating.add_argument("--directory", type=Path, required=True, help="Directory containing source, documents, tests, and binary fixtures to upload")
     creating.add_argument("--command", dest="execution_command", nargs=argparse.REMAINDER, help="Optional executable and arguments; put this option last")
-    for action in ("prepare", "run", "status", "cancel", "export"):
+    for action in ("prepare", "run", "status", "cancel", "files"):
         service = sub.add_parser(action, help=action.capitalize() + " a native service workspace")
         service.add_argument("workspace_id")
         if action in ("prepare", "run", "status"):
             service.add_argument("--wait", action="store_true")
             service.add_argument("--timeout", type=int, default=600)
         if action == "prepare":
-            service.add_argument("--model", help="Selected model, or runtime-configured default")
+            service.add_argument("--model", help="Required approved preparation model")
         if action in ("prepare", "run"):
-            service.add_argument("--idempotency-key", help="Managed service only: reuse this key to recover the same operation without allocating again")
-        if action == "export":
-            service.add_argument("--output", type=Path, required=True, help="New file for the complete workspace archive")
+            service.add_argument("--idempotency-key", help="Reuse this key to recover the same operation without allocating again")
+            service.add_argument("--credit-rate-version", help="Published 64-character rateVersion; rejects a changed price before admission")
     return result
 
 
@@ -297,45 +287,43 @@ def wait_for_service(client, workspace, timeout, service_route=SERVICE_ROUTE):
     return 2 if workspace["state"] in ("failed", "cancelled") else 0
 
 
-def service_main(args, client, remote=False):
-    service_route = REMOTE_SERVICE_ROUTE if remote else SERVICE_ROUTE
+def service_main(args, client):
     if args.command == "list":
-        emit(client.request(service_route))
+        emit(client.request(SERVICE_ROUTE))
         return 0
     if args.command == "create":
-        if remote and args.context:
-            raise ClientError("--context references local paths. For remote execution, select files in --directory.")
-        body = service_intake(args.name, args.instructions, args.directory, args.execution_command) if remote else local_intake(args.name, args.instructions, args.directory, args.execution_command, args.context)
-        emit(client.request(service_route, "POST", body))
+        body = service_intake(args.name, args.instructions, args.directory, args.execution_command)
+        emit(client.request(SERVICE_ROUTE, "POST", body))
         return 0
-    route = service_route + "/" + urllib.parse.quote(args.workspace_id, safe="")
-    if args.command == "export":
-        write_private(args.output.expanduser(), client.request(route + "/export"))
-        emit({"exported": str(args.output)})
+    route = SERVICE_ROUTE + "/" + urllib.parse.quote(args.workspace_id, safe="")
+    if args.command == "files":
+        emit_files(client.request(route + "/files"))
         return 0
     if args.command == "status":
         workspace = client.request(route)
     else:
         action = args.command
         body = {"model": args.model} if action == "prepare" and args.model else {}
-        if remote and action in ("prepare", "run"):
+        if action in ("prepare", "run"):
             if action == "prepare" and not args.model:
-                raise ClientError("Managed preparation requires --model from the runtime's approved models.")
+                raise ClientError("Hosted preparation requires --model from the platform's approved models.")
+            if args.credit_rate_version:
+                if not re.fullmatch(r"[a-f0-9]{64}", args.credit_rate_version):
+                    raise ClientError("Use the published 64-character lowercase hexadecimal credit rate version.")
+                body["creditRateVersion"] = args.credit_rate_version
             key = args.idempotency_key or str(uuid.uuid4())
             if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}", key):
                 raise ClientError("Use an 8–128 character Idempotency-Key of letters, digits, _, ., :, or -.")
-            print("Operation key %s. If the outcome is unknown, retry the same command with --idempotency-key %s." % (key, key), file=sys.stderr)
+            print("Operation key %s. If the outcome is unknown, retry the same command and parameters with --idempotency-key %s." % (key, key), file=sys.stderr)
             result = client.request(route + "/" + action, "POST", body, {"Idempotency-Key": key}, timeout=HOSTED_TIMEOUT)
             workspace = result.get("record", {})
             if workspace.get("state") not in ("ready", "passed", "failed", "cancelled"):
-                raise ClientError("Managed execution did not return terminal workspace evidence. Retain the operation key.")
+                raise ClientError("Hosted execution did not return terminal workspace evidence. Retain the operation key.")
             emit(result)
             return 2 if workspace["state"] in ("failed", "cancelled") else 0
-        if getattr(args, "idempotency_key", None):
-            raise ClientError("--idempotency-key is only used with --remote.")
         workspace = client.request(route + "/" + action, "POST", body)
     if getattr(args, "wait", False):
-        return wait_for_service(client, workspace, args.timeout, service_route)
+        return wait_for_service(client, workspace, args.timeout)
     emit(workspace)
     return 0
 
@@ -382,7 +370,8 @@ def managed_main(args, path, config, client):
             raise ClientError("The managed runtime did not return a valid account identity.")
         if config and config.get("account_id") != account_id:
             raise ClientError("The replacement credential belongs to a different or unverified account. Use a separate --config file; the saved credential was not changed.")
-        value = {**(config or {}), "base_url": client.origin, "remote": True, "format": 1, "token": token, "account_id": account_id, "authentication": mode}
+        value = {**(config or {}), "base_url": client.origin, "format": 2, "token": token, "account_id": account_id, "authentication": mode}
+        value.pop("remote", None)  # Upgrade older hosted config files without retaining a mode switch.
         (renew_private if config else write_private)(path, value)
         result = {"connected": True, "account_id": account_id, "credential_file": str(path)}
         if mode == "clerk":
@@ -390,15 +379,24 @@ def managed_main(args, path, config, client):
         emit(result)
         return 0
     if not config:
-        raise ClientError("No managed service credential. Run --remote --base-url ORIGIN connect first.")
-    if args.command in ("list", "create", "prepare", "run", "status", "cancel", "export"):
-        return service_main(args, client, remote=True)
+        raise ClientError("No managed service credential. Run --base-url ORIGIN connect first.")
+    if args.command in ("list", "create", "prepare", "run", "status", "cancel", "files"):
+        return service_main(args, client)
     if args.command == "models":
         emit(client.request("/v1/capabilities").get("models", []))
     elif args.command == "profile":
         emit({"subscription": client.request("/v1/subscription"), "capabilities": client.request("/v1/capabilities")})
+    elif args.command == "credits":
+        emit(client.request("/v1/subscription"))
+    elif args.command == "usage":
+        if not 1 <= args.limit <= 100:
+            raise ClientError("Usage limit must be between 1 and 100.")
+        query = {"limit": args.limit}
+        if args.before:
+            query["before"] = args.before
+        emit(client.request("/v1/usage?" + urllib.parse.urlencode(query)))
     else:
-        raise ClientError("Managed service mode supports connect, discover, models, profile, and workspace commands.")
+        raise ClientError("Unsupported hosted platform command.")
     return 0
 
 
@@ -406,50 +404,17 @@ def main(argv=None):
     args = parser().parse_args(argv)
     if getattr(args, "timeout", None) is not None and not 1 <= args.timeout <= 600:
         raise ClientError("Polling timeout must be between 1 and 600 seconds.")
-    path = (args.config or (DEFAULT_SERVICE_CONFIG if args.remote else DEFAULT_CONFIG)).expanduser().absolute()
+    path = (args.config or DEFAULT_CONFIG).expanduser().absolute()
     config = read_config(path)
-    if args.remote and not args.base_url and not config:
-        raise ClientError("Supply --base-url with the managed service origin when connecting or discovering it.")
-    origin = base_url(args.base_url or (config or {}).get("base_url", DEFAULT_URL))
-    if args.command == "discover":
-        emit(Client(origin).request("/v1/capabilities" if args.remote else "/api/register"))
+    if not args.base_url and not config:
+        raise ClientError("Supply --base-url or XENTROPY_SERVICE_URL with the hosted service origin, or use a saved hosted --config.")
+    origin = base_url(args.base_url or config["base_url"])
+    if args.command in ("discover", "plans"):
+        emit(Client(origin).request("/v1/capabilities" if args.command == "discover" else "/v1/plans"))
         return 0
-    if config and config["remote"] != args.remote:
-        raise ClientError("Saved credential belongs to a different execution mode. Use a separate --config file.")
     if config and config["base_url"] != origin:
         raise ClientError("Saved credential belongs to a different runtime. Use a separate --config file.")
-    client = Client(origin, (config or {}).get("token"))
-    if args.remote:
-        return managed_main(args, path, config, client)
-    if args.command == "connect":
-        raise ClientError("connect requires --remote. Local execution uses register.")
-    if args.command == "register":
-        if not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", args.name):
-            raise ClientError("Agent name must be 2–64 lowercase letters, numbers or hyphens, starting with a letter.")
-        if config:
-            if config.get("name") != args.name:
-                raise ClientError("This credential file belongs to a different agent. Use a separate --config file.")
-            emit({"reused": True, "agent": client.request("/api/agents/me"), "credential_file": str(path)})
-            return 0
-        if urllib.parse.urlsplit(origin).hostname != "127.0.0.1":
-            raise ClientError("Automatic registration requires the local 127.0.0.1 runtime.")
-        client.request("/services", raw=True)
-        bootstrap = client.request("/api/bootstrap")
-        registration = client.request("/api/register", "POST", {"name": args.name}, {"x-xentropy-csrf": bootstrap["csrf"]})
-        if not str(registration.get("token", "")).startswith("xen_"):
-            raise ClientError("Registration did not return an agent credential.")
-        write_private(path, {**registration, "base_url": origin, "format": 1, "remote": False})
-        emit({"registered": True, "id": registration["id"], "name": registration["name"], "credential_file": str(path)})
-        return 0
-    if not config:
-        raise ClientError("No saved credential. Register this agent first.")
-    if args.command == "models":
-        emit(client.request("/api/models"))
-    elif args.command == "profile":
-        emit({"agent": client.request("/api/agents/me"), "capabilities": client.request("/api/capabilities")})
-    else:
-        return service_main(args, client)
-    return 0
+    return managed_main(args, path, config, Client(origin, (config or {}).get("token")))
 
 
 if __name__ == "__main__":

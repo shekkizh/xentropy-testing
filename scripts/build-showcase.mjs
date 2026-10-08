@@ -1,7 +1,7 @@
 import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { buildWorkflowDemos } from './build-workflow-demos.mjs';
+import { buildWorkflowDemos, buildPublicEvidence } from './build-workflow-demos.mjs';
 import { configureServiceHtml } from './public-service-config.mjs';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
@@ -19,7 +19,7 @@ const appPages = {
   docs: ['Documentation', 'Setup, workspace, agent API, and hosted execution documentation.'],
   'docs/workflow-demos': ['Workflow tutorials', 'Run real clients against prepared dependencies and verify recovery.'],
   'docs/service-workspaces': ['Service workspaces', 'Instructions, files, and native workflow tests.'],
-  'docs/sandbox-service': ['Hosted execution', 'Connect a hosted runtime and understand execution credits.'],
+  'docs/sandbox-service': ['Hosted execution', 'Prepare and run workflows on Xentropy and understand execution credits.'],
   'docs/api-reference': ['Agent API', 'Automate service preparation and native tests.'],
   'docs/service-boundary': ['Execution boundaries', 'Understand files, credentials, and operation limits.'],
   'docs/hosting': ['Operator setup', 'Configure hosted execution and model access.'],
@@ -52,7 +52,7 @@ await cp('web/resources.css', 'dist/resources.css');
 for (const name of ['sandbox-service', 'service-boundary', 'hosting', 'managed-wedge-roadmap', 'sandbox-pricing-research']) await cp(`docs/${name}.md`, `dist/resources/${name}.md`);
 await buildWorkflowDemos();
 await cp('docs/workflow-demos.md', 'dist/resources/workflow-demos.md');
-await cp('docs/evidence', 'dist/resources/evidence', { recursive: true });
+await buildPublicEvidence();
 await writeFile('dist/resources/skill.md', (await readFile('skills/xentropy-workflows/SKILL.md', 'utf8')).replaceAll('(references/api.md)', '(/resources/api-reference.md)'));
 await cp('skills/xentropy-workflows/references/api.md', 'dist/resources/api-reference.md');
 await cp('skills/xentropy-workflows/scripts/xentropy_agent.py', 'dist/resources/xentropy_agent.py');

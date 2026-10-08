@@ -1,6 +1,12 @@
 # Replace payment inside a gRPC checkout workflow
 
-This runnable demo uses the pinned OpenTelemetry Astronomy Shop protobuf and exercises a payment replacement through a complete bounded checkout slice. Four independent Node processes provide cart/catalog, shipping, payment, and checkout. A fifth process drives real gRPC requests and verifies effects across services. It takes seconds to run and requires Node 22+ and npm; Docker and credentials are unnecessary.
+This demo uses the pinned OpenTelemetry Astronomy Shop protobuf and exercises a payment replacement through a complete bounded checkout slice. Four independent Node processes provide cart/catalog, shipping, payment, and checkout. A fifth process drives real gRPC requests and verifies effects across services.
+
+[Open this example in Xentropy](/services?example=astronomy-checkout), review the starter draft, then create, prepare, and run it on the configured platform. Loading the example does not start an operation or spend credits. Preparation and execution require platform access and sufficient credits. The starter omits the supplied reference implementation and vendored validation source; Xentropy builds the missing `candidate/server.mjs` from [instructions.md](instructions.md).
+
+## Contributor fixture checks
+
+The following commands are for maintaining this repository's executable fixtures. The reference implementation remains in the repository for internal comparison. These checks require Node 22+ and npm; Docker and credentials are unnecessary.
 
 ```sh
 sh run.sh                         # run supplied reference payment adapter
@@ -9,7 +15,7 @@ sh run.sh candidate/server.mjs    # run your replacement
 
 The first run installs exact dependencies from `package-lock.json`. Success prints JSON with `status: "passed"`, assertion count, and per-scenario results, and writes `evidence/latest.json`. Server state uses fresh temporary JSONL journals and is deleted during cleanup. Child processes bind ephemeral loopback ports and are terminated even when assertions fail. A failing scenario exits nonzero.
 
-To build a replacement, read [instructions.md](instructions.md), create `candidate/server.mjs`, and run the second command. The starter download excludes the supplied reference implementation and vendored validation source; the full download contains both for review. `workspace.json` defines the explicit file allowlist and exclusions used by the site packaging.
+`workspace.json` defines the explicit file allowlist and exclusions used to build the platform starter draft.
 
 The mixed basket follows `AddItem → GetCart → GetProduct → GetQuote → Charge → ShipOrder → EmptyCart`. Two telescopes and three star maps cost USD 285.375; shipping costs USD 7.75, so the exact payment is USD 293.125. Assertions check the receipt, generated IDs, actual payment amount, nanos carry, cart clearance, captured-payment count, and cross-process action order. A second successful scenario changes quantities, country, card brand, and amount.
 

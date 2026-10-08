@@ -125,7 +125,7 @@ setting paid terms:
 
 1. The own-platform supplied-code workload has passed in a real Vercel Sandbox
    with confirmed cleanup and replay accounting; see the roadmap's live evidence.
-   Verify exported files, actual preparation, deployed runtime access, and supplier
+   Verify stored workspace files, actual preparation, deployed runtime access, and supplier
    usage separately. This run did not establish an invoice or production margin.
 2. Compare one actual missing-dependency task with a coding agent plus ordinary
    shell/CI. Measure setup time, correction work, repeated-run cost, and errors

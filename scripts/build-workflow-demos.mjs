@@ -1,7 +1,5 @@
-import {readFile, writeFile, mkdir, lstat, mkdtemp, rm} from 'node:fs/promises';
-import {resolve, join, dirname} from 'node:path';
-import {tmpdir} from 'node:os';
-import {execFileSync} from 'node:child_process';
+import {readFile, writeFile, mkdir, lstat, cp, rm} from 'node:fs/promises';
+import {resolve, join, basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const demoIds = ['astronomy-checkout', 'order-fulfillment'];
@@ -31,14 +29,19 @@ export async function demoWorkspace(id) {
 export async function buildWorkflowDemos(destination = join(repository,'dist/resources/demos')) {
   await mkdir(destination, {recursive:true});
   for (const id of demoIds) {
-    const {files,spec} = await demoWorkspace(id);
-    const stage = await mkdtemp(join(tmpdir(),'xentropy-demo-package-'));
-    try {
-      for (const file of files) {const path = join(stage,id,file.path);await mkdir(dirname(path),{recursive:true});await writeFile(path,Buffer.from(file.content,'base64'),{mode:file.executable?0o755:0o644});}
-      await rm(resolve(destination,`${id}.zip`),{force:true});
-      execFileSync('zip',['-qr',resolve(destination,`${id}.zip`),id],{cwd:stage});
-      await writeFile(join(destination,`${id}.workspace.json`),JSON.stringify(spec,null,2)+'\n');
-    } finally {await rm(stage,{recursive:true,force:true});}
+    const {spec} = await demoWorkspace(id);
+    // Remove retired archives when rebuilding an existing output directory.
+    await rm(join(destination,`${id}.zip`),{force:true});
+    await writeFile(join(destination,`${id}.workspace.json`),JSON.stringify(spec,null,2)+'\n');
   }
+}
+export async function buildPublicEvidence(destination = join(repository,'dist/resources/evidence')) {
+  // Recorded source evidence is immutable. Publish reports and traces without
+  // offering the historical prepared workspaces as customer download handoffs.
+  await rm(destination,{recursive:true,force:true});
+  await cp(join(repository,'docs/evidence'),destination,{
+    recursive:true,
+    filter:path => !basename(path).endsWith('.workspace.json') && basename(path) !== 'README.md',
+  });
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await buildWorkflowDemos();

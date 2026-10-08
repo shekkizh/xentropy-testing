@@ -2,7 +2,7 @@
 
 The product site, browser demo, guides, and documentation use React and shared
 shadcn/ui components in `frontend/components/ui`. The native service editor uses
-the same color tokens and control styles while keeping its runtime integration.
+the same color tokens and control styles while connecting to the configured platform.
 
 `web/theme.css` owns all colors, typography, radii, and native control styles.
 `frontend/ui.css` maps those semantic tokens to Tailwind utilities. Change tokens
@@ -14,7 +14,7 @@ footer. Static resource and legal pages reuse it through `frontend/site.tsx`.
 `components.json` configures shadcn additions and the `@/` component aliases.
 
 Run `npm run build:ui` to build the browser bundles. `npm start` builds them before
-starting the local runtime; `npm run build` packages the full published site.
+starting the static developer site; `npm run build` packages the full published site.
 `npm run check` validates both the backend and frontend TypeScript projects.
 
 The `/demo` checkout is an interactive, deterministic browser example. It needs

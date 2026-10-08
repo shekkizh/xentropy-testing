@@ -10,7 +10,7 @@ import architecture from '../docs/architecture.md?raw';
 export const documents: Record<string, { title: string; description: string; body: string }> = {
   'workflow-demos': { title: 'Workflow tutorials', description: 'Run real clients, prepare missing dependencies, and verify failure recovery.', body: workflowDemos },
   'service-workspaces': { title: 'Service workspaces', description: 'Instructions, context files, preparation, and native tests.', body: workspaces },
-  'sandbox-service': { title: 'Hosted execution', description: 'Connect a runtime, run in a sandbox, and understand credits.', body: hosted },
+  'sandbox-service': { title: 'Hosted execution', description: 'Run workspaces on the platform and understand credits.', body: hosted },
   'api-reference': { title: 'Agent API', description: 'Connect coding agents and automate workspace operations.', body: agents },
   'service-boundary': { title: 'Execution boundaries', description: 'Files, credentials, isolation, and operation limits.', body: boundaries },
   'hosting': { title: 'Operator setup', description: 'Configure hosted execution and model access.', body: hosting },

@@ -1,33 +1,35 @@
 # Managed workspace service
 
-Use the same instructions, documents, source, binary fixtures, and tests locally
-or remotely. The management API creates workspaces and executes native commands;
+Upload instructions, documents, source, binary fixtures, and tests to Xentropy. The management API creates workspaces and executes native commands;
 it does not wrap individual service calls or require input/output schemas.
 Start with one unavailable dependency and its existing consumer. Prepare the
 missing implementation, run the native tests, then check the same tests against
 the real service when available.
 
-An operator must deploy the persistent execution runtime. See [deployment](hosting.md);
-no backend origin is currently configured for the static production site. On the
-remote workspace page, sign in or create an account with Clerk, enter the deployed
-runtime's HTTPS origin, and connect. The signed-in account menu manages the profile
-and sign-out. The browser requests the current valid session token for each management request,
-using Clerk’s SDK cache and automatic refresh as needed;
-it does not save that token in workspace drafts or exports. The connection displays
-the free subscription's remaining credits and reset time. Local execution retains
-its existing Codex login and does not use Clerk.
+The browser uses a single deployment-configured platform endpoint. Sign in or
+create an account with Clerk when configured; the account menu manages your
+profile and sign-out. The browser obtains a current session token for each
+management request using Clerk's SDK renewal and never saves it in a draft.
+Deployments without Clerk can use an operator-issued account credential.
+
+An operator must deploy the persistent execution service and configure the
+website's endpoint and matching authentication. See [deployment](hosting.md):
+no backend origin is currently configured for the static production site. Until
+then, execution is unavailable. The browser has no runtime selector or local
+fallback. Once connected, the workspace shows your credits and reset time.
 
 For an agent:
 
 ```sh
-python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN discover
+python3 xentropy_agent.py --base-url https://PLATFORM_ORIGIN discover
 # Supply a fresh Clerk session JWT securely, or use the hidden interactive prompt.
-python3 xentropy_agent.py --remote --base-url https://RUNTIME_ORIGIN connect
-python3 xentropy_agent.py --remote create --name orders --instructions instructions.md --directory ./selected-files
-python3 xentropy_agent.py --remote run WORKSPACE_ID
+python3 xentropy_agent.py --base-url https://PLATFORM_ORIGIN connect
+python3 xentropy_agent.py create --name orders --instructions instructions.md --directory ./selected-files
+python3 xentropy_agent.py run WORKSPACE_ID
 ```
 
-`connect` verifies the account and saves the origin and token in an owner-only
+Set `XENTROPY_SERVICE_URL`, pass `--base-url`, or use a saved connection; there is
+no implicit endpoint. `connect` verifies the account and saves the origin and token in an owner-only
 file. Clerk session JWTs are short-lived. Obtain a fresh token through the signed-in
 application's Clerk session, then set `XENTROPY_SERVICE_TOKEN` securely and run
 `connect` again for the same account when it expires. The helper has no browser
@@ -37,7 +39,7 @@ operator-key connection. See [Clerk session tokens](https://clerk.com/docs/guide
 Never paste tokens into chat, source files, command arguments, or shared logs.
 
 Use `prepare WORKSPACE_ID --model APPROVED_MODEL` only when preparation is enabled.
-Otherwise upload executable code or prepare locally first. Run needs no model.
+Otherwise upload executable code and run it on the platform. Run needs no model.
 Each operation uses a fresh VM, so install dependencies in the reproducible command.
 
 ## Free subscription and credits

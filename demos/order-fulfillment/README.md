@@ -2,7 +2,11 @@
 
 A warehouse receives orders on a Valkey-compatible Streams queue. Two independent workers debit stock and issue one receipt per order. The demo uses real local TCP connections and separate service and worker processes; it injects SIGKILL at specific application boundaries and restarts the service's durable state.
 
-Requirements: Node.js 24+ (built-in `node:sqlite`). No npm installation, Docker, credentials, or cloud deployment.
+[Open this example in Xentropy](/services?example=order-fulfillment), review the starter draft, then create, prepare, and run it on the configured platform. Loading the example does not start an operation or spend credits. Preparation and execution require platform access and sufficient credits. Xentropy builds the missing queue service as `dependency.mjs` from [instructions.md](instructions.md).
+
+## Contributor fixture checks
+
+The following commands maintain this repository's executable fixtures. They require Node.js 24+ (built-in `node:sqlite`), with no npm installation, Docker, or credentials.
 
 ```sh
 sh run.sh                     # Bundled bounded Node.js Streams simulator
@@ -11,9 +15,9 @@ VALKEY_SERVER=/path/to/valkey-server sh run.sh valkey  # Actual Valkey
 DEMO_REPORT=/tmp/order-report.json sh run.sh
 ```
 
-The runner prints JSON with each executed assertion, process event trace, summary, native-client hash, and limitations. It starts on a dynamically selected localhost port, creates fresh temporary durable directories, and cleans them and child processes after completion. A service outside the runner is never contacted. `VALKEY_SERVER` selects a local binary; reference mode configures AOF with `appendfsync always` and disables periodic snapshots. Full download and starter exercise share the exact application/client files.
+The runner prints JSON with each executed assertion, process event trace, summary, native-client hash, and limitations. It starts on a dynamically selected localhost port, creates fresh temporary durable directories, and cleans them and child processes after completion. A service outside the runner is never contacted. `VALKEY_SERVER` selects a local binary; reference mode configures AOF with `appendfsync always` and disables periodic snapshots. The platform starter retains the exact application/client files.
 
-Start by reading [instructions.md](instructions.md). In the starter, implement the missing queue service as `dependency.mjs`, then run candidate mode. The full package includes `reference.mjs`, a **bounded simulator**, so you can inspect a working implementation after completing the exercise.
+The repository includes `reference.mjs`, a **bounded simulator**, for internal comparison. The platform starter excludes that implementation and its evidence files.
 
 The workload exercises:
 

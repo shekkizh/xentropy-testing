@@ -12,7 +12,7 @@ execFileSync('npm', ['run', 'build:ui'], { stdio: 'inherit' });
 const html = await readFile('showcase/index.html', 'utf8');
 await writeFile('dist/index.html', html);
 const docNames = ['service-workspaces','sandbox-service','api-reference','service-boundary','hosting','architecture','workflow-demos','service-simulation-platform'];
-for (const page of ['product','resources','docs',...docNames.map(name => `docs/${name}`)]) {
+for (const page of ['product','resources','gallery','docs',...docNames.map(name => `docs/${name}`)]) {
  await mkdir(`dist/${page}`, { recursive: true });
  await writeFile(`dist/${page}/index.html`, html);
 }
@@ -37,4 +37,11 @@ try {
  await cp('skills',`${stage}/xentropy/skills`,{recursive:true});
  execFileSync('zip',['-qr',resolve('dist/resources/xentropy-plugin.zip'),'.'],{cwd:stage});
 } finally { await rm(stage,{recursive:true,force:true}); }
-console.log('Built service agents, browser workflows, docs and local runner.');
+
+// Publish only the existing sanitized demonstration records, never raw runtime archives.
+for (const id of ['order-fulfillment', 'astronomy-checkout']) {
+ await mkdir(`dist/gallery-evidence/${id}`, { recursive: true });
+ for (const file of ['viewer.jsonl', 'report.json']) await cp(`docs/evidence/workflow-demos/${id}/${file}`, `dist/gallery-evidence/${id}/${file}`);
+}
+
+console.log('Built service agents, workflow gallery, recorded trajectories, docs and local runner.');

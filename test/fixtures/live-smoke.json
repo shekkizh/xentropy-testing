@@ -1,0 +1,190 @@
+{
+  "id": "live-smoke",
+  "revision": 1,
+  "name": "Live real API plus stateful agent",
+  "services": [
+    {
+      "id": "echo",
+      "revision": 1,
+      "name": "Public HTTP echo",
+      "instructions": "This definition describes the public HTTP echo endpoint used as a real component. Return the requested query arguments under args.",
+      "files": [],
+      "operations": [
+        {
+          "id": "get",
+          "name": "Echo query",
+          "inputSchema": {
+            "type": "object",
+            "required": [
+              "amount"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string"
+              }
+            }
+          },
+          "outputSchema": {
+            "type": "object",
+            "required": [
+              "args"
+            ],
+            "properties": {
+              "args": {
+                "type": "object",
+                "required": [
+                  "amount"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "initialState": {}
+    },
+    {
+      "id": "counter",
+      "revision": 1,
+      "name": "Stateful arithmetic service",
+      "instructions": "Simulate a stateful arithmetic service. Each call takes amount as a decimal numeric string or integer. Increment state.calls by one, starting at zero, and return an object with doubled equal to twice the numeric amount and callNumber equal to the updated count. Store the updated calls in state. Do not add other output properties.",
+      "files": [],
+      "operations": [
+        {
+          "id": "double",
+          "name": "Double amount and count request",
+          "inputSchema": {
+            "type": "object",
+            "required": [
+              "amount"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object",
+            "required": [
+              "doubled",
+              "callNumber"
+            ],
+            "properties": {
+              "doubled": {
+                "type": "integer"
+              },
+              "callNumber": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "initialState": {
+        "calls": 0
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "real-echo",
+      "serviceId": "echo",
+      "operationId": "get",
+      "instanceId": "echo-main",
+      "mode": "real",
+      "dependsOn": [],
+      "input": {
+        "amount": "7"
+      },
+      "bindings": [],
+      "real": {
+        "url": "https://postman-echo.com/get",
+        "method": "GET",
+        "timeoutMs": 60000
+      }
+    },
+    {
+      "id": "first-call",
+      "serviceId": "counter",
+      "operationId": "double",
+      "instanceId": "counter-main",
+      "mode": "simulate",
+      "dependsOn": [
+        "real-echo"
+      ],
+      "input": {},
+      "bindings": [
+        {
+          "target": "/amount",
+          "source": "real-echo",
+          "path": "/args/amount"
+        }
+      ]
+    },
+    {
+      "id": "second-call",
+      "serviceId": "counter",
+      "operationId": "double",
+      "instanceId": "counter-main",
+      "mode": "simulate",
+      "dependsOn": [
+        "real-echo",
+        "first-call"
+      ],
+      "input": {},
+      "bindings": [
+        {
+          "target": "/amount",
+          "source": "real-echo",
+          "path": "/args/amount"
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "fresh-session",
+      "name": "Real input, shared state, fresh session",
+      "input": {},
+      "assertions": [
+        {
+          "nodeId": "real-echo",
+          "httpStatus": 200
+        },
+        {
+          "nodeId": "real-echo",
+          "path": "/args/amount",
+          "equals": "7"
+        },
+        {
+          "nodeId": "first-call",
+          "path": "/doubled",
+          "equals": 14
+        },
+        {
+          "nodeId": "first-call",
+          "path": "/callNumber",
+          "equals": 1
+        },
+        {
+          "nodeId": "second-call",
+          "path": "/doubled",
+          "equals": 14
+        },
+        {
+          "nodeId": "second-call",
+          "path": "/callNumber",
+          "equals": 2
+        }
+      ]
+    }
+  ]
+}

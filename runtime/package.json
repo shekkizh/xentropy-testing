@@ -1,0 +1,24 @@
+{
+  "name": "xentropy-eve-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "eve dev",
+    "build": "eve build",
+    "start": "eve start",
+    "check": "tsc --noEmit",
+    "build:check": "eve build --skip-sandbox-prewarm"
+  },
+  "dependencies": {
+    "eve": "0.71.2",
+    "ai": "7.0.105"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@types/node": "26.6.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

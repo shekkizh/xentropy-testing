@@ -7,7 +7,7 @@ permissions:
 jobs:
   platform:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,14 +17,18 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npm run test:demos
-      - run: python3 -B -m unittest discover -s test -p 'agent_helper_test.py'
+      - run: npm run test:benchmark
       - run: npm run build
+      - run: npm ci --prefix runtime
+      - run: npm run check --prefix runtime
+      - run: npm run build:check --prefix runtime
+        env:
+          EVE_MODEL: zai/glm-5.3-flash
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: platform-ui
-          path: artifacts/*.png
+          path: test-results/
           if-no-files-found: ignore

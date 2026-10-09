@@ -18,7 +18,7 @@
       ]
     },
     {
-      "source": "/((?!services(?:/|$)).*)",
+      "source": "/((?!(?:services|demo)(?:/|$)).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -43,6 +43,63 @@
           "value": "default-src 'self'; script-src 'self' https://related-flamingo-687.clerk.accounts.dev https://clerk.xentropy.tech https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com; frame-ancestors 'none'; base-uri 'none'"
         }
       ]
+    },
+    {
+      "source": "/demo/:path*",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://related-flamingo-687.clerk.accounts.dev https://clerk.xentropy.tech https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com; frame-ancestors 'none'; base-uri 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/demo/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://related-flamingo-687.clerk.accounts.dev https://clerk.xentropy.tech https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com; frame-ancestors 'none'; base-uri 'none'"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/graph.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/v1/graph/:path*",
+      "destination": "/api/graph"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/sandbox/:path*",
+      "destination": "/docs/sandbox-service",
+      "permanent": true
+    },
+    {
+      "source": "/resources/xentropy-vs-postman/:path*",
+      "destination": "/docs/workflow-demos",
+      "permanent": true
+    },
+    {
+      "source": "/resources/xentropy-vs-wiremock/:path*",
+      "destination": "/docs/workflow-demos",
+      "permanent": true
+    },
+    {
+      "source": "/resources/workflow-testing-with-simulated-services/:path*",
+      "destination": "/docs/workflow-demos",
+      "permanent": true
+    }
+  ],
+  "crons": [
+    {
+      "path": "/v1/graph/maintenance",
+      "schedule": "0 0 * * *"
     }
   ]
 }

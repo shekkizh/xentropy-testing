@@ -1,4 +1,4 @@
-name: Native services and Codex preparation
+name: Live service simulation graph
 on:
   workflow_dispatch:
 permissions:
@@ -6,7 +6,7 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,19 +14,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - name: Run real software and live Codex end-to-end
+      - run: npm run test:graph-live
         env:
-          CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
-        run: |
-          if [ -z "$CODEX_API_KEY" ]; then
-            echo 'Configure the CODEX_API_KEY repository secret. This test requires live Codex; there is no mock fallback.'
-            exit 1
-          fi
-          npm run test:service-live
+          XENTROPY_API_URL: ${{ vars.XENTROPY_SERVICE_URL }}
+          XENTROPY_LIVE_WORKFLOW_ID: ${{ vars.XENTROPY_LIVE_WORKFLOW_ID }}
+          XENTROPY_RUNNER_TOKEN: ${{ secrets.XENTROPY_RUNNER_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: codex-e2e-trace
-          path: artifacts/service-live.json
-          if-no-files-found: ignore
+          name: live-graph-evidence
+          path: artifacts/graph-live.json
+          if-no-files-found: error

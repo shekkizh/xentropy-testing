@@ -1,34 +1,13 @@
-# Execution boundaries
+# Execution and data boundaries
 
-A workspace contains instructions, files, and a native command. The coding agent
-prepares ordinary executable software. Existing clients talk directly to that
-software using their own protocol. State and concurrency semantics come from the
-implementation and tests, not a platform response generator.
+A workflow executes in the browser or on the user's computer. Real API calls originate there. Hosted xEntropy processes simulated service calls only; it does not proxy arbitrary real endpoints or run the whole workflow.
 
-Preparation and execution use a fresh Vercel Sandbox each time, with a
-240-second provisioning/execution budget and up to 30 seconds for independent
-cleanup. The VM is the isolation boundary for hosted Codex. The service and client
-run together; persistent processes and arbitrary public ports are not offered.
-Workspace files and evidence persist in the account's control-plane storage.
+A service agent receives its selected context, operation, incoming input, scenario, and own run-scoped state. It does not receive assertions, expected outputs, the full graph, or other services' private state. User-supplied text is behavior data, not authority to access another account or operator credentials.
 
-Eve preparation runs its agent on the control plane and executes its shell tool
-as an unprivileged user in the sandbox. The operator's Gateway and Sandbox
-credentials never enter guest files or environment. The explicit Codex option
-uses an egress broker for approved model routes; trusted guest code can invoke
-those routes under operator funding. Preparation is disabled by default and is
-an operator opt-in for trusted workspaces. Fixed Xentropy operation credits do
-not establish a supplier spending ceiling. Supplied-code Run receives no model
-authorization.
+Accounts own definitions, run snapshots, outputs and history. Clerk tokens and scoped runner credentials authorize access. Local secret-header references are resolved at execution and must never be included in graph exports or recorded evidence. Uploaded files are subject to path, byte and count validation.
 
-Retain deadlines, native protocol assertions, output and file validation,
-authorization, idempotency, durable credit reservations, crash recovery, and confirmed
-cleanup. These are execution guarantees. There is no automatic protocol conversion,
-real-to-simulated fallback, or alternate schema-based execution path.
+HTTP disconnection is not cancellation. Explicit cancellation stops outstanding simulated work where possible and prevents new graph work. A real request may already have reached its destination; cancellation does not undo external side effects. The runner never retries real writes automatically.
 
-The free subscription includes $5 in Xentropy simulation credits each UTC calendar
-month, without rollover or automatic overage. Prepare and Run reserve their fixed
-operation price before allocating a worker. Admitted failures and indeterminate
-outcomes keep that charge; invalid requests and matching retained replays add no
-charge. These credits bound the account's Xentropy entitlement, not the provider's
-invoice. The ledger retains the tariff version and original month with each
-operation. See [subscription and credit semantics](sandbox-service.md).
+Completed and cancelled runs release active service state. Run history retains diagnostic data, including selected inputs/outputs; it is not initial state for future runs. Only deliberately non-sensitive examples should be published as evidence.
+
+Graph run assertions establish the tested cases, not universal equivalence to a real service. Client-originated real-call traces are labeled client-reported. Agent/provider failure is never converted to an invented successful service response.

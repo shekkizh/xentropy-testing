@@ -1,0 +1,543 @@
+import { test, expect } from '@playwright/test';
+import { exampleWorkflow } from '../../src/graph/example.js';
+import type { Run, Workflow } from '../../src/graph/model.js';
+test('build service context, compose components and reject invalid graph imports', async ({ page }) => {
+    await page.goto('/services');
+    await expect(page.getByRole('heading', {
+        name: 'Build services. Connect workflows. Test end to end.'
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: '+ Add service', exact: true
+    }).click();
+    await page.getByLabel('Service name', {
+        exact: true
+    }).fill('Inventory');
+    await page.getByLabel('Behavior instructions').fill('Reserve inventory and return an available flag.');
+    await page.getByRole('button', {
+        name: 'graph', exact: true
+    }).click();
+    await page.getByRole('button', {
+        name: '+ Add component'
+    }).click();
+    await expect(page.getByLabel('Workflow DAG').getByText('Inventory')).toBeVisible();
+    await page.getByRole('button', {
+        name: '+ Add component'
+    }).click();
+    await expect(page.getByLabel('Workflow DAG').getByRole('button')).toHaveCount(2);
+    await page.getByRole('button', {
+        name: '+ Add binding'
+    }).click();
+    await page.getByLabel('Target pointer').fill('/quantity');
+    await page.getByLabel('Source pointer').fill('/quantity');
+    await page.getByRole('button', {
+        name: 'tests', exact: true
+    }).click();
+    await page.getByRole('button', {
+        name: '+ Add assertion'
+    }).click();
+    await expect(page.getByLabel('Expected value (JSON)')).toBeVisible();
+    const invalid = {
+        ...exampleWorkflow, nodes: exampleWorkflow.nodes.map(node => ({
+            ...node, dependsOn: [
+                node.id
+            ]
+        }))
+    };
+    await page.getByLabel('Import JSON').setInputFiles({
+        name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(invalid))
+    });
+    await expect(page.getByRole('alert').first()).toContainText('Invalid dependency');
+    await expect(page.getByRole('button', {
+        name: 'Run test', exact: true
+    })).toBeDisabled();
+});
+test('browser runner binds parallel outputs into a join and displays durable API evidence', async ({ page }) => {
+    let run: Run;
+    let workflow: Workflow = structuredClone(exampleWorkflow);
+    const invocations: Record<string, unknown>[] = [];
+    let pending = false;
+    let runAdmissions = 0;
+    let cancellations = 0;
+    let recoverable = false;
+    await page.addInitScript(() => {
+        (window as any).Clerk = {
+            user: {
+                id: 'test_user'
+            }, session: {
+                getToken: async () => (window as any).Clerk.user.id === 'test_user' ? 'test-token' : 'other-token'
+            }, load: async () => {
+            }, addListener: (callback: () => void) => {
+                (window as any).accountChanged = callback;
+                return () => {
+                };
+            }, openSignIn: () => {
+            }, openSignUp: () => {
+            }, signOut: async () => {
+            }
+        };
+    });
+    await page.route('**/services?example=checkout', async (route) => {
+        const response = await route.fetch();
+        let html = await response.text();
+        html = html.replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}"`);
+        await route.fulfill({
+            response, body: html
+        });
+    });
+    await page.route('**/v1/graph/**', async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        const body = request.postDataJSON();
+        expect(new URL(request.url()).origin).toBe('http://127.0.0.1:4319');
+        if (request.headers().authorization === 'Bearer other-token') {
+            await route.fulfill({
+                json: path.endsWith('/workflows') ? {
+                    workflows: []
+                } : path.endsWith('/runs') ? {
+                    runs: []
+                } : {
+                    tokens: []
+                }
+            });
+            return;
+        }
+        let output: unknown = {};
+        if (path.endsWith('/capabilities'))
+            output = {
+                invocationCredits: 1, maxRunCredits: 20, model: 'test-model', auth: {
+                    provider: 'clerk', publishableKey: `pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}`
+                }
+            };
+        else if (path.endsWith('/workflows')) {
+            if (request.method() === 'POST') {
+                workflow = body;
+                output = workflow;
+            }
+            else
+                output = {
+                    workflows: [
+                        workflow
+                    ]
+                };
+        }
+        else if (path.endsWith('/tokens'))
+            output = {
+                tokens: []
+            };
+        else if (path.endsWith('/runs')) {
+            if (request.method() === 'POST') {
+                runAdmissions++;
+                run = {
+                    id: 'run_test', workflow: body.workflow, testCase: body.workflow.tests.find((item: any) => item.id === body.testCaseId), location: 'browser', status: 'running', nodes: {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+                };
+                output = run;
+            }
+            else
+                output = {
+                    runs: run ? [
+                        run
+                    ] : []
+                };
+        }
+        else if (path.endsWith('/invocations')) {
+            invocations.push(body);
+            output = {
+                id: `invoke_${body.nodeId}`, status: pending ? 'running' : 'completed', output: body.nodeId === 'reserve' ? {
+                    reserved: true, quantity: 2
+                } : body.nodeId === 'quote' ? {
+                    cost: 5, currency: 'USD'
+                } : {
+                    accepted: true, total: 45
+                }
+            };
+        }
+        else if (path.includes('/invocations/'))
+            output = {
+                id: 'pending', status: 'running'
+            };
+        else if (path.endsWith('/cancel')) {
+            cancellations++;
+            run.status = 'cancelled';
+            output = run;
+        }
+        else if (path.includes('/nodes/')) {
+            run.nodes[body.result.nodeId] = body.result;
+            output = body.result;
+        }
+        else if (path.endsWith('/finish')) {
+            run.status = body.status;
+            output = run;
+        }
+        else if (path.endsWith('/heartbeat'))
+            output = {
+                ok: true
+            };
+        else {
+            if (recoverable) {
+                run.status = 'interrupted';
+                recoverable = false;
+            }
+            output = run;
+        }
+        if (path.endsWith('/invocations') && !pending)
+            run.nodes[body.nodeId] = {
+                nodeId: body.nodeId, status: 'passed', source: 'simulate', input: body.input, output: (output as any).output
+            };
+        await route.fulfill({
+            json: output
+        });
+    });
+    await page.goto('/services?example=checkout');
+    await expect(page.getByText('Signed in', {
+        exact: true
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'graph', exact: true
+    }).click();
+    await page.getByRole('button', {
+        name: 'Run test', exact: true
+    }).click();
+    await expect(page.getByRole('heading', {
+        name: 'Domestic order · passed'
+    })).toBeVisible();
+    expect(invocations.find(item => item.nodeId === 'checkout')?.input).toEqual({
+        reservation: true, quantity: 2, shippingCost: 5
+    });
+    await expect(page.getByText('checkout · passed · simulate', {
+        exact: true
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'local access', exact: true
+    }).click();
+    await expect(page.getByText('npm run graph:run -- ./workflow.json', {
+        exact: false
+    })).toBeVisible();
+    run!.status = 'running';
+    await page.reload();
+    await page.getByRole('button', {
+        name: 'results', exact: true
+    }).click();
+    await page.getByRole('complementary').getByRole('button').filter({
+        hasText: 'Domestic order'
+    }).click();
+    await expect(page.getByRole('button', {
+        name: 'Check recovery'
+    })).toBeVisible();
+    recoverable = true;
+    await page.getByRole('button', {
+        name: 'Check recovery'
+    }).click();
+    await expect(page.getByRole('button', {
+        name: 'Resume interrupted run'
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'Resume interrupted run'
+    }).click();
+    await expect(page.getByRole('heading', {
+        name: 'Domestic order · passed'
+    })).toBeVisible();
+    expect(invocations).toHaveLength(3);
+    await page.getByRole('button', {
+        name: 'tests', exact: true
+    }).click();
+    await page.getByLabel('Workflow input (JSON)').fill('{invalid');
+    await expect(page.getByRole('button', {
+        name: 'Save workflow'
+    })).toBeDisabled();
+    await expect(page.getByRole('button', {
+        name: 'Run test', exact: true
+    })).toBeDisabled();
+    await expect(page.getByRole('button', {
+        name: 'graph', exact: true
+    })).toBeDisabled();
+    await page.getByLabel('Workflow input (JSON)').fill(JSON.stringify(exampleWorkflow.tests[0].input));
+    pending = true;
+    const suite = {
+        ...exampleWorkflow, tests: [
+            exampleWorkflow.tests[0], {
+                ...exampleWorkflow.tests[0], id: 'second', name: 'Second case'
+            }
+        ]
+    };
+    await page.getByLabel('Import JSON').setInputFiles({
+        name: 'suite.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(suite))
+    });
+    await page.getByRole('button', {
+        name: 'Run suite', exact: true
+    }).click();
+    await expect.poll(() => invocations.length).toBeGreaterThan(3);
+    await expect(page.getByRole('complementary').getByRole('button').filter({
+        hasText: 'Domestic order'
+    })).toBeDisabled();
+    await page.getByRole('button', {
+        name: 'Cancel run', exact: true
+    }).click();
+    await expect(page.getByRole('button', {
+        name: 'Run suite', exact: true
+    })).toBeEnabled();
+    expect(runAdmissions).toBe(2);
+    expect(cancellations).toBeGreaterThan(0);
+    await page.evaluate(() => {
+        (window as any).Clerk.user = {
+            id: 'other_user'
+        };
+        (window as any).accountChanged();
+    });
+    await expect(page.getByLabel('Workflow name')).toHaveValue('My service workflow');
+    await expect(page.getByRole('heading', {
+        name: 'No run selected'
+    })).toBeVisible();
+    await expect(page.getByText('run_test', {
+        exact: true
+    })).toHaveCount(0);
+});
+test('mismatched platform account never receives a bearer token', async ({ page }) => {
+    const requests: string[] = [];
+    await page.addInitScript(() => {
+        (window as any).Clerk = {
+            user: {
+                id: 'user'
+            }, session: {
+                getToken: async () => 'must-not-send'
+            }, load: async () => {
+            }, addListener: () => () => {
+            }
+        };
+    });
+    await page.route('**/services', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}"`);
+        await route.fulfill({
+            response, body
+        });
+    });
+    await page.route('**/v1/graph/**', async (route) => {
+        if (route.request().headers().authorization)
+            requests.push(route.request().headers().authorization);
+        await route.fulfill({
+            json: {
+                auth: {
+                    provider: 'clerk', publishableKey: 'wrong-account'
+                }
+            }
+        });
+    });
+    await page.goto('/services');
+    await expect(page.getByRole('alert')).toContainText('does not match this account configuration');
+    expect(requests).toEqual([]);
+});
+async function signedInPage(page: import('@playwright/test').Page) {
+    const key = `pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}`;
+    await page.addInitScript(() => {
+        (window as any).Clerk = {
+            user: {
+                id: 'account_a'
+            }, session: {
+                getToken: async () => 'test-token'
+            }, load: async () => {
+            }, addListener: (callback: () => void) => {
+                (window as any).accountChanged = callback;
+                return () => {
+                };
+            }, openSignIn: () => {
+            }, openSignUp: () => {
+            }
+        };
+    });
+    await page.route('**/services*', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+            response, body: (await response.text()).replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="${key}"`)
+        });
+    });
+    await page.route('**/v1/graph/**', async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        await route.fulfill({
+            json: path.endsWith('/capabilities') ? {
+                auth: {
+                    provider: 'clerk', publishableKey: key
+                }
+            } : path.endsWith('/workflows') ? {
+                workflows: []
+            } : path.endsWith('/runs') ? {
+                runs: []
+            } : {
+                tokens: []
+            }
+        });
+    });
+}
+test('pending context and import reads cannot cross account or editor ownership', async ({ page }) => {
+    await signedInPage(page);
+    await page.goto('/services');
+    await expect(page.getByText('Signed in', {
+        exact: true
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: '+ Add service', exact: true
+    }).click();
+    await page.getByLabel('Service name', {
+        exact: true
+    }).fill('Private account A service');
+    await page.evaluate(() => {
+        const original = File.prototype.text;
+        File.prototype.text = function () {
+            if (this.name === 'secret-context.txt')
+                return new Promise<string>(resolve => {
+                    (window as any).releaseContext = () => resolve('Private account A secret context');
+                });
+            if (this.name === 'delayed.json')
+                return new Promise<string>(resolve => {
+                    (window as any).releaseImport = (value: string) => resolve(value);
+                });
+            return original.call(this);
+        };
+    });
+    await page.getByLabel('Attach files').setInputFiles({
+        name: 'secret-context.txt', mimeType: 'text/plain', buffer: Buffer.from('private')
+    });
+    await page.evaluate(() => {
+        (window as any).Clerk.user = {
+            id: 'account_b'
+        };
+        (window as any).accountChanged();
+    });
+    await page.getByRole('button', {
+        name: '+ Add service', exact: true
+    }).click();
+    await page.getByLabel('Service name', {
+        exact: true
+    }).fill('Account B service');
+    await page.evaluate(() => {
+        (window as any).releaseContext();
+    });
+    await expect(page.getByLabel('Service name', {
+        exact: true
+    })).toHaveValue('Account B service');
+    await expect(page.getByText('secret-context.txt', {
+        exact: true
+    })).toHaveCount(0);
+    await page.getByLabel('Import JSON').setInputFiles({
+        name: 'delayed.json', mimeType: 'application/json', buffer: Buffer.from('{}')
+    });
+    await page.getByRole('button', {
+        name: 'New', exact: true
+    }).click();
+    await page.getByLabel('Workflow name').fill('Replacement draft');
+    await page.evaluate(value => (window as any).releaseImport(value), JSON.stringify(exampleWorkflow));
+    await expect(page.getByLabel('Workflow name')).toHaveValue('Replacement draft');
+    await page.getByRole('button', {
+        name: '+ Add service', exact: true
+    }).click();
+    await page.getByLabel('Attach files').setInputFiles({
+        name: 'secret-context.txt', mimeType: 'text/plain', buffer: Buffer.from('private')
+    });
+    await page.getByRole('button', {
+        name: 'graph', exact: true
+    }).click();
+    await page.evaluate(() => {
+        (window as any).releaseContext();
+    });
+    await page.getByRole('button', {
+        name: 'services', exact: true
+    }).click();
+    await expect(page.getByText('secret-context.txt', {
+        exact: true
+    })).toHaveCount(0);
+});
+test('cancel releases a stalled run admission and recovery reuses its exact key', async ({ page }) => {
+    await signedInPage(page);
+    const keys: string[] = [];
+    let release: () => void = () => {
+    };
+    let cancellation = 0;
+    let record: Run | undefined;
+    await page.route('**/v1/graph/runs', async (route) => {
+        if (route.request().method() !== 'POST') {
+            await route.fallback();
+            return;
+        }
+        const request = route.request();
+        const body = request.postDataJSON();
+        const key = request.headers()['idempotency-key'];
+        keys.push(key);
+        record ??= {
+            id: 'uncertain-run', workflow: body.workflow, testCase: body.workflow.tests[0], location: 'browser', status: 'running', nodes: {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        };
+        if (keys.length === 1)
+            await new Promise<void>(resolve => {
+                release = resolve;
+            });
+        await route.fulfill({
+            json: record
+        }).catch(() => {
+        });
+    });
+    await page.route('**/v1/graph/runs/uncertain-run/cancel', async (route) => {
+        cancellation++;
+        record!.status = 'cancelled';
+        await route.fulfill({
+            json: record
+        });
+    });
+    await page.goto('/services?example=checkout');
+    await expect(page.getByText('Signed in', {
+        exact: true
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'Run test', exact: true
+    }).click();
+    await expect.poll(() => keys.length).toBe(1);
+    await page.getByRole('button', {
+        name: 'Cancel run', exact: true
+    }).click();
+    await expect(page.getByRole('heading', {
+        name: 'Run creation needs recovery'
+    })).toBeVisible();
+    await expect(page.getByRole('button', {
+        name: 'Cancel run', exact: true
+    })).toHaveCount(0);
+    await page.getByRole('button', {
+        name: 'Recover pending run', exact: true
+    }).click();
+    await expect(page.getByRole('heading', {
+        name: 'Domestic order · cancelled'
+    })).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(cancellation).toBe(1);
+    release();
+});
+test('mobile editor fits viewport and named edit controls are keyboard reachable', async ({ page }) => {
+    await page.setViewportSize({
+        width: 390, height: 844
+    });
+    await page.goto('/services?example=checkout');
+    await page.getByRole('button', {
+        name: 'graph', exact: true
+    }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole('button', {
+        name: 'Delete component'
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'services', exact: true
+    }).click();
+    await page.getByLabel('Operation name', {
+        exact: true
+    }).fill('Updated operation');
+    await page.getByLabel('Operation name', {
+        exact: true
+    }).press('Tab');
+    await expect(page.getByLabel('Input JSON Schema')).toBeFocused();
+    await expect(page.getByRole('button', {
+        name: 'Delete service', exact: true
+    })).toBeVisible();
+    await page.getByRole('button', {
+        name: 'tests', exact: true
+    }).click();
+    await expect(page.getByRole('button', {
+        name: 'Delete test case', exact: true
+    })).toBeVisible();
+});

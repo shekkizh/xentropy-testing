@@ -3,14 +3,14 @@ on:
   pull_request:
     paths:
       - 'benchmarks/**'
-      - 'src/platform/service-agent.ts'
+      - 'benchmarks/service-fidelity/runtime/preparation-prompt.ts'
       - 'package*.json'
       - '.github/workflows/benchmark.yml'
   push:
     branches: [main]
     paths:
       - 'benchmarks/**'
-      - 'src/platform/service-agent.ts'
+      - 'benchmarks/service-fidelity/runtime/preparation-prompt.ts'
       - 'package*.json'
       - '.github/workflows/benchmark.yml'
 permissions:

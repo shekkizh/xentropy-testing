@@ -16,6 +16,8 @@ output/
 .local-data/
 .playwright-cli/
 
-dist-core/
-dist-service-core/
-dist-service-workspace/
+
+# Eve generated runtime state and build output
+runtime/.eve/
+runtime/.output/
+runtime/.vercel/

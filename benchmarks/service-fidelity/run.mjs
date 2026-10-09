@@ -53,10 +53,10 @@ export function preparationCredential(adapter, model) {
 export async function suiteFingerprint() {
   return digest({ files: await filesIn(ROOT, ['node_modules', '.eve', '.vercel', '.output', 'dist', 'artifacts', 'output', '.cache', 'evidence']),
     dependencyLock: await readFile(join(ROOT, '../../package-lock.json'), 'utf8'),
-    preparationPrompt: await readFile(join(ROOT, '../../src/platform/service-agent.ts'), 'utf8') });
+    preparationPrompt: await readFile(join(ROOT, './runtime/preparation-prompt.ts'), 'utf8') });
 }
 async function taskPrompt(task) {
-  const { workspacePreparationPrompt } = await import('../../src/platform/service-agent.ts');
+  const { workspacePreparationPrompt } = await import('./runtime/preparation-prompt.ts');
   return workspacePreparationPrompt(await readFile(join(task.directory, 'public/task.md'), 'utf8'));
 }
 async function plannedTasks(tasks) {
@@ -245,7 +245,7 @@ export async function prepare(task, adapter, model, outDirectory, settings = {})
   const timeoutMs = task.limits.prepareSeconds * 1000;
   const publicFiles = await filesIn(join(task.directory, 'public'));
   const taskText = await readFile(join(task.directory, 'public/task.md'), 'utf8');
-  const { workspacePreparationPrompt } = await import('../../src/platform/service-agent.ts');
+  const { workspacePreparationPrompt } = await import('./runtime/preparation-prompt.ts');
   const prompt = workspacePreparationPrompt(taskText);
   const credential = preparationCredential(adapter, model);
   if (!process.env[credential]) throw new Error(`${credential} required`);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="How Xentropy handles browser drafts, account access, uploaded files, and hosted workspace execution.">
+  <meta name="description" content="How Xentropy handles browser drafts, account access, uploaded files, and service simulation and workflow testing.">
   <title>Privacy Policy · Xentropy</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/theme.css">
@@ -11,37 +11,37 @@
   <script src="/site-footer.js" defer></script>
 <link rel="stylesheet" href="/ui/style.css"><script type="module" src="/ui/site.js"></script></head>
 <body class="legal-page">
-  <header class="legal-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services">Service workspaces</a><a href="/agents">For agents</a><a href="/">Overview</a></nav></header>
+  <header class="legal-header"><a class="site-brand" href="/" aria-label="Xentropy home"><span class="site-mark" aria-hidden="true">x</span><span>Xentropy</span></a><nav aria-label="Primary navigation"><a href="/services">Services and workflows</a><a href="/agents">For agents</a><a href="/">Overview</a></nav></header>
   <main class="legal-main">
     <nav class="legal-nav" aria-label="Legal navigation"><a href="/terms">Terms of Service</a><a href="/privacy" aria-current="page">Privacy Policy</a></nav>
     <article>
       <h1>Privacy Policy</h1>
-      <p class="legal-updated">Last updated: October 7, 2026</p>
-      <p>This policy describes the Xentropy website and hosted platform operated by Detextit. Draft editing happens in your browser. Creating a workspace sends its instructions and selected files to the platform; preparation and execution process those files in hosted infrastructure when the service is configured and available.</p>
+      <p class="legal-updated">Last updated: October 9, 2026</p>
+      <p>This policy describes the Xentropy website and hosted platform operated by Detextit. Draft editing happens in browser memory until saved to the platform or explicitly exported. Saving a workflow sends its service definitions, instructions and selected context to the platform. Simulated calls are processed by Eve; real calls originate from your browser or local runner.</p>
 
       <h2>Browser drafts and website visits</h2>
-      <p>Drafts save instructions, selected file bytes, and the launch command in browser local storage. Editing a draft does not upload it. Opening an example loads its starter files into a draft without creating or executing a workspace. Creating a workspace uploads the selected content to your account.</p>
+      <p>Drafts contain service instructions, selected context, graph configuration and test cases. Editing a draft does not upload it. Opening an example loads its starter files into a draft without starting a workflow run. Saving a workflow uploads its selected content to your account.</p>
       <p>Website hosting processes technical request information such as IP addresses, request URLs, and browser information. The current application includes no advertising tracker or third-party analytics SDK. This does not replace the hosting provider’s own privacy practices.</p>
 
       <h2>Accounts and sign-in</h2>
-      <p>When Clerk is configured, Clerk handles sign-in, account creation, profile management, and sessions. The platform verifies the session and associates a persisted account, workspaces, and credits with the Clerk instance and user ID. Deployments without Clerk can use an operator-issued account credential instead.</p>
-      <p>The browser uses the deployment’s configured endpoint. It obtains current Clerk session tokens for API requests and does not save those tokens in workspace drafts. Private workspace details are cleared from the page when the signed-in account changes or signs out.</p>
+      <p>When Clerk is configured, Clerk handles sign-in, account creation, profile management, and sessions. The platform verifies the session and associates a persisted account, workflow graphs, and credits with the Clerk instance and user ID. Local runners use scoped, expiring credentials created by a signed-in human.</p>
+      <p>The browser uses the deployment’s configured endpoint. It obtains current Clerk session tokens for API requests and does not save those tokens in workflow drafts. Private account details are cleared from the page when the signed-in account changes or signs out.</p>
 
       <h2>What execution sends</h2>
-      <p>Preparation makes instructions and workspace files available to the configured coding agent and model providers while generating and testing software. Running workspace code can send native requests to permitted services and endpoints that code accesses.</p>
-      <p>The control plane and disposable Vercel Sandboxes process uploaded instructions and files. The control plane retains account-scoped workspace files, output, state, operation IDs, timing, reserved credit charges and their price versions, and sandbox cleanup status. Preparation may also retain private agent traces containing workspace content. Preparation uses operator-configured model access; running supplied code receives no model authorization.</p>
+      <p>Simulation requests make selected service context and input available to Eve and its model provider. Test assertions are kept outside the agent context. Real-service calls originate from the user’s browser or local runner.</p>
+      <p>The hosted API and Eve process selected service instructions, files and incoming inputs. The platform retains account-scoped definitions, graph snapshots, request IDs, outputs, timing, credit usage and execution evidence. Model and hosting providers may retain private traces according to their own policies. Real-service observations originate from the browser or local runner.</p>
       <p>Use only information you are authorized to process. Avoid personal information and secrets unnecessary for a test. Services operating the endpoints your code contacts may receive requests under their own privacy practices.</p>
 
       <h2>Providers and use of information</h2>
-      <p>Information is used to restore drafts, authorize accounts, execute workflows, inspect files and results, and operate and troubleshoot the service. Depending on the deployment, Clerk provides identity services, Vercel provides website hosting, execution sandboxes and AI Gateway routing, and the selected model provider processes preparation requests. Contacting us by email provides your address and message to Detextit and its email provider.</p>
+      <p>Information is used to authorize accounts, save service definitions and graphs, simulate service requests, inspect test results, and operate the platform. Clerk provides identity services, Neon stores account data, Vercel hosts the API and Eve runtime, and the selected model provider processes simulation inputs. Contacting us by email provides your address and message to Detextit and its email provider.</p>
       <p>Providers may process information outside your country. We do not promise a specific processing region, zero provider retention, or a particular model-training setting. Review the configured providers’ terms and controls, including <a href="https://clerk.com/legal/privacy">Clerk’s Privacy Policy</a>, <a href="https://vercel.com/legal/privacy-notice">Vercel’s Privacy Notice</a>, and, when OpenAI is used, <a href="https://openai.com/policies/privacy-policy/">OpenAI’s Privacy Policy</a> and <a href="https://developers.openai.com/api/docs/guides/your-data">API data controls</a>.</p>
 
       <h2>Cookies and session storage</h2>
       <p>Clerk manages its authentication cookies and session state. Browser drafts use local storage. An operator-issued browser credential stays in the current page’s memory and is cleared on disconnect or reload; it is not stored with drafts. The Python helper saves its credential in an owner-only file outside the repository.</p>
 
       <h2>Retention and removal</h2>
-      <p>Browser drafts have no automatic expiry. Clear this site’s browser storage to remove them. This does not remove account workspaces, operation records, or provider records.</p>
-      <p>The control plane retains workspace files, private preparation traces, and its durable account and operation ledger. Contact the service operator about removing retained data. The service attempts to stop every execution sandbox and reports whether cleanup was confirmed. Ending a run or signing out does not delete saved files, traces, or provider records, which have separate retention practices.</p>
+      <p>Unsaved drafts remain in browser memory. Exported workflow files remain on your device until you remove them. Saving to the platform retains an account-owned copy; closing a browser does not delete it.</p>
+      <p>The platform retains service definitions, workflow versions and historical run evidence. Ending a run clears active simulated-service state and schedules resource cleanup, but does not delete saved definitions, outputs, traces or provider records. Contact the service operator about removal of retained data.</p>
 
       <h2>Questions, requests, and updates</h2>
       <p>Contact Detextit at <a href="mailto:info.detextit@gmail.com">info.detextit@gmail.com</a> about information held by the Xentropy service or to make a privacy request. Include enough context to identify the relevant interaction, without sending passwords or tokens. Depending on applicable law and your circumstances, privacy rights may apply; we assess requests and may need to verify your identity. Detextit cannot directly remove data stored only on your device or in services you control.</p>

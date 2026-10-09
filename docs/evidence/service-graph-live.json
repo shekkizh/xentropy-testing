@@ -1,0 +1,69 @@
+{
+  "passed": true,
+  "modelInference": true,
+  "startedAt": "2026-10-09T02:48:58.120Z",
+  "runs": [
+    {
+      "attempt": 1,
+      "runId": "71da4ffb-275c-45dd-98bf-cbfbc8b2bb45",
+      "status": "passed",
+      "creditsUsed": 100000,
+      "nodes": [
+        {
+          "nodeId": "real-echo",
+          "source": "real",
+          "status": "passed",
+          "httpStatus": 200,
+          "startedAt": "2026-10-09T02:48:58.518Z",
+          "finishedAt": "2026-10-09T02:48:58.891Z"
+        },
+        {
+          "nodeId": "first-call",
+          "source": "simulate",
+          "status": "passed",
+          "startedAt": "2026-10-09T02:48:59.266Z",
+          "finishedAt": "2026-10-09T02:49:06.529Z"
+        },
+        {
+          "nodeId": "second-call",
+          "source": "simulate",
+          "status": "passed",
+          "startedAt": "2026-10-09T02:49:08.111Z",
+          "finishedAt": "2026-10-09T02:49:10.885Z"
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "runId": "95577733-8150-4826-8198-9b75debf2dfe",
+      "status": "passed",
+      "creditsUsed": 100000,
+      "nodes": [
+        {
+          "nodeId": "real-echo",
+          "source": "real",
+          "status": "passed",
+          "httpStatus": 200,
+          "startedAt": "2026-10-09T02:49:13.438Z",
+          "finishedAt": "2026-10-09T02:49:13.756Z"
+        },
+        {
+          "nodeId": "first-call",
+          "source": "simulate",
+          "status": "passed",
+          "startedAt": "2026-10-09T02:49:14.156Z",
+          "finishedAt": "2026-10-09T02:49:18.188Z"
+        },
+        {
+          "nodeId": "second-call",
+          "source": "simulate",
+          "status": "passed",
+          "startedAt": "2026-10-09T02:49:19.602Z",
+          "finishedAt": "2026-10-09T02:49:23.144Z"
+        }
+      ]
+    }
+  ],
+  "finishedAt": "2026-10-09T02:49:25.082Z",
+  "transport": "Local graph API and local shared runner; production Eve and Neon; real external echo API"
+}

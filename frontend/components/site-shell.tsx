@@ -7,7 +7,7 @@ export function SiteHeader() {
   const path = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
   const workspacePage = path === '/services';
   const navigation = [
-    { label: 'Product', href: '/' }, { label: 'Demo', href: '/demo' },
+    { label: 'Product', href: '/' }, { label: 'Demo', href: '/services?example=checkout' },
     { label: 'Platform', href: '/services' }, { label: 'Guides', href: '/resources/' },
     { label: 'Docs', href: '/docs' },
   ];
@@ -32,5 +32,5 @@ export function SiteHeader() {
   </>;
 }
 export function SiteFooter() {
-  return <footer className="shared-site-footer"><p>© {new Date().getUTCFullYear()} Detextit · Xentropy</p><nav aria-label="Footer"><a href="/agents">For agents</a><a href="/sandbox">Hosted execution</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>;
+  return <footer className="shared-site-footer"><p>© {new Date().getUTCFullYear()} Detextit · Xentropy</p><nav aria-label="Footer"><a href="/agents">For agents</a><a href="/docs/sandbox-service">Simulation API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>;
 }

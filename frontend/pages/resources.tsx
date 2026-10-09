@@ -5,17 +5,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import '../docs.css';
 
 const guides = [
-  { title: 'Run a real workflow with a simulated dependency', description: 'Open gRPC checkout or durable order recovery in the platform. Prepare a replacement, run the tests, and compare the results.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
+  { title: 'Run a real workflow with a simulated dependency', description: 'Create service agents, connect a DAG, and run independent test cases.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
   {
     title: 'Xentropy and Postman',
-    description: 'Use the API requests and tests you already have with a prepared service dependency.',
+    description: 'Use the API requests and tests you already have with an agent-simulated dependency.',
     href: '/resources/xentropy-vs-postman/',
     type: 'Comparison',
     icon: GitCompareArrows,
   },
   {
     title: 'Xentropy and WireMock',
-    description: 'Choose between configured mock behavior and a runnable implementation you can inspect.',
+    description: 'Choose between configured mock behavior and agent-produced outputs grounded in your service context.',
     href: '/resources/xentropy-vs-wiremock/',
     type: 'Comparison',
     icon: GitCompareArrows,
@@ -35,7 +35,7 @@ export default function ResourcesPage() {
       <header className="reading-page-heading">
         <Badge variant="secondary"><BookOpen aria-hidden="true" size={13} /> Guides</Badge>
         <h1>Start with one blocked workflow.</h1>
-        <p>Practical guides to preparing a missing service and testing it with your existing clients.</p>
+        <p>Practical guides to service simulation and workflow testing.</p>
       </header>
 
       <section className="guide-grid" aria-label="Guides and comparisons">
@@ -62,7 +62,7 @@ export default function ResourcesPage() {
         <p className="evidence-scope">This run used supplied code and no model inference. It verifies that workload; missing-dependency fidelity and independent customer reuse remain pending.</p>
         <div className="reading-actions">
           <Button asChild variant="outline" size="sm"><a href="/resources/evidence/platform-dogfood-2026-10-06.json"><FileText aria-hidden="true" /> View run evidence</a></Button>
-          <Button asChild variant="ghost" size="sm"><a href="/docs/managed-wedge-roadmap">Read the roadmap <ArrowRight aria-hidden="true" /></a></Button>
+          <Button asChild variant="ghost" size="sm"><a href="/docs/service-simulation-platform">Read the platform plan <ArrowRight aria-hidden="true" /></a></Button>
         </div>
       </section>
 

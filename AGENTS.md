@@ -13,3 +13,16 @@ report the specific blocker. Verify the PR is merged before reporting success.
 
 Do not open preview tabs or provide preview links unless the user requests them.
 Continue to perform appropriate local and browser verification internally.
+
+# Product architecture authority
+
+Before changing product behavior, read `docs/service-simulation-platform.md`.
+It is the shared implementation/alignment document for service agents, workflow
+DAGs, and end-to-end test cases. Workflow graphs execute in the browser or the
+user's local runner; only service simulation requests are hosted. One workflow
+run is one session. Keep expected test outputs outside agent context.
+
+Do not restore the retired Prepare/Run command-workspace implementation,
+server-side workflow sandboxes, canned production simulation, or automatic
+real-to-simulated fallbacks. Update the authority document when the owner changes
+product direction, and coordinate shared interfaces before parallel edits.

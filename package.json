@@ -1,32 +1,22 @@
 {
   "name": "xentropy-tech",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "Hosted service workspaces and native workflow testing",
+  "description": "Agent-simulated services and browser/local workflow testing",
   "scripts": {
     "start": "node --import tsx src/platform/cli.ts",
-    "check": "tsc --noEmit && tsc -p tsconfig.frontend.json && node --check web/services.js && node --check web/site-footer.js && node --check scripts/build-showcase.mjs",
-    "test": "npm run test:platform && npm run test:hosting && npm run test:service && npm run test:benchmark",
-    "test:platform": "node --import tsx --test test/service-workspaces.test.ts test/service-routes.test.ts test/platform-dogfood.test.ts test/service-intake-ui.test.ts test/demo.test.ts test/public-service-config.test.mjs test/workflow-demo-packaging.test.mjs",
-    "test:demos": "sh demos/astronomy-checkout/run.sh && sh demos/order-fulfillment/run.sh",
+    "prestart": "npm run build:ui",
+    "start:service": "node --env-file-if-exists=.env --import tsx src/graph/serve.ts",
+    "graph:run": "node --env-file-if-exists=.env --import tsx src/graph/cli.ts",
+    "check": "tsc --noEmit && tsc -p tsconfig.frontend.json && node --check scripts/build-showcase.mjs",
+    "test": "node --import tsx --test test/*.test.ts test/*.test.mjs",
     "test:ui": "playwright test",
-    "test:hosting": "npm run build:service-workspaces && node --import tsx --test test/hosted-workspaces.test.ts test/eve-workspaces.test.ts test/eve-preparation.test.ts",
-    "test:service": "node --import tsx --test test/service-workspaces-hosted.test.ts test/service-store.test.ts test/eve-service.test.ts test/clerk-service.test.ts test/agent-auth.test.ts test/service-history.test.ts test/postgres-store.test.ts",
-    "test:service-live": "node --import tsx scripts/test-service-live.ts",
-    "test:service-hosted-live": "npm run build:service-workspaces && node --import tsx scripts/test-service-hosted-live.ts",
-    "build": "npm run build:service-workspaces && node scripts/build-showcase.mjs",
-    "build:service-workspaces": "node scripts/build-service-workspace.mjs",
-    "start:service": "node --env-file-if-exists=.env --import tsx src/service/cli.ts serve",
-    "service:account": "node --env-file-if-exists=.env --import tsx src/service/cli.ts",
-    "test:platform-dogfood": "npm run build:service-workspaces && node --import tsx scripts/test-platform-dogfood.ts",
+    "build": "node scripts/build-showcase.mjs",
+    "build:ui": "vite build",
     "test:benchmark": "node --test benchmarks/service-fidelity/test/*.test.mjs",
     "benchmark": "node --import tsx benchmarks/service-fidelity/run.mjs",
-    "build:ui": "vite build",
-    "prestart": "npm run build:ui",
-    "setup:eve": "npm ci --prefix benchmarks/service-fidelity/adapters/eve",
-    "test:neon": "node --env-file-if-exists=.env --import tsx scripts/test-history-neon.ts",
-    "test:agent-workflow-live": "npm run build:service-workspaces && node --env-file-if-exists=.env --import tsx scripts/test-agent-workflow-live.mjs"
+    "test:graph-live": "node --env-file-if-exists=.env --import tsx scripts/test-graph-live.ts"
   },
   "dependencies": {
     "@clerk/backend": "3.23.0",
@@ -37,6 +27,7 @@
     "@vercel/sandbox": "3.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "eve": "0.71.2",
     "fastify": "5.12.5",
     "lucide-react": "^1.52.0",
     "pg": "8.23.1",
@@ -58,6 +49,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vite": "^8.3.3"
+    "vite": "^8.3.3",
+    "esbuild": "0.28.2"
   }
 }

@@ -8,7 +8,7 @@ import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '../com
 import { documents } from '../docs-content';
 import '../docs.css';
 
-const preferredOrder = ['workflow-demos', 'service-workspaces', 'skill', 'api-reference', 'sandbox-service', 'service-boundary', 'hosting', 'architecture', 'managed-wedge-roadmap', 'sandbox-pricing-research'];
+const preferredOrder = ['workflow-demos', 'service-workspaces', 'skill', 'api-reference', 'sandbox-service', 'service-boundary', 'hosting', 'architecture'];
 const entries = Object.entries(documents).sort(([a], [b]) => {
   const first = preferredOrder.indexOf(a), second = preferredOrder.indexOf(b);
   return (first < 0 ? preferredOrder.length : first) - (second < 0 ? preferredOrder.length : second) || a.localeCompare(b);
@@ -67,8 +67,8 @@ export default function DocsPage({ slug }: { slug?: string }) {
           <>
             <header className="reading-page-heading">
               <Badge variant="secondary"><BookOpen aria-hidden="true" size={13} /> Documentation</Badge>
-              <h1>Build and run your workspace.</h1>
-              <p>Build a workspace, connect your agent, and run native tests on Xentropy.</p>
+              <h1>Build services. Connect workflows. Test outcomes.</h1>
+              <p>Create service agents and run end-to-end tests from your browser or computer.</p>
             </header>
             <section className="docs-index-grid" aria-label="Documentation guides">
               {entries.map(([key, entry]) => (

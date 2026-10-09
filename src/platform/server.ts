@@ -17,7 +17,7 @@ export async function createPlatform(options: { port: number; environment?: Node
   });
   for (const path of ['/services', '/demo']) for (const suffix of ['', '/', '/index.html']) app.get(`${path}${suffix}`, async (_request, reply) => reply.type('text/html').send(configureServiceHtml(await readFile(new URL('../../web/services.html', import.meta.url), 'utf8'), environment)));
   const docs = ['service-workspaces', 'sandbox-service', 'api-reference', 'service-boundary', 'hosting', 'architecture', 'workflow-demos', 'service-simulation-platform'];
-  for (const path of ['/', '/product', '/resources', '/docs', ...docs.map(name => `/docs/${name}`)]) {
+  for (const path of ['/', '/product', '/resources', '/gallery', '/docs', ...docs.map(name => `/docs/${name}`)]) {
     for (const route of path === '/' ? ['/', '/index.html'] : [path, `${path}/`, `${path}/index.html`]) app.get(route, async (_request, reply) => reply.type('text/html').send(await readFile(new URL('../../showcase/index.html', import.meta.url), 'utf8')));
   }
   app.get<{ Params: { file: string } }>('/ui/:file', async ({ params }, reply) => {
@@ -27,6 +27,7 @@ export async function createPlatform(options: { port: number; environment?: Node
   });
   for (const [file, type] of [['theme.css','text/css'],['legal.css','text/css'],['resources.css','text/css'],['site-footer.js','text/javascript'],['favicon.svg','image/svg+xml']]) app.get(`/${file}`, async (_request, reply) => reply.type(type).send(await readFile(new URL(`../../web/${file}`, import.meta.url))));
   for (const page of ['agents','terms','privacy']) for (const suffix of ['', '/', '/index.html']) app.get(`/${page}${suffix}`, async (_request, reply) => reply.type('text/html').send(await readFile(new URL(`../../resources/${page}.html`, import.meta.url), 'utf8')));
+  for (const id of ['order-fulfillment', 'astronomy-checkout']) for (const file of ['viewer.jsonl', 'report.json']) app.get(`/gallery-evidence/${id}/${file}`, async (_request, reply) => reply.type(file.endsWith('.jsonl') ? 'text/plain' : 'application/json').send(await readFile(new URL(`../../docs/evidence/workflow-demos/${id}/${file}`, import.meta.url), 'utf8')));
   app.get('/sandbox', async (_request, reply) => reply.redirect('/docs/sandbox-service'));
   app.get('/sandbox/', async (_request, reply) => reply.redirect('/docs/sandbox-service'));
   for (const name of docs.filter(name => name !== 'api-reference')) app.get(`/resources/${name}.md`, async (_request, reply) => reply.type('text/plain').send(await readFile(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8')));

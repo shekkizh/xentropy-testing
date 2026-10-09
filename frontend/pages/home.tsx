@@ -11,8 +11,8 @@ export default function HomePage() {
         <Badge variant="secondary" className="eyebrow-badge"><span className="accent-dot" /> BUILT FOR THE WHOLE WORKFLOW</Badge>
         <h1 id="home-title">Missing a service?<br /><span>Keep testing.</span></h1>
         <p>Create agents that simulate missing services. Connect real and simulated components, then test the complete workflow in your browser or on your computer.</p>
-        <div className="hero-actions"><Button asChild size="lg"><a href="/services?example=checkout"><Play size={15} fill="currentColor" /> Open example graph</a></Button><Button asChild variant="outline" size="lg"><a href="/services">Open platform <ArrowUpRight size={16} /></a></Button></div>
-        <span className="hero-caption">Explore an editable checkout graph. Sign in to run simulations.</span>
+        <div className="hero-actions"><Button asChild size="lg"><a href="/gallery"><Play size={15} fill="currentColor" /> Explore workflow gallery</a></Button><Button asChild variant="outline" size="lg"><a href="/services">Open platform <ArrowUpRight size={16} /></a></Button></div>
+        <span className="hero-caption">Explore workflows and recorded trajectories. Fork a template to get started.</span>
       </div>
       <a className="hero-workbench" href="/services?example=checkout" aria-label="Explore the interactive checkout demo">
         <div className="workbench-chrome"><span className="window-dots"><i /><i /><i /></span><span>checkout-example</span><span className="workbench-chrome-label">EXAMPLE GRAPH</span></div>

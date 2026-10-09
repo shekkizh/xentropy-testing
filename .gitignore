@@ -21,3 +21,6 @@ output/
 runtime/.eve/
 runtime/.output/
 runtime/.vercel/
+
+# Bundled production API (generated at build time)
+.generated/

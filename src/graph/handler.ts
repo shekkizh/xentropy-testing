@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { productionGraphServer } from '../src/graph/production.js';
+import { productionGraphServer } from './production.js';
 let server: ReturnType<typeof productionGraphServer> | undefined;
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
     try {

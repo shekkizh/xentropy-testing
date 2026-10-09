@@ -1,6 +1,6 @@
 # Deploy the graph platform
 
-Deploy the frontend and `api/graph.ts` on the existing Vercel project. The graph itself executes in the browser or local runner. Deploy `runtime/` as a separate Eve service; this hosts individual simulations, not workflows.
+Deploy the frontend and `api/graph.mjs` on the existing Vercel project. The graph itself executes in the browser or local runner. Deploy `runtime/` as a separate Eve service; this hosts individual simulations, not workflows.
 
 ## Simulation runtime
 
@@ -45,3 +45,5 @@ To operate the same API locally for development, load configuration securely and
 Run `npm run check`, `npm test`, `npm run test:benchmark`, `npm run build`, runtime checks/build, and `npm run test:ui`. The benchmark's optional upstream-binary tests require its pinned reference executables.
 
 For actual inference, configure a saved mixed real/simulated fixture and scoped token, then run `npm run test:graph-live`. Keep generated evidence separate from unit tests. Verify runtime health, authentication, real model output, session isolation, recovery, and cleanup before calling deployment complete.
+
+The production API loader imports `.generated/graph-api.mjs`, produced by `scripts/build-api.mjs` during the site build. Esbuild bundles the complete Eve, AI SDK, Clerk, Fastify, and Postgres JavaScript dependency graph so deployment does not depend on tracing Eve’s internal package imports. Only Node built-ins and the unused optional `pg-native` driver remain external; production uses the JavaScript Postgres driver. The generated directory is ignored by Git and recreated for each build.

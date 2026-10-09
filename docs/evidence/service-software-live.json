@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "status": "completed",
+  "durationMs": 257361,
+  "usage": {
+    "inputTokens": 40132,
+    "outputTokens": 1617,
+    "costUsd": 0.00673614
+  },
+  "verification": "Production Eve executed supplied Python with a 245-second delay; the bash tool result recorded JSON stdout and exit code 0.",
+  "model": "zai/glm-5.3-flash"
+}

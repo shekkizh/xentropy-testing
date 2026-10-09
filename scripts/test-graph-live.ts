@@ -16,7 +16,7 @@ process.once('SIGINT', () => controller.abort());
 try {
     const base = process.env.XENTROPY_API_URL;
     const token = process.env.XENTROPY_RUNNER_TOKEN;
-    const workflowId = process.env.XENTROPY_LIVE_WORKFLOW_ID ?? 'live-smoke';
+    const workflowId = process.env.XENTROPY_LIVE_WORKFLOW_ID || 'live-smoke';
     if (!base || !token)
         throw new Error('Missing configuration');
     const client = new GraphClient(base, token);

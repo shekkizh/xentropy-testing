@@ -16,3 +16,5 @@ For a custom saved graph, its first case must select at least one real and one s
 ## Implementation verification, 2026-10-09
 
 The mixed graph passed twice through the shared local runner and graph API, using the actual Neon database and deployed Eve runtime (`zai/glm-5.3-flash`). Each run called the real echo API, then two agent invocations, verified shared service state, and verified fresh state on the next run. This check used an isolated database account that was removed afterward. It does not substitute for the deployed platform API/authentication check. Sanitized evidence is in `docs/evidence/service-graph-live.json`.
+
+A separate direct production Eve check executed supplied Python containing a 245-second delay. The durable call completed in 257,361 ms; its bash tool result contained the program stdout and exit code 0. See `docs/evidence/service-software-live.json`. This verifies software execution and polling beyond four minutes, separately from the mixed workflow check.

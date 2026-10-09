@@ -65,7 +65,8 @@
   ],
   "functions": {
     "api/graph.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "node_modules/eve/dist/**"
     }
   },
   "rewrites": [

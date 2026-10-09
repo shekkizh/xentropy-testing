@@ -7,6 +7,7 @@ import { configureServiceHtml } from './public-service-config.mjs';
 if (existsSync('.env')) loadEnvFile('.env');
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/resources', { recursive: true });
+execFileSync('node', ['scripts/build-api.mjs'], { stdio: 'inherit' });
 execFileSync('npm', ['run', 'build:ui'], { stdio: 'inherit' });
 const html = await readFile('showcase/index.html', 'utf8');
 await writeFile('dist/index.html', html);

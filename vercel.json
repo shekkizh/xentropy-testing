@@ -64,7 +64,7 @@
     }
   ],
   "functions": {
-    "api/graph.ts": {
+    "api/graph.mjs": {
       "maxDuration": 60
     }
   },

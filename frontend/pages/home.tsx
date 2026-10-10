@@ -10,11 +10,11 @@ export default function HomePage() {
       <div className="hero-message">
         <Badge variant="secondary" className="eyebrow-badge"><span className="accent-dot" /> BUILT FOR THE WHOLE WORKFLOW</Badge>
         <h1 id="home-title">Missing a service?<br /><span>Keep testing.</span></h1>
-        <p>Create agents that simulate missing services. Connect real and simulated components, then test the complete workflow in your browser or on your computer.</p>
+        <p>Xentropy is a service simulation and API workflow testing platform. Create agents for unavailable dependencies, connect real and simulated APIs, and run end-to-end tests in your browser or on your computer.</p>
         <div className="hero-actions"><Button asChild size="lg"><a href="/services?example=checkout"><Play size={15} fill="currentColor" /> Open example graph</a></Button><Button asChild variant="outline" size="lg"><a href="/services">Open platform <ArrowUpRight size={16} /></a></Button></div>
         <span className="hero-caption">Explore an editable checkout graph. Sign in to run simulations.</span>
       </div>
-      <a className="hero-workbench" href="/services?example=checkout" aria-label="Explore the interactive checkout demo">
+      <a className="hero-workbench" href="/services?example=checkout">
         <div className="workbench-chrome"><span className="window-dots"><i /><i /><i /></span><span>checkout-example</span><span className="workbench-chrome-label">EXAMPLE GRAPH</span></div>
         <div className="workbench-inner">
           <div className="workbench-heading"><div><span className="small-label">COLLECTION / CHECKOUT</span><h2>From cart to confirmed.</h2></div><span className="mini-run"><Play size={12} fill="currentColor" /> Run</span></div>
@@ -41,6 +41,19 @@ export default function HomePage() {
       </div>
     </section>
     <section className="product-container example-section" aria-labelledby="example-title"><div className="example-copy"><Badge variant="secondary">EDITABLE EXAMPLE</Badge><h2 id="example-title">A valid response is only<br />part of the story.</h2><p>What happens when stock runs out? Or shipping goes offline? Define test cases and follow actual results through checkout.</p><Button asChild variant="outline"><a href="/services?example=checkout">Explore the checkout demo <ArrowRight size={15} /></a></Button></div><div className="example-cases"><div><CheckCircle2 size={18} className="success-text" /><span><strong>Happy path</strong><small>Stock reserved. Order confirmed.</small></span><Badge variant="secondary">201</Badge></div><div><Layers3 size={18} /><span><strong>Low inventory</strong><small>Stop before an order is created.</small></span><Badge variant="outline">409</Badge></div><div><Workflow size={18} /><span><strong>Shipping unavailable</strong><small>Keep inventory unchanged.</small></span><Badge variant="outline">503</Badge></div></div></section>
+    <section className="product-container product-answers" aria-labelledby="answers-title" itemScope itemType="https://schema.org/SoftwareApplication" itemID="https://www.xentropy.tech/#software">
+      <h2 id="answers-title">Service simulation and workflow testing, explained</h2>
+      <p><strong itemProp="name">Xentropy</strong> <span itemProp="description">simulates unavailable services from instructions, files, operation contracts, and initial state so you can test connected API workflows.</span> <meta itemProp="url" content="https://www.xentropy.tech/" /><a href="/docs/service-workspaces">Learn how to build a workflow</a>.</p>
+      <meta itemProp="applicationCategory" content="DeveloperApplication" /><meta itemProp="operatingSystem" content="Web browser, or Node.js 24+ on your computer" />
+      <h3>How does service simulation differ from a fixed mock response?</h3>
+      <p>A fixed mock returns configured responses. Xentropy uses Eve to produce outputs from your service context, request, and session state. Keep expected answers in test assertions, separate from the service instructions. Passing a test does not prove equivalence to the real service.</p>
+      <h3>Where do workflows and simulations run?</h3>
+      <p>The workflow graph runs in your browser or local Node.js runner. Real nodes call their APIs directly; simulated nodes call Xentropy’s hosted Eve service. Each test case starts a fresh session. <a href="/docs/service-boundary">Read the execution boundaries</a>.</p>
+      <h3>Can I combine real APIs and simulated services?</h3>
+      <p>Yes. Choose real or simulated execution for each node, then bind upstream outputs into downstream requests. Graphs support parallel branches and joins. A failed real call does not automatically switch to simulation. <a href="/docs/workflow-demos">Follow the workflow tutorial</a>.</p>
+      <h3>When should I use the local runner?</h3>
+      <p>Use the local runner for private endpoints, localhost services, or headers supplied from local environment variables. Browser calls require endpoints that allow browser access through CORS. <a href="/docs/api-reference">See the API and local runner guide</a>.</p>
+    </section>
     <section className="product-container home-bottom"><div><h2>Your next test doesn’t have to wait.</h2><p>Start with one missing dependency and the files you already have.</p></div><Button asChild><a href="/services">Open platform <ArrowUpRight size={16} /></a></Button></section>
     <p className="product-container scope-note">Xentropy models the behavior you define. Passing your tests does not establish equivalence to the original service. <a href="/docs/service-workspaces">Read how workflows run <ArrowUpRight size={12} /></a></p>
   </main>;

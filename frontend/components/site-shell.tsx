@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
 import { Button } from './ui/button';
 
-export function SiteHeader() {
+export function SiteHeader({ pathname, contentId = 'content' }: { pathname?: string; contentId?: string } = {}) {
   const [open, setOpen] = useState(false);
-  const path = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
+  const path = (pathname ?? (typeof window === 'undefined' ? '/' : window.location.pathname)).replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
   const workspacePage = path === '/services';
   const navigation = [
     { label: 'Product', href: '/' }, { label: 'Demo', href: '/services?example=checkout' },
-    { label: 'Platform', href: '/services' }, { label: 'Guides', href: '/resources/' },
+    { label: 'Platform', href: '/services' }, { label: 'Guides', href: '/resources' },
     { label: 'Docs', href: '/docs' },
   ];
   return <>
-    <a className="site-skip-link" href={`#${document.querySelector('main')?.id || 'content'}`}>Skip to content</a>
+    <a className="site-skip-link" href={`#${contentId}`}>Skip to content</a>
     <header className="site-header">
       <div className="site-header-inner">
-        <a className="site-logo" href="/" aria-label="Xentropy home"><span className="site-logo-mark" aria-hidden="true">x</span>Xentropy</a>
+        <a className="site-logo" href="/"><span className="site-logo-mark" aria-hidden="true">x</span>Xentropy</a>
         <nav className="site-navigation" id="site-navigation" aria-label="Primary navigation" data-open={open}>
           {navigation.map(({ label, href }) => <a key={href} href={href} aria-current={(href === '/' ? path === '/' || path === '/product' : path.startsWith(href.replace(/\/$/, ''))) ? 'page' : undefined}>{label}</a>)}
         </nav>
@@ -32,5 +32,5 @@ export function SiteHeader() {
   </>;
 }
 export function SiteFooter() {
-  return <footer className="shared-site-footer"><p>© {new Date().getUTCFullYear()} Detextit · Xentropy</p><nav aria-label="Footer"><a href="/agents">For agents</a><a href="/docs/sandbox-service">Simulation API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>;
+  return <footer className="shared-site-footer" itemScope itemType="https://schema.org/Organization"><p>© {new Date().getUTCFullYear()} <span itemProp="name">Detextit</span> · <span itemProp="brand">Xentropy</span></p><nav aria-label="Footer"><a href="/agents">For agents</a><a href="/docs/sandbox-service">Simulation API</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a itemProp="email" href="mailto:info.detextit@gmail.com">Contact</a></nav></footer>;
 }

@@ -47,3 +47,29 @@ Run `npm run check`, `npm test`, `npm run test:benchmark`, `npm run build`, runt
 For actual inference, configure a saved mixed real/simulated fixture and scoped token, then run `npm run test:graph-live`. Keep generated evidence separate from unit tests. Verify runtime health, authentication, real model output, session isolation, recovery, and cleanup before calling deployment complete.
 
 The production API loader imports `.generated/graph-api.mjs`, produced by `scripts/build-api.mjs` during the site build. Esbuild bundles the complete Eve, AI SDK, Clerk, Fastify, and Postgres JavaScript dependency graph so deployment does not depend on tracing Eve’s internal package imports. Only Node built-ins and the unused optional `pg-native` driver remain external; production uses the JavaScript Postgres driver. The generated directory is ignored by Git and recreated for each build.
+
+## Public search pages
+
+The site build renders homepage, guides, and documentation from the same React
+components used by the developer frontend. Their HTML includes the complete text;
+only mobile navigation needs JavaScript. `scripts/build-public-site.mjs` supplies
+per-page canonical and sharing metadata, robots.txt, and the sitemap. Canonicals
+use the production destination `https://www.xentropy.tech`. The editor routes are
+noindex; API and downloadable resource responses use X-Robots-Tag. Crawlers may
+still fetch those URLs to see the directives.
+
+Run `npm run build && npm run test:seo` before publishing public-page changes.
+This checks unique metadata, static content, structured markup, and internal
+links, downloads, and fragments. CI runs it after the production build. Add new
+public documents to the document registry and build download list, and update the
+audit's expected page count intentionally. Keep structured data consistent with
+visible content; do not add invented reviews, results, or modification dates.
+
+The social card source is `scripts/social-card.html`; render its 1200×630 viewport
+to `web/social-card.png` when changing the identity or wording.
+
+After deployment, submit `/sitemap.xml` in verified Search Console and Bing
+Webmaster Tools properties. Inspect representative URLs and track indexing,
+queries, conversions, and field Core Web Vitals. The October 2026 audit is retained
+in `docs/evidence/seo-audit-2026-10-10.json`. Lab checks do not establish search
+rankings or answer-engine citations.

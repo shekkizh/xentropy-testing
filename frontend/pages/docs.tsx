@@ -59,7 +59,7 @@ export default function DocsPage({ slug }: { slug?: string }) {
           <a href="/docs" className="docs-nav-overview" aria-current={!slug ? 'page' : undefined}><BookOpen aria-hidden="true" size={16} /> Documentation</a>
           {entries.map(([key, entry]) => <a key={key} href={`/docs/${key}`} aria-current={slug === key ? 'page' : undefined}>{entry.title}</a>)}
         </nav>
-        <a className="docs-guides-link" href="/resources/"><ArrowLeft aria-hidden="true" size={14} /> Guides and comparisons</a>
+        <a className="docs-guides-link" href="/resources"><ArrowLeft aria-hidden="true" size={14} /> Workflow testing guides</a>
       </aside>
 
       <div className="docs-main">
@@ -84,7 +84,7 @@ export default function DocsPage({ slug }: { slug?: string }) {
         ) : document ? (
           <article className="docs-article">
             <header className="docs-article-heading">
-              <a className="docs-breadcrumb" href="/docs">Documentation</a>
+              <nav aria-label="Breadcrumb" itemScope itemType="https://schema.org/BreadcrumbList"><span itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem"><a className="docs-breadcrumb" itemProp="item" href="/docs"><span itemProp="name">Documentation</span></a><meta itemProp="position" content="1" /></span><span itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem"> / <span itemProp="name">{document.title}</span><meta itemProp="item" content={`https://www.xentropy.tech/docs/${slug}`} /><meta itemProp="position" content="2" /></span></nav>
               <h1>{document.title}</h1>
               <p>{document.description}</p>
             </header>
@@ -102,7 +102,7 @@ export default function DocsPage({ slug }: { slug?: string }) {
                 }}
               >{document.body.replace(/^# [^\r\n]+\r?\n(?:\r?\n)*/, '')}</ReactMarkdown>
             </div>
-            <footer className="docs-article-footer"><FileText aria-hidden="true" size={15} /><span>Need a practical example?</span><a href="/resources/">Explore the guides <ArrowRight aria-hidden="true" size={14} /></a></footer>
+            <footer className="docs-article-footer"><FileText aria-hidden="true" size={15} /><span>Need a practical example?</span><a href="/resources">Explore the guides <ArrowRight aria-hidden="true" size={14} /></a></footer>
           </article>
         ) : null}
       </div>

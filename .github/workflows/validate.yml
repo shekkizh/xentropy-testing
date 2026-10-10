@@ -19,6 +19,7 @@ jobs:
       - run: npm test
       - run: npm run test:benchmark
       - run: npm run build
+      - run: npm run test:seo
       - run: npm ci --prefix runtime
       - run: npm run check --prefix runtime
       - run: npm run build:check --prefix runtime

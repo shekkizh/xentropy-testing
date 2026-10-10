@@ -3,24 +3,20 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
+import { buildPublicSite } from './build-public-site.mjs';
 import { configureServiceHtml } from './public-service-config.mjs';
 if (existsSync('.env')) loadEnvFile('.env');
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/resources', { recursive: true });
 execFileSync('node', ['scripts/build-api.mjs'], { stdio: 'inherit' });
 execFileSync('npm', ['run', 'build:ui'], { stdio: 'inherit' });
-const html = await readFile('showcase/index.html', 'utf8');
-await writeFile('dist/index.html', html);
+
 const docNames = ['service-workspaces','sandbox-service','api-reference','service-boundary','hosting','architecture','workflow-demos','service-simulation-platform'];
-for (const page of ['product','resources','docs',...docNames.map(name => `docs/${name}`)]) {
- await mkdir(`dist/${page}`, { recursive: true });
- await writeFile(`dist/${page}/index.html`, html);
-}
 for (const page of ['services','demo']) {
  await mkdir(`dist/${page}`, { recursive: true });
  await writeFile(`dist/${page}/index.html`, configureServiceHtml(await readFile('web/services.html','utf8')));
 }
-for (const file of ['theme.css','legal.css','resources.css','site-footer.js','favicon.svg']) await cp(`web/${file}`,`dist/${file}`);
+for (const file of ['theme.css','legal.css','resources.css','site-footer.js','public-site.js','favicon.svg']) await cp(`web/${file}`,`dist/${file}`);
 for (const page of ['agents','terms','privacy']) {
  await mkdir(`dist/${page}`, { recursive: true });
  await cp(`resources/${page}.html`,`dist/${page}/index.html`);
@@ -37,4 +33,6 @@ try {
  await cp('skills',`${stage}/xentropy/skills`,{recursive:true});
  execFileSync('zip',['-qr',resolve('dist/resources/xentropy-plugin.zip'),'.'],{cwd:stage});
 } finally { await rm(stage,{recursive:true,force:true}); }
+await cp('web/social-card.png', 'dist/social-card.png');
+await buildPublicSite();
 console.log('Built service agents, browser workflows, docs and local runner.');

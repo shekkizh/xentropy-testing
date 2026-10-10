@@ -16,7 +16,7 @@ for (const page of ['services','demo']) {
  await mkdir(`dist/${page}`, { recursive: true });
  await writeFile(`dist/${page}/index.html`, configureServiceHtml(await readFile('web/services.html','utf8')));
 }
-for (const file of ['theme.css','legal.css','resources.css','site-footer.js','public-site.js','favicon.svg']) await cp(`web/${file}`,`dist/${file}`);
+for (const file of ['theme.css','legal.css','resources.css','site-footer.js','public-site.js','no-js.css','favicon.svg']) await cp(`web/${file}`,`dist/${file}`);
 for (const page of ['agents','terms','privacy']) {
  await mkdir(`dist/${page}`, { recursive: true });
  await cp(`resources/${page}.html`,`dist/${page}/index.html`);

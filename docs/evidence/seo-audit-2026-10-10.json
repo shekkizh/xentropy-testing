@@ -71,7 +71,7 @@
     {
       "area": "Regression protection",
       "before": "No built-site SEO checks",
-      "after": "CI checks 15 indexable pages and 421 internal references plus static content, metadata, fragments, structured data and crawl controls"
+      "after": "CI checks 15 indexable pages and 436 internal references plus static content, metadata, fragments, structured data and crawl controls"
     }
   ],
   "validation": {
@@ -82,7 +82,13 @@
     "responsive_page_checks": 30,
     "javascript_disabled_page_checks": 15,
     "runtime_typecheck_and_compile": "passed; no provider inference or sandbox prewarm",
-    "gallery_interactions": "filter, template selection, trajectory loading and search passed"
+    "gallery_interactions": "filter, template selection, trajectory loading and search passed",
+    "delayed_navigation_script": {
+      "main_top_before_script_px": 63,
+      "main_top_after_script_px": 63,
+      "interactive_menu": "passed",
+      "javascript_disabled_navigation": "passed for homepage, docs and gallery"
+    }
   },
   "not_measured": [
     "Search Console indexing, impressions and queries (no connected property)",
@@ -99,5 +105,17 @@
     "https://developers.google.com/search/docs/appearance/ai-features",
     "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
     "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"
-  ]
+  ],
+  "first_production_check": {
+    "scores": {
+      "performance": 88,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100
+    },
+    "largest_contentful_paint_ms": 1014.629,
+    "cumulative_layout_shift": 0.2476913852092959,
+    "finding": "The no-JavaScript navigation fallback was visible until the navigation script loaded; production network delay exposed a layout shift not seen on loopback.",
+    "correction": "Load fallback navigation styles only through noscript, keeping the initial mobile layout stable for browsers with JavaScript enabled."
+  }
 }

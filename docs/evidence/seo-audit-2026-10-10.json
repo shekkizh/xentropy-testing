@@ -71,7 +71,7 @@
     {
       "area": "Regression protection",
       "before": "No built-site SEO checks",
-      "after": "CI checks 14 indexable pages and 380 internal references plus static content, metadata, fragments, structured data and crawl controls"
+      "after": "CI checks 14 indexable pages and 391 internal references plus static content, metadata, fragments, structured data and crawl controls"
     }
   ],
   "validation": {

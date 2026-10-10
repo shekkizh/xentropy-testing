@@ -34,3 +34,5 @@
 .legal-main code { padding: 2px 5px; border-radius: 4px; background: var(--muted); font-size: .9em; overflow-wrap: anywhere; }
 @media (max-width: 1000px) { .site-footer, .legal-header { padding-left: 30px; padding-right: 30px; } }
 @media (max-width: 720px) { .site-footer, .legal-header { padding: 22px; } .site-footer { align-items: flex-start; gap: 15px; } .site-footer .footer-nav { width: 100%; gap: 7px 20px; } .legal-main { padding-top: 30px; padding-bottom: 46px; } .legal-main h2 { margin-top: 28px; } }
+
+.legal-main pre { max-width: 100%; overflow-x: auto; padding: 16px; background: var(--muted); border-radius: 6px; font-size: 13px; line-height: 1.7; }

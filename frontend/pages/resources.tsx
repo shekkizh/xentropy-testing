@@ -1,32 +1,14 @@
-import { ArrowRight, BookOpen, CheckCircle2, FileText, GitCompareArrows } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, FileText, Code2 } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
 import '../docs.css';
 
 const guides = [
-  { title: 'Run a real workflow with a simulated dependency', description: 'Create service agents, connect a DAG, and run independent test cases.', href: '/docs/workflow-demos', type: 'Hands-on tutorial', icon: BookOpen },
-  {
-    title: 'Xentropy and Postman',
-    description: 'Use the API requests and tests you already have with an agent-simulated dependency.',
-    href: '/resources/xentropy-vs-postman/',
-    type: 'Comparison',
-    icon: GitCompareArrows,
-  },
-  {
-    title: 'Xentropy and WireMock',
-    description: 'Choose between configured mock behavior and agent-produced outputs grounded in your service context.',
-    href: '/resources/xentropy-vs-wiremock/',
-    type: 'Comparison',
-    icon: GitCompareArrows,
-  },
-  {
-    title: 'Test a connected workflow',
-    description: 'Define a service boundary, supply its rules, and check the outcomes with your own tests.',
-    href: '/resources/workflow-testing-with-simulated-services/',
-    type: 'Guide',
-    icon: BookOpen,
-  },
+  { title: 'Test real and simulated APIs together', description: 'Load a checkout graph, connect dependencies, and test success and failure cases.', href: '/docs/workflow-demos', type: 'Workflow tutorial', icon: BookOpen },
+  { title: 'Create services, workflows, and tests', description: 'Define service behavior, share state within a session, and bind actual outputs across a graph.', href: '/docs/service-workspaces', type: 'Setup guide', icon: FileText },
+  { title: 'Run workflow tests from your computer', description: 'Use scoped credentials and local environment variables with private API endpoints.', href: '/docs/api-reference', type: 'API and local runner', icon: Code2 },
+  { title: 'Understand simulation boundaries', description: 'Learn where code runs, how sessions are isolated, and what test evidence establishes.', href: '/docs/service-boundary', type: 'Execution guide', icon: FileText },
 ];
 
 export default function ResourcesPage() {
@@ -34,11 +16,11 @@ export default function ResourcesPage() {
     <main id="content" className="resources-page reading-page">
       <header className="reading-page-heading">
         <Badge variant="secondary"><BookOpen aria-hidden="true" size={13} /> Guides</Badge>
-        <h1>Start with one blocked workflow.</h1>
+        <h1>Service simulation and API testing guides.</h1>
         <p>Practical guides to service simulation and workflow testing.</p>
       </header>
 
-      <section className="guide-grid" aria-label="Guides and comparisons">
+      <section className="guide-grid" aria-label="Workflow testing guides">
         {guides.map(({ title, description, href, type, icon: Icon }) => (
           <Card key={href} className="guide-card">
             <CardHeader>
@@ -54,21 +36,15 @@ export default function ResourcesPage() {
       </section>
 
       <section className="resource-evidence" aria-labelledby="evidence-title">
-        <div className="resource-section-heading">
-          <CheckCircle2 aria-hidden="true" size={19} />
-          <div><h2 id="evidence-title">A recorded run, with a clear scope.</h2><p>Native client validation · October 6, 2026</p></div>
-        </div>
-        <p>Our own platform workload passed through the hosted API in a real Vercel Sandbox. It checked native API authorization, existing file references, a binary client, and detection of an injected regression. Cleanup was confirmed, and replay added no charge.</p>
-        <p className="evidence-scope">This run used supplied code and no model inference. It verifies that workload; missing-dependency fidelity and independent customer reuse remain pending.</p>
-        <div className="reading-actions">
-          <Button asChild variant="outline" size="sm"><a href="/resources/evidence/platform-dogfood-2026-10-06.json"><FileText aria-hidden="true" /> View run evidence</a></Button>
-          <Button asChild variant="ghost" size="sm"><a href="/docs/service-simulation-platform">Read the platform plan <ArrowRight aria-hidden="true" /></a></Button>
-        </div>
+        <div className="resource-section-heading"><CheckCircle2 aria-hidden="true" size={19} /><h2 id="evidence-title">Know what your test results establish.</h2></div>
+        <p>Inspect actual inputs, outputs, assertions, timing, and errors for every node. Results distinguish real API observations from agent-produced simulation outputs.</p>
+        <p>Each test case starts with fresh simulated state. Passing assertions checks the behavior you specified; it does not establish equivalence to the original service. The homepage checkout illustration is an example, not evidence of a live run.</p>
+        <a href="/docs/service-boundary">Read about sessions and test evidence <ArrowRight aria-hidden="true" size={14} /></a>
       </section>
 
       <Card className="resource-docs-link">
         <CardContent>
-          <div><h2>Ready to build?</h2><p>Read the platform workspace, agent, and hosted execution documentation.</p></div>
+          <div><h2>Ready to build?</h2><p>Read the service, workflow, and local runner documentation.</p></div>
           <Button asChild variant="outline"><a href="/docs">Open docs <ArrowRight aria-hidden="true" /></a></Button>
         </CardContent>
       </Card>

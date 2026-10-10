@@ -40,14 +40,14 @@ function Trajectory({ id }: { id: string }) {
   </section>;
 }
 export default function GalleryPage() {
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
   const selected = gallery.find(item => item.id === params.get('workflow'));
   const recording = recordings.find(item => item.id === params.get('trajectory'));
-  useEffect(() => { document.title = `${recording?.name || selected?.workflow.name || 'Workflow gallery'} · Xentropy`; }, [recording, selected]);
+  useEffect(() => { document.title = recording || selected ? `${recording?.name || selected?.workflow.name} · Xentropy` : 'Workflow Gallery & Service Simulation Examples | Xentropy'; }, [recording, selected]);
   const [query, setQuery] = useState('');
   const entries = gallery.filter(item => `${item.workflow.name} ${item.category} ${item.summary}`.toLowerCase().includes(query.toLowerCase()));
   return <main id="content" className="product-container gallery-page">
-    <div className="gallery-intro"><Badge variant="secondary">WORKFLOW GALLERY</Badge><h1>{recording ? recording.name : selected ? selected.workflow.name : 'See what you can build.'}</h1><p>{recording ? recording.summary : selected ? selected.summary : 'Explore service agents in connected workflows. Inspect recorded trajectories, then fork a starting point and make it your own.'}</p></div>
+    <noscript><p>Enable JavaScript to search workflows, inspect a template, or browse trajectory records. The gallery summaries below remain available.</p></noscript><div className="gallery-intro"><Badge variant="secondary">WORKFLOW GALLERY</Badge><h1>{recording ? recording.name : selected ? selected.workflow.name : 'See what you can build.'}</h1><p>{recording ? recording.summary : selected ? selected.summary : 'Explore service agents in connected workflows. Inspect recorded trajectories, then fork a starting point and make it your own.'}</p></div>
     {(selected || recording) && <a className="gallery-back" href="/gallery">← All workflows and trajectories</a>}
     {selected ? <>
       <div className="gallery-actions"><Badge variant="secondary">Editable template · no recorded run</Badge><Button asChild><a href={`/services?fork=${selected.id}`}><GitFork size={16} /> Fork workflow</a></Button></div>

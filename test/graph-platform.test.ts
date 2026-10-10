@@ -23,7 +23,8 @@ test('developer services page serves the React graph entrypoint and public API c
         });
         assert.equal(response.statusCode, 200);
         assert.match(response.headers['content-type']!, /text\/html/);
-        assert.match(response.body, /<div id="app"><\/div>/);
+        assert.match(response.body, /<div id="app"><main id="content">/);
+        assert.match(response.body, /<noscript>.*local runner/);
         assert.match(response.body, /type="module" src="\/ui\/app\.js"/);
         assert.match(response.body, /content="https:\/\/api\.example\.test"/);
         assert.doesNotMatch(response.body, /services\.js|prepareCommand|runCommand|workspace-id/i);

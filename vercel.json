@@ -61,6 +61,33 @@
           "value": "default-src 'self'; script-src 'self' https://related-flamingo-687.clerk.accounts.dev https://clerk.xentropy.tech https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com; frame-ancestors 'none'; base-uri 'none'"
         }
       ]
+    },
+    {
+      "source": "/v1/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/resources/:file(.*\\.(?:md|mjs|zip))",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "functions": {
@@ -75,6 +102,11 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/product/:path*",
+      "destination": "/",
+      "permanent": true
+    },
     {
       "source": "/sandbox/:path*",
       "destination": "/docs/sandbox-service",
@@ -101,5 +133,6 @@
       "path": "/v1/graph/maintenance",
       "schedule": "0 0 * * *"
     }
-  ]
+  ],
+  "trailingSlash": false
 }

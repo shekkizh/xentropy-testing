@@ -16,7 +16,8 @@
     "build:ui": "vite build",
     "test:benchmark": "node --test benchmarks/service-fidelity/test/*.test.mjs",
     "benchmark": "node --import tsx benchmarks/service-fidelity/run.mjs",
-    "test:graph-live": "node --env-file-if-exists=.env --import tsx scripts/test-graph-live.ts"
+    "test:graph-live": "node --env-file-if-exists=.env --import tsx scripts/test-graph-live.ts",
+    "test:seo": "node scripts/audit-seo.mjs"
   },
   "dependencies": {
     "@clerk/backend": "3.23.0",

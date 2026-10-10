@@ -1,0 +1,103 @@
+{
+  "date": "2026-10-10",
+  "scope": "Public production website and origin/main through gallery PR #28; original dirty checkout preserved",
+  "canonical_origin": "https://www.xentropy.tech",
+  "baseline": {
+    "lighthouse_version": "13.5.0",
+    "url": "https://www.xentropy.tech/",
+    "fetched_at": "2026-10-10T22:40:37.248Z",
+    "scores": {
+      "performance": 99,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100
+    },
+    "metrics": {
+      "first-contentful-paint": 1599.175,
+      "largest-contentful-paint": 1824.175,
+      "total-blocking-time": 0,
+      "cumulative-layout-shift": 0.02604799513973268
+    }
+  },
+  "built_site": {
+    "lighthouse_version": "13.5.0",
+    "url": "http://127.0.0.1:4331/",
+    "fetched_at": "2026-10-10T22:42:05.797Z",
+    "scores": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100
+    },
+    "metrics": {
+      "first-contentful-paint": 1501.4687,
+      "largest-contentful-paint": 1501.4687,
+      "total-blocking-time": 0,
+      "cumulative-layout-shift": 0
+    }
+  },
+  "comparison_caveat": "Baseline is live HTTPS; after is a loopback production build with production CSP but no CDN compression/cache. Lab scores are not field Core Web Vitals or ranking evidence.",
+  "findings_resolved": [
+    {
+      "area": "Indexing and rendering",
+      "before": "Homepage, guides and docs served identical 1063-byte homepage HTML with homepage canonical on redirecting apex host",
+      "after": "15 indexable HTML pages with full static text, individual titles, descriptions and canonical URLs on www"
+    },
+    {
+      "area": "Discovery",
+      "before": "robots.txt and sitemap.xml returned 404",
+      "after": "Allow-all robots with canonical sitemap; editor pages noindex and excluded from sitemap"
+    },
+    {
+      "area": "AEO and credibility",
+      "before": "Generic homepage pitch; retired comparison redirects and broken historical evidence link",
+      "after": "Visible direct answers about simulation, real API calls, session state and local execution; guides point to current documentation with explicit evidence limits"
+    },
+    {
+      "area": "Structured data",
+      "before": "No descriptive structured markup",
+      "after": "Visible-content Schema.org SoftwareApplication, Organization and BreadcrumbList microdata without changing CSP or inventing ratings"
+    },
+    {
+      "area": "Sharing",
+      "before": "No Open Graph or Twitter metadata",
+      "after": "Page-specific sharing metadata and 1200x630 PNG card"
+    },
+    {
+      "area": "Page experience",
+      "before": "Public pages downloaded React, Markdown, and editor code",
+      "after": "Prerendered homepage/docs/guides load a 794-byte navigation script; mobile code overflow fixed"
+    },
+    {
+      "area": "Regression protection",
+      "before": "No built-site SEO checks",
+      "after": "CI checks 15 indexable pages and 421 internal references plus static content, metadata, fragments, structured data and crawl controls"
+    }
+  ],
+  "validation": {
+    "unit_tests_passed": 63,
+    "benchmark_tests_passed": 46,
+    "benchmark_tests_skipped": 7,
+    "existing_browser_tests_passed": 6,
+    "responsive_page_checks": 30,
+    "javascript_disabled_page_checks": 15,
+    "runtime_typecheck_and_compile": "passed; no provider inference or sandbox prewarm",
+    "gallery_interactions": "filter, template selection, trajectory loading and search passed"
+  },
+  "not_measured": [
+    "Search Console indexing, impressions and queries (no connected property)",
+    "Bing Webmaster Tools indexing and crawl reports",
+    "Field Core Web Vitals and organic conversions",
+    "Backlinks, rankings, and answer-engine citations over time"
+  ],
+  "follow_up": [
+    "Submit canonical sitemap in verified Google Search Console and Bing Webmaster Tools properties",
+    "Inspect homepage and representative doc URL after production deployment; request recrawl where available",
+    "Review impressions, query coverage, conversions and AI citations after recrawl; use real customer evidence for future case studies"
+  ],
+  "guidance": [
+    "https://developers.google.com/search/docs/appearance/ai-features",
+    "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+    "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"
+  ]
+}

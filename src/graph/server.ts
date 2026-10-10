@@ -257,11 +257,21 @@ export async function createGraphServer(config: GraphConfiguration) {
         r.run.updatedAt = now();
         return r.run;
     }));
-    async function close(i: Identity, id: string, status: Run['status']) {
+    function recordRunnerErrors(run: Run, errors?: Run['runnerErrors']) {
+        if (errors === undefined) return;
+        if (!Array.isArray(errors) || errors.length > 201 || errors.some(error => !error || typeof error.message !== 'string' || !error.message.trim() || error.message.length > 4000 || (error.nodeId !== undefined && !run.workflow.nodes.some(node => node.id === error.nodeId))))
+            fail('Invalid runner diagnostics');
+        run.runnerErrors = errors.map(({ nodeId, message }) => ({ ...(nodeId === undefined ? {} : { nodeId }), message }));
+    }
+    async function close(i: Identity, id: string, status: Run['status'], runnerErrors?: Run['runnerErrors']) {
         const sessions = await runTx(i, id, r => {
+            if (active(r) || (r.run.status === 'cancelled' && status === 'failed'))
+                recordRunnerErrors(r.run, runnerErrors);
             if (!active(r)) {
-                if (r.run.status === 'cancelled' && status === 'failed')
+                if (r.run.status === 'cancelled' && status === 'failed') {
                     r.run.status = 'failed';
+                    r.run.updatedAt = now();
+                }
                 return [];
             }
             const selected = selectedNodes(r.run.workflow, r.run.testCase);
@@ -308,6 +318,7 @@ export async function createGraphServer(config: GraphConfiguration) {
         };
         Body: {
             status: Run['status'];
+            runnerErrors?: Run['runnerErrors'];
         };
     }>(`${p}/runs/:id/finish`, async (req) => {
         if (![
@@ -319,11 +330,12 @@ export async function createGraphServer(config: GraphConfiguration) {
             return runTx(i, req.params.id, r => {
                 if (!active(r))
                     fail('Run is closed', 409);
+                recordRunnerErrors(r.run, req.body.runnerErrors);
                 r.run.status = 'interrupted';
                 r.run.updatedAt = now();
                 return r.run;
             });
-        return close(i, req.params.id, req.body.status);
+        return close(i, req.params.id, req.body.status, req.body.runnerErrors);
     });
     app.post<{
         Params: {

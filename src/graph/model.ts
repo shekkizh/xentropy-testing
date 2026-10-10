@@ -82,6 +82,8 @@ export interface NodeResult {
     source: 'real' | 'simulate';
 }
 export interface Run {
+    /** Runner-reported diagnostics; never replace server-owned simulation evidence. */
+    runnerErrors?: { nodeId?: string; message: string }[];
     pricing?: {
         invocationCredits: number;
         maxRunCredits: number;

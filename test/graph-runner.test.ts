@@ -58,8 +58,9 @@ class FakeClient implements RunnerClient {
         assert.equal(result.source, 'real');
         this.run.nodes[result.nodeId] = structuredClone(result);
     }
-    async finishRun(_id: string, status: Run['status']) {
+    async finishRun(_id: string, status: Run['status'], runnerErrors?: Run['runnerErrors']) {
         this.run.status = status;
+        this.run.runnerErrors = runnerErrors;
         return this.run;
     }
     async cancelRun() {
@@ -349,6 +350,7 @@ test('budget admission failure is terminal rather than a network interruption', 
     const result = await runWorkflow(client, run);
     assert.equal(result.status, 'failed');
     assert.equal(client.cancelled, true);
+    assert.deepEqual(result.runnerErrors, ['reserve', 'quote'].map(nodeId => ({ nodeId, message: 'Run credit budget exhausted' })));
 });
 test('API client requires TLS except loopback and refuses redirects', async () => {
     const { GraphClient } = await import('../src/graph/client.js');
@@ -747,4 +749,12 @@ test('run admission propagates caller cancellation', async () => {
         idempotencyKey: 'admission-1', signal: controller.signal
     }), /abort/i);
     assert.equal(fetched, false);
+});
+
+test('runner diagnostics redact secrets even when a request fails before node evidence exists', async () => {
+    const { GraphApiError } = await import('../src/graph/client.js');
+    const run = fixture(), client = new FakeClient(run);
+    client.invoke = async () => { throw new GraphApiError('Rejected private-value', 402); };
+    const finished = await runWorkflow(client, run, { secrets: { API_KEY: 'private-value' } });
+    assert.deepEqual(finished.runnerErrors, ['reserve', 'quote'].map(nodeId => ({ nodeId, message: 'Rejected [redacted]' })));
 });

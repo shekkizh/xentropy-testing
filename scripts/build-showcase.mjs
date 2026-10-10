@@ -33,6 +33,12 @@ try {
  await cp('skills',`${stage}/xentropy/skills`,{recursive:true});
  execFileSync('zip',['-qr',resolve('dist/resources/xentropy-plugin.zip'),'.'],{cwd:stage});
 } finally { await rm(stage,{recursive:true,force:true}); }
+// Publish only the existing sanitized demonstration records, never raw runtime archives.
+for (const id of ['order-fulfillment', 'astronomy-checkout']) {
+ await mkdir(`dist/gallery-evidence/${id}`, { recursive: true });
+ for (const file of ['viewer.jsonl', 'report.json']) await cp(`docs/evidence/workflow-demos/${id}/${file}`, `dist/gallery-evidence/${id}/${file}`);
+}
+
 await cp('web/social-card.png', 'dist/social-card.png');
 await buildPublicSite();
 console.log('Built service agents, browser workflows, docs and local runner.');

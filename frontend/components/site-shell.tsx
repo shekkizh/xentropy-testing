@@ -7,7 +7,7 @@ export function SiteHeader({ pathname, contentId = 'content' }: { pathname?: str
   const path = (pathname ?? (typeof window === 'undefined' ? '/' : window.location.pathname)).replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
   const workspacePage = path === '/services';
   const navigation = [
-    { label: 'Product', href: '/' }, { label: 'Demo', href: '/services?example=checkout' },
+    { label: 'Product', href: '/' }, { label: 'Gallery', href: '/gallery' },
     { label: 'Platform', href: '/services' }, { label: 'Guides', href: '/resources' },
     { label: 'Docs', href: '/docs' },
   ];

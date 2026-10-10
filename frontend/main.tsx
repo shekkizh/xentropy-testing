@@ -9,7 +9,7 @@ if (root) {
   if (path === '/services' || path === '/demo') {
     // Keep the editor, authentication, and graph runtime out of public-page loads.
     void import('./workspace').then(({ Workspace }) => createRoot(root).render(<Workspace />));
-  } else if (root.dataset.prerendered === 'true') {
+  } else if (root.dataset.prerendered === 'true' && !(path === '/gallery' && window.location.search)) {
     hydrateRoot(root, <PublicPage path={path} />);
   } else {
     createRoot(root).render(<PublicPage path={path} />);

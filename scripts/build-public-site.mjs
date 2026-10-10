@@ -41,6 +41,7 @@ export async function buildPublicSite() {
   const { render, documents } = await import(pathToFileURL(outfile).href);
   const pages = [
     { path: '/', title: 'Service Simulation & API Workflow Testing | Xentropy', description: 'Simulate unavailable services with agents. Connect real and simulated APIs, run workflow tests in your browser or local runner, and inspect actual results.' },
+    { path: '/gallery', title: 'Workflow Gallery & Service Simulation Examples | Xentropy', description: 'Explore editable API workflow templates, stateful service simulations, and historical agent trajectories. Inspect an example and fork it into your own tests.' },
     { path: '/resources', title: 'Service Simulation & API Testing Guides | Xentropy', description: 'Learn to create service agents, test connected API workflows, use the local runner, and understand the boundaries of simulated service responses.' },
     { path: '/docs', title: 'Service Simulation Documentation | Xentropy', description: 'Set up service agents, connect workflow graphs, and run browser or local API tests. Explore Xentropy setup guides, execution boundaries, and API documentation.' },
     ...Object.entries(documents).map(([slug, doc]) => ({ path: `/docs/${slug}`, title: `${doc.title} | Xentropy Docs`, description: doc.description })),
@@ -48,7 +49,8 @@ export async function buildPublicSite() {
   // Public content is static; only the navigation needs client-side interaction.
   const template = (await readFile('showcase/index.html', 'utf8')).replace('/ui/app.js', '/public-site.js');
   for (const page of pages) {
-    const html = metadata(template.replace(/<div id="app">[\s\S]*<\/div>/, () => `<div id="app" data-prerendered="true">${render(page.path)}</div>`), page);
+    const pageTemplate = page.path === '/gallery' ? template.replace('/public-site.js', '/ui/app.js') : template;
+    const html = metadata(pageTemplate.replace(/<div id="app">[\s\S]*<\/div>/, () => `<div id="app" data-prerendered="true">${render(page.path)}</div>`), page);
     await mkdir(`dist${page.path}`, { recursive: true });
     await writeFile(`dist${page.path === '/' ? '' : page.path}/index.html`, html);
   }

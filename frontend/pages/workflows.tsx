@@ -4,6 +4,7 @@ import { validateWorkflow } from '../../src/graph/model';
 import { GraphClient } from '../../src/graph/client';
 import { runWorkflow } from '../../src/graph/runner';
 import { exampleWorkflow } from '../../src/graph/example';
+import { gallery, forkWorkflow, addGalleryComponent, addWorkflowComponent } from '../../src/graph/gallery';
 import './workflows.css';
 type Admission = {
     key: string;
@@ -205,15 +206,31 @@ export default function WorkflowsPage() {
         }).catch(() => {
         });
     }, []);
-    const [workflow, setWorkflow] = useState<Workflow>(() => location.pathname === '/demo' || new URLSearchParams(location.search).has('example') ? structuredClone(exampleWorkflow) : initial());
+    const [opening] = useState(() => {
+        const params = new URLSearchParams(location.search);
+        const entry = params.get('fork');
+        if (entry) {
+            try {
+                const component = params.get('component');
+                const draft = component ? addGalleryComponent(initial(), entry, component) : forkWorkflow(entry);
+                if (component) draft.name = `${draft.services[0].name} (fork)`;
+                return { workflow: draft, message: 'Gallery copy ready. Edit it, then sign in and save to add it to your dashboard. No simulation has run.' };
+            } catch (error) {
+                return { workflow: initial(), message: String(error instanceof Error ? error.message : error) };
+            }
+        }
+        return { workflow: location.pathname.replace(/\/$/, '') === '/demo' || params.has('example') ? structuredClone(exampleWorkflow) : initial(), message: '' };
+    });
+    const [workflow, setWorkflow] = useState<Workflow>(opening.workflow);
+    const [galleryComponent, setGalleryComponent] = useState('');
     const [tab, setTab] = useState('services');
     const [selected, setSelected] = useState('');
     const workflowRef = useRef(workflow);
     workflowRef.current = workflow;
     const editorRef = useRef('');
     editorRef.current = `${workflow.id}:${tab}:${selected}`;
-    const [selectedTest, setSelectedTest] = useState(() => location.pathname === '/demo' || new URLSearchParams(location.search).has('example') ? exampleWorkflow.tests[0].id : 'happy_path');
-    const [message, setMessage] = useState('');
+    const [selectedTest, setSelectedTest] = useState(opening.workflow.tests[0]?.id || '');
+    const [message, setMessage] = useState(opening.message);
     const [account, setAccount] = useState('Loading account…');
     const [authenticated, setAuthenticated] = useState(false);
     const [saved, setSaved] = useState<Workflow[]>([]);
@@ -357,15 +374,17 @@ export default function WorkflowsPage() {
                     if (user === previousUser)
                         return;
                     const changing = previousUser !== undefined;
+                    const previousAccount = previousUser;
                     previousUser = user;
                     accountEpoch.current++;
-                    if (changing) {
+                    if (changing && (!active || !!previousAccount)) {
                         updateAdmission(null);
                         setWorkflow(initial());
                         setSelected('');
                         setSelectedTest('happy_path');
                         setMessage('');
                         setTokens([]);
+                        setGalleryComponent('');
                     }
                     controller.current?.abort();
                     setAuthenticated(active);
@@ -591,6 +610,16 @@ export default function WorkflowsPage() {
                 setRun(null);
             }
         }}><option value="">Open saved workflow…</option>{saved.map(item => <option key={item.id} value={item.id}>{item.name} · r{item.revision}</option>)}</select></div>
+    <section className="graph-subpanel graph-reuse" aria-label="Reuse a component"><h2>Reuse an Eve-simulated component</h2><p>Copy a service agent into this workflow, including its instructions, files, operations, and initial state. The new node starts with sample input; connect it to your graph as needed.</p><div className="graph-row"><label>Available component<select disabled={busy || invalidJson} value={galleryComponent} onChange={e => setGalleryComponent(e.target.value)}><option value="">Choose a component…</option>{gallery.flatMap(entry => entry.workflow.services.map(service => <option key={`${entry.id}/${service.id}`} value={JSON.stringify(['gallery', entry.id, service.id])}>{service.name} · Gallery: {entry.workflow.name}</option>))}{saved.flatMap(source => source.services.map(service => <option key={`saved/${source.id}/${service.id}`} value={JSON.stringify(['saved', source.id, service.id])}>{service.name} · Saved: {source.name}</option>))}</select></label><button disabled={busy || invalidJson || !galleryComponent} onClick={() => {
+        try {
+            const [kind, entry, component] = JSON.parse(galleryComponent);
+            const source = saved.find(item => item.id === entry);
+            if (kind === 'saved' && !source) throw new Error('Saved workflow is no longer available.');
+            const next = kind === 'saved' ? addWorkflowComponent(workflow, source!, component) : addGalleryComponent(workflow, entry, component);
+            setWorkflow(next); setSelected(next.services.at(-1)!.id); setTab('services'); setRun(null);
+            setMessage('Component copied. Review its context and connect the new node in the graph, then save your workflow.');
+        } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    }}>Add component to workflow</button><a href="/gallery">Browse workflow gallery</a></div></section>
     <nav className="graph-tabs" aria-label="Workflow editor">{[
             'services', 'graph', 'tests', 'results', 'local access'
         ].map(item => <button disabled={invalidJson} key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => {

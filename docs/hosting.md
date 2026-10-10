@@ -52,7 +52,9 @@ The production API loader imports `.generated/graph-api.mjs`, produced by `scrip
 
 The site build renders homepage, guides, and documentation from the same React
 components used by the developer frontend. Their HTML includes the complete text;
-only mobile navigation needs JavaScript. `scripts/build-public-site.mjs` supplies
+only mobile navigation needs JavaScript on those pages. The gallery index is
+also prerendered, with React enabling search, template selection, and the
+trajectory reader after loading. Query variants canonicalize to the gallery index. `scripts/build-public-site.mjs` supplies
 per-page canonical and sharing metadata, robots.txt, and the sitemap. Canonicals
 use the production destination `https://www.xentropy.tech`. The editor routes are
 noindex; API and downloadable resource responses use X-Robots-Tag. Crawlers may

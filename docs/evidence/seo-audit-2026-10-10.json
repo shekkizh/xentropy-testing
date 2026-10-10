@@ -1,6 +1,6 @@
 {
   "date": "2026-10-10",
-  "scope": "Public production website and latest origin/main source; original dirty checkout preserved",
+  "scope": "Public production website and origin/main through gallery PR #28; original dirty checkout preserved",
   "canonical_origin": "https://www.xentropy.tech",
   "baseline": {
     "lighthouse_version": "13.5.0",
@@ -41,7 +41,7 @@
     {
       "area": "Indexing and rendering",
       "before": "Homepage, guides and docs served identical 1063-byte homepage HTML with homepage canonical on redirecting apex host",
-      "after": "14 indexable HTML pages with full static text, individual titles, descriptions and canonical URLs on www"
+      "after": "15 indexable HTML pages with full static text, individual titles, descriptions and canonical URLs on www"
     },
     {
       "area": "Discovery",
@@ -71,17 +71,18 @@
     {
       "area": "Regression protection",
       "before": "No built-site SEO checks",
-      "after": "CI checks 14 indexable pages and 391 internal references plus static content, metadata, fragments, structured data and crawl controls"
+      "after": "CI checks 15 indexable pages and 421 internal references plus static content, metadata, fragments, structured data and crawl controls"
     }
   ],
   "validation": {
-    "unit_tests_passed": 58,
+    "unit_tests_passed": 63,
     "benchmark_tests_passed": 46,
     "benchmark_tests_skipped": 7,
     "existing_browser_tests_passed": 6,
-    "responsive_page_checks": 28,
-    "javascript_disabled_page_checks": 14,
-    "runtime_typecheck_and_compile": "passed; no provider inference or sandbox prewarm"
+    "responsive_page_checks": 30,
+    "javascript_disabled_page_checks": 15,
+    "runtime_typecheck_and_compile": "passed; no provider inference or sandbox prewarm",
+    "gallery_interactions": "filter, template selection, trajectory loading and search passed"
   },
   "not_measured": [
     "Search Console indexing, impressions and queries (no connected property)",

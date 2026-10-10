@@ -5,7 +5,7 @@ import { siteOrigin } from './build-public-site.mjs';
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
 assert.equal(new Set(urls).size, urls.length, 'Sitemap URLs must be unique');
-assert.equal(urls.length, 14, 'Include every public page, excluding editor routes and aliases');
+assert.equal(urls.length, 15, 'Include every public page, excluding editor routes and aliases');
 const titles = new Set(), descriptions = new Set();
 const read = async path => readFile(`dist${path === '/' ? '' : path}/index.html`, 'utf8');
 const idCache = new Map();

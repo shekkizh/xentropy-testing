@@ -96,10 +96,22 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
         return original;
     const run = structuredClone(original);
     run.status = 'running';
+    delete run.runnerErrors;
     const selected = selectedNodes(run.workflow, run.testCase);
     const controller = new AbortController();
     let stopped = false, failed = false, transportFailure: unknown;
     const active = new Map<string, Promise<void>>(), instances = new Set<string>();
+    const diagnostics = (error?: unknown): NonNullable<Run['runnerErrors']> => {
+        const errors = Object.values(run.nodes).flatMap(result => result.error ? [{ nodeId: result.nodeId, message: result.error }] : []);
+        const message = error instanceof Error ? error.message : error === undefined ? undefined : String(error);
+        const combined: NonNullable<Run['runnerErrors']> = message && !errors.some(entry => entry.message === message) ? [...errors, { message }] : errors;
+        return combined.map(entry => {
+            let message = entry.message;
+            for (const secret of Object.values(options.secrets ?? {}))
+                if (secret) message = message.split(secret).join('[redacted]');
+            return { ...entry, message: message.slice(0, 4000) || 'Execution failed without an error message.' };
+        });
+    };
     const notify = () => options.onUpdate?.(structuredClone(run));
     let cancellation: Promise<unknown> | undefined;
     const abort = () => {
@@ -267,12 +279,14 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
         if (!stopped && assertionErrors(run.testCase, run.nodes).length)
             failed = true;
         const status = options.signal?.aborted ? 'cancelled' : failed ? 'failed' : 'passed';
-        const finished = await client.finishRun(run.id, status);
+        run.runnerErrors = diagnostics();
+        const finished = await client.finishRun(run.id, status, run.runnerErrors);
         Object.assign(run, finished);
         notify();
         return finished;
     }
     catch (error) {
+        run.runnerErrors = diagnostics(error);
         run.status = options.signal?.aborted ? 'cancelled' : 'interrupted';
         run.updatedAt = now();
         notify();
@@ -281,7 +295,7 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
             });
             return run;
         }
-        await client.finishRun(run.id, 'interrupted').catch(() => {
+        await client.finishRun(run.id, 'interrupted', run.runnerErrors).catch(() => {
         });
         throw error;
     }

@@ -541,3 +541,85 @@ test('mobile editor fits viewport and named edit controls are keyboard reachable
         name: 'Delete test case', exact: true
     })).toBeVisible();
 });
+
+test('disabled actions explain prerequisites and a gallery fork can sign in without losing edits', async ({ page }) => {
+    await page.addInitScript(() => {
+        const clerk: any = { load: async () => {}, addListener: (fn: () => void) => { clerk.changed = fn; return () => {}; }, openSignUp: () => { clerk.openSignIn(); }, openSignIn: () => {
+            clerk.user = { id: 'feedback-user' }; clerk.session = { getToken: async () => 'feedback-token' }; clerk.changed();
+        } };
+        (window as any).Clerk = clerk;
+    });
+    await page.route('**/services?example=checkout', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}"`) });
+    });
+    await page.route('**/v1/graph/**', route => route.fulfill({ json: { workflows: [], runs: [], tokens: [], auth: { provider: 'clerk', publishableKey: `pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}` } } }));
+    await page.goto('/services?example=checkout');
+    const run = page.getByRole('button', { name: 'Run test', exact: true });
+    await expect(run).toBeDisabled();
+    await expect(run).toHaveAccessibleDescription('Sign in or create an account to run tests.');
+    await expect(page.getByRole('button', { name: 'Save workflow', exact: true })).toHaveAccessibleDescription('Sign in or create an account to save this workflow.');
+    await page.getByLabel('Workflow name').fill('My edited fork');
+    await page.getByRole('link', { name: 'Sign in / create account' }).click();
+    await page.getByRole('button', { name: 'Create account', exact: true }).click();
+    await expect(run).toBeEnabled();
+    await expect(run).not.toHaveAttribute('aria-describedby');
+    await expect(page.getByLabel('Workflow name')).toHaveValue('My edited fork');
+    await page.getByRole('button', { name: 'tests', exact: true }).click();
+    await page.getByLabel('Workflow input (JSON)').fill('{');
+    await expect(run).toBeDisabled();
+    await expect(run).toHaveAccessibleDescription('Correct invalid JSON in the current editor first.');
+    await page.getByLabel('Workflow input (JSON)').fill('{}');
+    await expect(run).toBeEnabled();
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await expect(run).toHaveAccessibleDescription(/Resolve .* setup issue/);
+    await page.getByRole('button', { name: 'graph', exact: true }).click();
+    await expect(page.getByRole('button', { name: '+ Add component', exact: true })).toHaveAccessibleDescription('Add a service before adding a component.');
+});
+
+test('failed historical runs explain the component, assertion mismatch, skipped work and downloadable evidence', async ({ page }) => {
+    const workflow = structuredClone(exampleWorkflow);
+    const record: Run = {
+        id: 'failure-evidence', runnerErrors: [{ nodeId: 'checkout', message: 'Run credit budget exhausted' }], workflow, testCase: workflow.tests[0], location: 'browser', status: 'failed', createdAt: '2026-10-10T10:00:00.000Z', updatedAt: '2026-10-10T10:00:02.000Z', nodes: {
+            reserve: { nodeId: 'reserve', status: 'failed', source: 'simulate', input: { quantity: 2 }, output: { reserved: false }, error: 'Assertion failed at /reserved', startedAt: '2026-10-10T10:00:00.100Z', finishedAt: '2026-10-10T10:00:01.100Z' },
+            quote: { nodeId: 'quote', status: 'failed', source: 'real', input: {}, output: { error: '<script>alert("unsafe")</script>' }, httpStatus: 503, error: 'Unexpected HTTP 503', startedAt: '2026-10-10T10:00:00.100Z', finishedAt: '2026-10-10T10:00:01.500Z' },
+            checkout: { nodeId: 'checkout', status: 'skipped', source: 'simulate' }
+        }
+    };
+    await page.addInitScript(() => { (window as any).Clerk = { user: { id: 'feedback-user' }, session: { getToken: async () => 'feedback-token' }, load: async () => {}, addListener: () => () => {} }; });
+    await page.route('**/services', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}"`) });
+    });
+    await page.route('**/v1/graph/**', route => {
+        const path = new URL(route.request().url()).pathname;
+        return route.fulfill({ json: path.endsWith('/runs') ? { runs: [record] } : path.endsWith('/failure-evidence') ? record : { workflows: [], tokens: [], auth: { provider: 'clerk', publishableKey: `pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}` } } });
+    });
+    await page.goto('/services');
+    await page.getByRole('button', { name: 'results', exact: true }).click();
+    await page.getByRole('complementary').getByRole('button').filter({ hasText: 'Domestic order' }).click();
+    await expect(page.getByRole('region', { name: 'Failure details' })).toContainText('reserve: Assertion failed at /reserved');
+    await expect(page.getByRole('region', { name: 'Failure details' })).toContainText('quote: Unexpected HTTP 503');
+    const reserve = page.locator('#result-reserve');
+    await expect(reserve).toContainText('Duration: 1000 ms');
+    await expect(reserve).toContainText('Failed · Output /reserved');
+    await expect(reserve).toContainText('Expectedtrue');
+    await expect(reserve).toContainText('Actualfalse');
+    await expect(page.locator('#result-checkout')).toContainText('Runner reported: Run credit budget exhausted');
+    await expect(page.locator('#result-checkout')).toContainText('Not evaluated');
+    await expect(page.locator('#result-checkout')).toContainText('dependencies that did not pass: reserve, quote');
+    await expect(page.locator('#result-quote pre').last()).toHaveText(JSON.stringify(record.nodes.quote.output, null, 2));
+    await expect(page.locator('#result-quote script')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Execution log' })).toContainText('quote failed · HTTP 503');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download run results' }).click();
+    const evidence = await download;
+    expect(evidence.suggestedFilename()).toBe('failure-evidence-results.json');
+    const stream = await evidence.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream!) chunks.push(chunk);
+    expect(JSON.parse(Buffer.concat(chunks).toString())).toEqual(record);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: 'test-results/workflow-failure-mobile.png', fullPage: true });
+});

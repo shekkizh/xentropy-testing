@@ -3,7 +3,7 @@ export interface RunnerClient {
     invoke(runId: string, nodeId: string, input: Json, key: string, signal?: AbortSignal): Promise<Invocation>;
     invocation(runId: string, id: string, signal?: AbortSignal): Promise<Invocation>;
     recordNode(runId: string, result: NodeResult): Promise<unknown>;
-    finishRun(runId: string, status: 'passed' | 'failed' | 'cancelled' | 'interrupted'): Promise<Run>;
+    finishRun(runId: string, status: 'passed' | 'failed' | 'cancelled' | 'interrupted', runnerErrors?: Run['runnerErrors']): Promise<Run>;
     cancelRun(runId: string): Promise<unknown>;
     heartbeat(runId: string, signal?: AbortSignal): Promise<unknown>;
 }
@@ -102,9 +102,9 @@ export class GraphClient implements RunnerClient {
             result
         });
     }
-    finishRun(id: string, status: 'passed' | 'failed' | 'cancelled' | 'interrupted'): Promise<Run> {
+    finishRun(id: string, status: 'passed' | 'failed' | 'cancelled' | 'interrupted', runnerErrors?: Run['runnerErrors']): Promise<Run> {
         return this.request(`/runs/${encodeURIComponent(id)}/finish`, 'POST', {
-            status
+            status, ...(runnerErrors === undefined ? {} : { runnerErrors })
         });
     }
     cancelRun(id: string): Promise<Run> {

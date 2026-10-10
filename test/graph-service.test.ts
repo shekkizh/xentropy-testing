@@ -547,3 +547,28 @@ test('runner can recover admission of a pinned revision after the saved workflow
         await f.close();
     }
 });
+
+test('runner diagnostics survive cancellation and history without changing simulation evidence', async () => {
+    const f = await fixture();
+    try {
+        const run = (await f.request('POST', '/runs', { workflow, testCaseId: 'happy', location: 'browser' })).json();
+        const runnerErrors = [{ nodeId: 'first', message: 'Run credit budget exhausted' }];
+        const invalid = await f.request('POST', `/runs/${run.id}/finish`, { status: 'interrupted', runnerErrors: [{ nodeId: 'foreign-node', message: 'Invalid' }] });
+        assert.equal(invalid.statusCode, 400);
+        assert.equal((await f.request('POST', `/runs/${run.id}/finish`, { status: 'interrupted', runnerErrors: [{ message: 'x'.repeat(4001) }] })).statusCode, 400);
+        await f.request('POST', `/runs/${run.id}/cancel`);
+        const finished = (await f.request('POST', `/runs/${run.id}/finish`, { status: 'failed', runnerErrors })).json();
+        assert.deepEqual(finished.runnerErrors, runnerErrors);
+        assert.equal(finished.status, 'failed');
+        assert.equal(finished.nodes.first.status, 'skipped');
+        assert.equal(finished.nodes.first.output, undefined);
+        const saved = (await f.request('GET', `/runs/${run.id}`)).json();
+        assert.deepEqual(saved.runnerErrors, runnerErrors);
+        const history = (await f.request('GET', '/runs')).json();
+        assert.deepEqual(history.runs.find((item: any) => item.id === run.id).runnerErrors, runnerErrors);
+        const recoverable = (await f.request('POST', '/runs', { workflow, testCaseId: 'happy', location: 'browser' })).json();
+        await f.request('POST', `/runs/${recoverable.id}/finish`, { status: 'interrupted', runnerErrors: [{ message: 'Connection interrupted' }] });
+        const cleared = (await f.request('POST', `/runs/${recoverable.id}/finish`, { status: 'cancelled', runnerErrors: [] })).json();
+        assert.deepEqual(cleared.runnerErrors, []);
+    } finally { await f.close(); }
+});

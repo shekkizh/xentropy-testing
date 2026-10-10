@@ -5,6 +5,8 @@ import { GraphClient } from '../../src/graph/client';
 import { runWorkflow } from '../../src/graph/runner';
 import { exampleWorkflow } from '../../src/graph/example';
 import { gallery, forkWorkflow, addGalleryComponent, addWorkflowComponent } from '../../src/graph/gallery';
+import { ActionButton } from '../components/action-button';
+import { RunEvidence } from '../components/run-evidence';
 import './workflows.css';
 type Admission = {
     key: string;
@@ -444,6 +446,9 @@ export default function WorkflowsPage() {
             'Workflow structure is invalid.'
         ];
     }
+    const busyReason = busy ? 'A run is in progress. Wait for it to finish or cancel it.' : '';
+    const jsonReason = invalidJson ? 'Correct invalid JSON in the current editor first.' : '';
+    const runReason = busyReason || (pendingAdmission && 'Recover or cancel the pending run before starting another.') || (!authenticated && 'Sign in or create an account to run tests.') || jsonReason || (validation.length ? `Resolve ${validation.length} setup issue${validation.length === 1 ? '' : 's'} listed below before running.` : '');
     const execute = async (cases: TestCase[], existing?: Run) => {
         const epoch = accountEpoch.current;
         const issues = existing ? validateWorkflow(existing.workflow) : validation;
@@ -568,7 +573,7 @@ export default function WorkflowsPage() {
     {pendingAdmission && !busy && <section className="graph-subpanel" aria-label="Pending run admission"><h2>Run creation needs recovery</h2><p>The request may already have created a session. These actions reuse the original request identifier.</p><button onClick={() => void recoverAdmission()}>Recover pending run</button><button onClick={() => void recoverAdmission(true)}>Recover and cancel pending run</button></section>}{message && <p className="graph-alert" role="alert">{message}</p>}
     <div className="graph-toolbar"><label>Workflow name<input value={workflow.name} disabled={busy} onChange={e => change({
             name: e.target.value
-        })}/></label><button disabled={busy || !authenticated || invalidJson} onClick={() => void attempt(async () => {
+        })}/></label><ActionButton reason={busyReason || (!authenticated && 'Sign in or create an account to save this workflow.') || jsonReason} onClick={() => void attempt(async () => {
             if (validation.length)
                 throw new Error(validation.join('\n'));
             if (document.querySelector('[aria-invalid="true"]'))
@@ -577,11 +582,11 @@ export default function WorkflowsPage() {
             setWorkflow(result.workflow || result);
             await refresh();
             setMessage('Workflow saved.');
-        })}>Save workflow</button><button disabled={busy} onClick={() => {
+        })}>Save workflow</ActionButton><ActionButton reason={busyReason} onClick={() => {
             setWorkflow(initial());
             setSelected('');
             setRun(null);
-        }}>New</button><button onClick={() => download(workflow)}>Export JSON</button><label className="graph-file">Import JSON<input type="file" accept="application/json,.json" disabled={busy} onChange={event => {
+        }}>New</ActionButton><button onClick={() => download(workflow)}>Export JSON</button><label className="graph-file">Import JSON<input type="file" accept="application/json,.json" disabled={busy} onChange={event => {
             const file = event.target.files?.[0];
             const owner = accountEpoch.current;
             const draft = workflow;
@@ -610,7 +615,7 @@ export default function WorkflowsPage() {
                 setRun(null);
             }
         }}><option value="">Open saved workflow…</option>{saved.map(item => <option key={item.id} value={item.id}>{item.name} · r{item.revision}</option>)}</select></div>
-    <section className="graph-subpanel graph-reuse" aria-label="Reuse a component"><h2>Reuse an Eve-simulated component</h2><p>Copy a service agent into this workflow, including its instructions, files, operations, and initial state. The new node starts with sample input; connect it to your graph as needed.</p><div className="graph-row"><label>Available component<select disabled={busy || invalidJson} value={galleryComponent} onChange={e => setGalleryComponent(e.target.value)}><option value="">Choose a component…</option>{gallery.flatMap(entry => entry.workflow.services.map(service => <option key={`${entry.id}/${service.id}`} value={JSON.stringify(['gallery', entry.id, service.id])}>{service.name} · Gallery: {entry.workflow.name}</option>))}{saved.flatMap(source => source.services.map(service => <option key={`saved/${source.id}/${service.id}`} value={JSON.stringify(['saved', source.id, service.id])}>{service.name} · Saved: {source.name}</option>))}</select></label><button disabled={busy || invalidJson || !galleryComponent} onClick={() => {
+    <section className="graph-subpanel graph-reuse" aria-label="Reuse a component"><h2>Reuse an Eve-simulated component</h2><p>Copy a service agent into this workflow, including its instructions, files, operations, and initial state. The new node starts with sample input; connect it to your graph as needed.</p><div className="graph-row"><label>Available component<select disabled={busy || invalidJson} value={galleryComponent} onChange={e => setGalleryComponent(e.target.value)}><option value="">Choose a component…</option>{gallery.flatMap(entry => entry.workflow.services.map(service => <option key={`${entry.id}/${service.id}`} value={JSON.stringify(['gallery', entry.id, service.id])}>{service.name} · Gallery: {entry.workflow.name}</option>))}{saved.flatMap(source => source.services.map(service => <option key={`saved/${source.id}/${service.id}`} value={JSON.stringify(['saved', source.id, service.id])}>{service.name} · Saved: {source.name}</option>))}</select></label><ActionButton reason={busyReason || jsonReason || (!galleryComponent && 'Choose an available component first.')} onClick={() => {
         try {
             const [kind, entry, component] = JSON.parse(galleryComponent);
             const source = saved.find(item => item.id === entry);
@@ -619,14 +624,15 @@ export default function WorkflowsPage() {
             setWorkflow(next); setSelected(next.services.at(-1)!.id); setTab('services'); setRun(null);
             setMessage('Component copied. Review its context and connect the new node in the graph, then save your workflow.');
         } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
-    }}>Add component to workflow</button><a href="/gallery">Browse workflow gallery</a></div></section>
+    }}>Add component to workflow</ActionButton><a href="/gallery">Browse workflow gallery</a></div></section>
     <nav className="graph-tabs" aria-label="Workflow editor">{[
             'services', 'graph', 'tests', 'results', 'local access'
-        ].map(item => <button disabled={invalidJson} key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => {
+        ].map(item => <ActionButton reason={jsonReason} key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => {
                 setTab(item);
                 setSelected('');
-            }}>{item}</button>)}</nav>
-    <fieldset className="graph-editing" disabled={busy}>
+            }}>{item}</ActionButton>)}</nav>
+    {busy && <p id="workflow-busy-reason" className="graph-help" role="status">Editing is disabled while a run is in progress. Wait for it to finish or cancel it.</p>}
+    <fieldset className="graph-editing" disabled={busy} aria-label="Workflow configuration" aria-describedby={busy ? "workflow-busy-reason" : undefined}>
     {tab === 'services' && <section className="graph-split"><aside><h2>Service agents</h2><p>Describe a service once, then reuse it across workflow nodes.</p>{workflow.services.map(item => <button className="graph-list-item" aria-pressed={service?.id === item.id} key={item.id} onClick={() => setSelected(item.id)}>{item.name}<small>Revision {item.revision} · {item.operations.length} operations</small></button>)}<button onClick={() => {
                 const value: ServiceDefinition = {
                     id: uid('service'), revision: 1, name: 'New service', instructions: '', files: [], operations: [
@@ -699,7 +705,7 @@ export default function WorkflowsPage() {
                     });
                     setSelected('');
                 }}>Delete service</button></article> : <article className="graph-empty"><h2>Create your first service agent</h2><p>Add the service’s behavior and context, then define its operations.</p></article>}</section>}
-    {tab === 'graph' && <section><div className="graph-row"><div><h2>Workflow graph</h2><p>Dependencies connect outputs to downstream requests. Branches run concurrently; joins wait for every dependency.</p></div><button disabled={!workflow.services.length} onClick={() => {
+    {tab === 'graph' && <section><div className="graph-row"><div><h2>Workflow graph</h2><p>Dependencies connect outputs to downstream requests. Branches run concurrently; joins wait for every dependency.</p></div><ActionButton reason={!workflow.services.length && 'Add a service before adding a component.'} onClick={() => {
                 const first = workflow.services[0];
                 const id = uid('node');
                 change({
@@ -710,7 +716,7 @@ export default function WorkflowsPage() {
                     ]
                 });
                 setSelected(id);
-            }}>+ Add component</button></div><GraphCanvas workflow={workflow} selected={node?.id} run={run} onSelect={setSelected}/>{node && <article className="graph-node-editor"><h3>Component settings</h3><div className="graph-columns"><label>Node ID<input value={node.id} readOnly/><small>Use this identifier in bindings and assertions.</small></label><label>Service<select value={node.serviceId} onChange={event => {
+            }}>+ Add component</ActionButton></div><GraphCanvas workflow={workflow} selected={node?.id} run={run} onSelect={setSelected}/>{node && <article className="graph-node-editor"><h3>Component settings</h3><div className="graph-columns"><label>Node ID<input value={node.id} readOnly/><small>Use this identifier in bindings and assertions.</small></label><label>Service<select value={node.serviceId} onChange={event => {
                     const chosen = workflow.services.find(item => item.id === event.target.value)!;
                     editNode({
                         serviceId: chosen.id, operationId: chosen.operations[0]?.id || '', instanceId: chosen.id
@@ -844,33 +850,33 @@ export default function WorkflowsPage() {
                             } : a)
                         })}/></>}<button onClick={() => editTest({
                         assertions: test.assertions.filter((_, i) => i !== index)
-                    })}>Remove assertion</button></div>)}<button disabled={!workflow.nodes.length} onClick={() => editTest({
+                    })}>Remove assertion</button></div>)}<ActionButton reason={!workflow.nodes.length && 'Add a component before adding an assertion.'} onClick={() => editTest({
                     assertions: [
                         ...test.assertions, {
                             nodeId: workflow.nodes[0].id, path: '', equals: {}
                         }
                     ]
-                })}>+ Add assertion</button><button className="graph-danger" onClick={() => {
+                })}>+ Add assertion</ActionButton><button className="graph-danger" onClick={() => {
                     change({
                         tests: workflow.tests.filter(item => item.id !== test.id)
                     });
                     setSelectedTest('');
                 }}>Delete test case</button></article>}</section>}
     </fieldset>
-    {tab === 'results' && <section className="graph-split"><aside><h2>Run history</h2><button disabled={!authenticated || busy} onClick={() => void attempt(refresh)}>Refresh history</button>{history.map(item => <button disabled={busy} className="graph-list-item" key={item.id} onClick={() => void attempt(async () => setRun(await api(`/runs/${encodeURIComponent(item.id)}`)))}>{item.testCase.name}<small>{item.status} · {new Date(item.createdAt).toLocaleString()} · {item.location}</small></button>)}</aside><article>{run ? <><h2>{run.testCase.name} · {run.status}</h2><p>Session <code>{run.id}</code> · {run.location} runner · workflow revision {run.workflow.revision}</p>{!busy && run.status === 'running' && run.location === 'browser' && <div className="graph-subpanel"><p>The server still has an active run. Recovery becomes available after 30 seconds without a runner heartbeat.</p><button onClick={() => void attempt(async () => {
+    {tab === 'results' && <section className="graph-split"><aside><h2>Run history</h2><ActionButton reason={busyReason || (!authenticated && 'Sign in to load your run history.')} onClick={() => void attempt(refresh)}>Refresh history</ActionButton>{history.map(item => <ActionButton reason={busyReason} className="graph-list-item" key={item.id} onClick={() => void attempt(async () => setRun(await api(`/runs/${encodeURIComponent(item.id)}`)))}>{item.testCase.name}<small>{item.status} · {new Date(item.createdAt).toLocaleString()} · {item.location}</small></ActionButton>)}</aside><article>{run ? <><h2>{run.testCase.name} · {run.status}</h2><p>Session <code>{run.id}</code> · {run.location} runner · workflow revision {run.workflow.revision}</p>{!busy && run.status === 'running' && run.location === 'browser' && <div className="graph-subpanel"><p>The server still has an active run. Recovery becomes available after 30 seconds without a runner heartbeat.</p><button onClick={() => void attempt(async () => {
                 const latest = await api(`/runs/${encodeURIComponent(run.id)}`);
                 setRun(latest);
                 if (latest.status === 'running')
                     setMessage('A runner is still active. Check again after its heartbeat expires.');
-            })}>Check recovery</button></div>}{run.status === 'interrupted' && run.location === 'browser' && <button disabled={busy} onClick={() => void attempt(() => execute([
+            })}>Check recovery</button></div>}{run.status === 'interrupted' && run.location === 'browser' && <ActionButton reason={busyReason} onClick={() => void attempt(() => execute([
                         run.testCase
-                    ], run))}>Resume interrupted run</button>}{!busy && [
+                    ], run))}>Resume interrupted run</ActionButton>}{!busy && [
                 'running', 'interrupted'
             ].includes(run.status) && <button onClick={() => void attempt(async () => {
                 setRun(await api(`/runs/${encodeURIComponent(run.id)}/cancel`, 'POST', {}));
                 await refresh();
-            })}>Cancel selected run</button>}{Object.values(run.nodes).map(result => <details className="graph-subpanel" key={result.nodeId} open><summary>{result.nodeId} · {result.status} · {result.source}</summary>{result.httpStatus && <p>HTTP {result.httpStatus}</p>}{result.error && <p role="alert">{result.error}</p>}<h4>Input</h4><pre>{pretty(result.input)}</pre><h4>Output</h4><pre>{pretty(result.output)}</pre><small>{result.startedAt} {result.finishedAt && `→ ${result.finishedAt}`}</small></details>)}</> : <><h2>No run selected</h2><p>Run a test case or select a previous result to inspect its requests and outputs.</p></>}</article></section>}
-    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p><pre>{`export XENTROPY_API_URL=${origin}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ./workflow.json`}</pre><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><button disabled={!authenticated} onClick={() => void attempt(async () => {
+            })}>Cancel selected run</button>}<RunEvidence run={run}/></> : <><h2>No run selected</h2><p>Run a test case or select a previous result to inspect its requests and outputs.</p></>}</article></section>}
+    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p><pre>{`export XENTROPY_API_URL=${origin}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ./workflow.json`}</pre><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><ActionButton reason={!authenticated && 'Sign in or create an account to create a runner token.'} onClick={() => void attempt(async () => {
                 if (!saved.some(item => item.id === workflow.id))
                     throw new Error('Save this workflow before creating its runner token.');
                 const created = await api('/tokens', 'POST', {
@@ -878,21 +884,21 @@ export default function WorkflowsPage() {
                 });
                 setToken(created.token);
                 await refresh();
-            })}>Create workflow-scoped runner token</button>{token && <div className="graph-subpanel"><p>This token is shown once. Copy it now; it is kept only in this tab’s memory.</p><code className="graph-token">{token}</code><button onClick={() => {
+            })}>Create workflow-scoped runner token</ActionButton>{token && <div className="graph-subpanel"><p>This token is shown once. Copy it now; it is kept only in this tab’s memory.</p><code className="graph-token">{token}</code><button onClick={() => {
                     setToken('');
                 }}>Hide token</button></div>}<h3>Runner credentials</h3>{tokens.map(item => <div className="graph-row" key={item.id}><span>{item.name}</span><button onClick={() => void attempt(async () => {
                     await api(`/tokens/${encodeURIComponent(item.id)}`, 'DELETE');
                     await refresh();
                 })}>Revoke</button></div>)}</section>}
-    <section className="graph-runbar"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>Runs here in your browser. Agent requests run on xEntropy.</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="graph-primary" disabled={busy || !!pendingAdmission || invalidJson || !authenticated || !test || !!validation.length} onClick={() => void attempt(async () => {
+    <section className="graph-runbar" aria-label="Run controls"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>Runs here in your browser. Agent requests run on xEntropy.</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><ActionButton className="graph-primary" reason={runReason || (!test && 'Add a test case before running.')} onClick={() => void attempt(async () => {
             setTab('results');
             await execute([
                 test
             ]);
-        })}>Run test</button><button disabled={busy || !!pendingAdmission || invalidJson || !authenticated || !workflow.tests.length || !!validation.length} onClick={() => void attempt(async () => {
+        })}>Run test</ActionButton><ActionButton reason={runReason || (!workflow.tests.length && 'Add a test case before running.')} onClick={() => void attempt(async () => {
             setTab('results');
             await execute(workflow.tests);
-        })}>Run suite</button>{busy && <button onClick={() => {
+        })}>Run suite</ActionButton>{busy && <button onClick={() => {
                 if (admissionRef.current)
                     updateAdmission({
                         ...admissionRef.current, cancelRequested: true
@@ -903,7 +909,7 @@ export default function WorkflowsPage() {
                     void attempt(async () => {
                         setRun(await api(`/runs/${cancelling}/cancel`, 'POST', {}));
                     });
-            }}>Cancel run</button>}</section>
+            }}>Cancel run</button>}{!authenticated && <a href="#account-access">Sign in / create account ↑</a>}</section>
     {!!validation.length && <details className="graph-validation"><summary>{validation.length} setup issue{validation.length === 1 ? '' : 's'} to resolve</summary><ul>{validation.map((error, index) => <li key={index}>{error}</li>)}</ul></details>}
   </main></EditorValidity.Provider>;
 }

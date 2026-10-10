@@ -66,8 +66,6 @@
   .site-header-actions { gap: 10px; }
   .site-navigation { display: none; order: 3; flex-basis: 100%; gap: 0; padding: 0 0 12px; flex-direction: column; }
   .site-navigation[data-open="true"] { display: flex; }
-  html:not(.js) .site-navigation { display: flex; }
-  html:not(.js) .site-menu-button { display: none; }
   .site-navigation a { min-height: 42px; padding: 0 10px; border-radius: 5px; }
   .site-navigation a[aria-current="page"] { background: var(--header-border); }
   .site-navigation a[aria-current="page"]::after { display: none; }

@@ -1,0 +1,5 @@
+/* Loaded only inside <noscript>, so slow scripts never change initial layout. */
+@media (max-width: 760px) {
+  .site-navigation { display: flex; }
+  .site-menu-button { display: none; }
+}

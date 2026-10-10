@@ -8,6 +8,7 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '
 export function metadata(html, { path, title, description, index = true }) {
   const url = `${siteOrigin}${path}`;
   const head = `
+  <noscript><link rel="stylesheet" href="/no-js.css"></noscript>
   <title>${escape(title)}</title>
   <meta name="description" content="${escape(description)}">
   <link rel="canonical" href="${url}">

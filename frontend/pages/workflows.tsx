@@ -72,7 +72,8 @@ function JsonEditor({ label, value, onChange }: {
 }) {
     const report = useContext(EditorValidity);
     const editorId = useId();
-    const [text, setText] = useState(pretty(value));
+    const serialized = pretty(value);
+    const [text, setText] = useState(serialized);
     const [error, setError] = useState('');
     useEffect(() => {
         report(editorId, !!error);
@@ -81,10 +82,10 @@ function JsonEditor({ label, value, onChange }: {
         error, editorId, report
     ]);
     useEffect(() => {
-        setText(pretty(value));
+        setText(serialized);
         setError('');
     }, [
-        value
+        serialized
     ]);
     return <label>{label}<textarea className="graph-json" value={text} onChange={event => {
             const next = event.target.value;
@@ -97,7 +98,7 @@ function JsonEditor({ label, value, onChange }: {
             catch {
                 setError('Enter valid JSON before saving or running.');
             }
-        }} aria-invalid={!!error}/>{error && <span role="alert">{error}</span>}</label>;
+        }} aria-invalid={!!error} aria-describedby={error ? `${editorId}-error` : undefined}/>{error && <span id={`${editorId}-error`} role="alert">{error}</span>}</label>;
 }
 function download(workflow: Workflow) {
     const url = URL.createObjectURL(new Blob([
@@ -130,11 +131,12 @@ async function loadScript(src: string, key?: string) {
         document.head.append(script);
     });
 }
-function GraphCanvas({ workflow, selected, run, onSelect }: {
+function GraphCanvas({ workflow, selected, run, onSelect, disabled }: {
     workflow: Workflow;
     selected?: string;
     run: Run | null;
     onSelect: (id: string) => void;
+    disabled?: boolean;
 }) {
     const levels = new Map<string, number>();
     const depth = (id: string, seen = new Set<string>()): number => {
@@ -174,7 +176,7 @@ function GraphCanvas({ workflow, selected, run, onSelect }: {
             return from && to ? <path key={`${dep}-${node.id}`} d={`M${from.x + 235},${from.y + 70} C${from.x + 265},${from.y + 70} ${to.x - 30},${to.y + 70} ${to.x},${to.y + 70}`} fill="none" stroke="#7e9768" strokeWidth="2" markerEnd="url(#graph-arrow)"/> : null;
         }))}</svg>{workflow.nodes.length === 0 ? <p>Add a component to begin the graph.</p> : workflow.nodes.map(item => <button key={item.id} style={{
                 left: positions.get(item.id)!.x, top: positions.get(item.id)!.y
-            }} onClick={() => onSelect(item.id)} aria-pressed={selected === item.id} className={`graph-node ${run?.nodes[item.id]?.status || ''}`}><small>{item.dependsOn.length ? `After ${item.dependsOn.join(', ')}` : 'Workflow input'}</small><strong>{workflow.services.find(service => service.id === item.serviceId)?.name || 'Missing service'}</strong><span>{item.operationId} · {item.mode === 'simulate' ? 'Agent simulated' : 'Real API'}</span><code>{item.id}</code>{run?.nodes[item.id] && <b>{run.nodes[item.id].status}</b>}</button>)}</div></div>;
+            }} disabled={disabled} aria-describedby={disabled ? "workflow-json-reason" : undefined} onClick={() => onSelect(item.id)} aria-pressed={selected === item.id} className={`graph-node ${run?.nodes[item.id]?.status || ''}`}><small>{item.dependsOn.length ? `After ${item.dependsOn.join(', ')}` : 'Workflow input'}</small><strong>{workflow.services.find(service => service.id === item.serviceId)?.name || 'Missing service'}</strong><span>{item.operationId} · {item.mode === 'simulate' ? 'Agent simulated' : 'Real API'}</span><code>{item.id}</code>{run?.nodes[item.id] && <b>{run.nodes[item.id].status}</b>}</button>)}</div></div>;
 }
 export default function WorkflowsPage() {
     const [invalidEditors, setInvalidEditors] = useState<Set<string>>(() => new Set());
@@ -221,9 +223,53 @@ export default function WorkflowsPage() {
                 return { workflow: initial(), message: String(error instanceof Error ? error.message : error) };
             }
         }
-        return { workflow: location.pathname.replace(/\/$/, '') === '/demo' || params.has('example') ? structuredClone(exampleWorkflow) : initial(), message: '' };
+        return { workflow: location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') === '/demo' || params.has('example') ? structuredClone(exampleWorkflow) : initial(), message: '' };
     });
     const [workflow, setWorkflow] = useState<Workflow>(opening.workflow);
+    const [baseline, setBaseline] = useState(pretty(opening.workflow));
+    const [editorVersion, setEditorVersion] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const dirty = pretty(workflow) !== baseline || invalidJson;
+    const leaving = useRef(false);
+    const dirtyRef = useRef(dirty);
+    dirtyRef.current = dirty;
+    const invalidJsonRef = useRef(invalidJson);
+    invalidJsonRef.current = invalidJson;
+    const confirmReplace = () => !dirtyRef.current || window.confirm('Discard unsaved changes, including unfinished JSON? Save or export your workflow first to keep them.');
+    const replaceWorkflow = (next: Workflow) => {
+        setWorkflow(next);
+        setBaseline(pretty(next));
+        setEditorVersion(value => value + 1);
+        setInvalidEditors(new Set());
+        setSelected('');
+        setSelectedTest(next.tests[0]?.id || '');
+        setRun(null);
+    };
+    useEffect(() => {
+        if (!dirty) return;
+        const unload = (event: BeforeUnloadEvent) => {
+            if (leaving.current) return;
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        const navigate = (event: MouseEvent) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const link = (event.target as Element).closest?.('a');
+            if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+            const destination = new URL(link.href, location.href);
+            if (!['http:', 'https:'].includes(destination.protocol) || (destination.origin === location.origin && destination.pathname === location.pathname && destination.search === location.search && destination.hash)) return;
+            if (!window.confirm('Leave this workflow and discard unsaved changes? Save or export it first to keep your work.')) {
+                event.preventDefault();
+                event.stopPropagation();
+            } else leaving.current = true;
+        };
+        window.addEventListener('beforeunload', unload);
+        document.addEventListener('click', navigate, true);
+        return () => {
+            window.removeEventListener('beforeunload', unload);
+            document.removeEventListener('click', navigate, true);
+        };
+    }, [dirty]);
     const [galleryComponent, setGalleryComponent] = useState('');
     const [tab, setTab] = useState('services');
     const [selected, setSelected] = useState('');
@@ -235,6 +281,8 @@ export default function WorkflowsPage() {
     const [message, setMessage] = useState(opening.message);
     const [account, setAccount] = useState('Loading account…');
     const [authenticated, setAuthenticated] = useState(false);
+    const [authReady, setAuthReady] = useState(false);
+    const [authUnavailable, setAuthUnavailable] = useState('Account access is loading. You can build and export a workflow.');
     const [saved, setSaved] = useState<Workflow[]>([]);
     const [history, setHistory] = useState<Run[]>([]);
     const [run, setRun] = useState<Run | null>(null);
@@ -351,6 +399,7 @@ export default function WorkflowsPage() {
                 const key = document.querySelector<HTMLMetaElement>('meta[name="xentropy-clerk-publishable-key"]')?.content.trim();
                 if (!key) {
                     setAccount('Sign-in is not configured on this deployment. You can build and export a workflow.');
+                    setAuthUnavailable('Account access is unavailable on this deployment. You can build and export a workflow.');
                     return;
                 }
                 if (!/^pk_(test|live)_[A-Za-z0-9+/=]+$/.test(key))
@@ -368,6 +417,8 @@ export default function WorkflowsPage() {
                         ClerkUI: host.__internal_ClerkUICtor
                     }
                 });
+                setAuthReady(true);
+                setAuthUnavailable('');
                 const update = () => {
                     if (!alive)
                         return;
@@ -381,7 +432,7 @@ export default function WorkflowsPage() {
                     accountEpoch.current++;
                     if (changing && (!active || !!previousAccount)) {
                         updateAdmission(null);
-                        setWorkflow(initial());
+                        replaceWorkflow(initial());
                         setSelected('');
                         setSelectedTest('happy_path');
                         setMessage('');
@@ -407,8 +458,10 @@ export default function WorkflowsPage() {
                     host.Clerk?.openSignUp();
             }
             catch (error) {
-                if (alive)
+                if (alive) {
                     setAccount(String(error));
+                    setAuthUnavailable('Account access could not load. Reload to retry; you can still build and export your workflow.');
+                }
             }
         })();
         return () => {
@@ -448,7 +501,8 @@ export default function WorkflowsPage() {
     }
     const busyReason = busy ? 'A run is in progress. Wait for it to finish or cancel it.' : '';
     const jsonReason = invalidJson ? 'Correct invalid JSON in the current editor first.' : '';
-    const runReason = busyReason || (pendingAdmission && 'Recover or cancel the pending run before starting another.') || (!authenticated && 'Sign in or create an account to run tests.') || jsonReason || (validation.length ? `Resolve ${validation.length} setup issue${validation.length === 1 ? '' : 's'} listed below before running.` : '');
+    const accountReason = (action: string) => !authenticated && (authUnavailable || `Sign in or create an account to ${action}.`);
+    const runReason = busyReason || (pendingAdmission && 'Recover or cancel the pending run before starting another.') || accountReason('run tests') || jsonReason || (validation.length ? `Resolve ${validation.length} setup issue${validation.length === 1 ? '' : 's'} listed below before running.` : '');
     const execute = async (cases: TestCase[], existing?: Run) => {
         const epoch = accountEpoch.current;
         const issues = existing ? validateWorkflow(existing.workflow) : validation;
@@ -569,24 +623,37 @@ export default function WorkflowsPage() {
         }
     };
     return <EditorValidity.Provider value={reportValidity}><main id="content" className="graph-app"><div className="graph-heading"><div><span className="graph-eyebrow">SERVICE SIMULATION PLATFORM</span><h1>Build services. Connect workflows. Test end to end.</h1><p>Real APIs and agent-simulated services in one graph. Every run starts a fresh session.</p></div></div>
-    <section id="account-access" className="graph-account"><span role="status">{account}</span>{authenticated ? <button onClick={() => void host.Clerk?.signOut()}>Sign out</button> : <div><button onClick={() => host.Clerk?.openSignIn()}>Sign in</button><button onClick={() => host.Clerk?.openSignUp()}>Create account</button></div>}</section>
+    <section id="account-access" className="graph-account"><span role="status">{account}</span>{authenticated ? <button onClick={() => { if (confirmReplace()) void host.Clerk?.signOut(); }}>Sign out</button> : <div><button disabled={!authReady} aria-describedby={!authReady ? "account-unavailable" : undefined} onClick={() => host.Clerk?.openSignIn()}>Sign in</button><button disabled={!authReady} aria-describedby={!authReady ? "account-unavailable" : undefined} onClick={() => host.Clerk?.openSignUp()}>Create account</button>{!authReady && <p id="account-unavailable" className="graph-help">{authUnavailable}</p>}</div>}</section>
     {pendingAdmission && !busy && <section className="graph-subpanel" aria-label="Pending run admission"><h2>Run creation needs recovery</h2><p>The request may already have created a session. These actions reuse the original request identifier.</p><button onClick={() => void recoverAdmission()}>Recover pending run</button><button onClick={() => void recoverAdmission(true)}>Recover and cancel pending run</button></section>}{message && <p className="graph-alert" role="alert">{message}</p>}
     <div className="graph-toolbar"><label>Workflow name<input value={workflow.name} disabled={busy} onChange={e => change({
             name: e.target.value
-        })}/></label><ActionButton reason={busyReason || (!authenticated && 'Sign in or create an account to save this workflow.') || jsonReason} onClick={() => void attempt(async () => {
+        })}/></label><ActionButton reason={busyReason || (saving && 'Saving this workflow…') || accountReason('save this workflow') || jsonReason} onClick={() => void attempt(async () => {
             if (validation.length)
                 throw new Error(validation.join('\n'));
             if (document.querySelector('[aria-invalid="true"]'))
                 throw new Error('Correct invalid JSON before saving.');
-            const result = await api('/workflows', 'POST', workflow);
-            setWorkflow(result.workflow || result);
-            await refresh();
-            setMessage('Workflow saved.');
+            const draft = workflow;
+            const owner = accountEpoch.current;
+            setSaving(true);
+            try {
+                const result = await api('/workflows', 'POST', draft);
+                if (owner !== accountEpoch.current) return;
+                const stored = result.workflow || result;
+                if (workflowRef.current === draft && !invalidJsonRef.current) {
+                    setWorkflow(stored);
+                    setBaseline(pretty(stored));
+                    setMessage('Workflow saved.');
+                } else {
+                    if (workflowRef.current.id === draft.id) setBaseline(pretty(stored));
+                    setMessage('The submitted version was saved. Your newer edits are still in this tab; save again to keep them.');
+                }
+                await refresh();
+            } finally { setSaving(false); }
         })}>Save workflow</ActionButton><ActionButton reason={busyReason} onClick={() => {
-            setWorkflow(initial());
-            setSelected('');
-            setRun(null);
-        }}>New</ActionButton><button onClick={() => download(workflow)}>Export JSON</button><label className="graph-file">Import JSON<input type="file" accept="application/json,.json" disabled={busy} onChange={event => {
+            if (!confirmReplace()) return;
+            replaceWorkflow(initial());
+            setMessage('New workflow ready. Add a service or reuse a gallery component.');
+        }}>New</ActionButton><ActionButton reason={jsonReason} onClick={() => { download(workflow); setBaseline(pretty(workflow)); setMessage('Workflow exported. Keep the downloaded JSON to reopen this draft.'); }}>Export JSON</ActionButton><label className="graph-file">Import JSON<input type="file" accept="application/json,.json" disabled={busy} onChange={event => {
             const file = event.target.files?.[0];
             const owner = accountEpoch.current;
             const draft = workflow;
@@ -600,21 +667,19 @@ export default function WorkflowsPage() {
                     const issues = validateWorkflow(parsed);
                     if (issues.length)
                         throw new Error(issues.join('\n'));
-                    setWorkflow(parsed);
-                    setSelected('');
-                    setSelectedTest(parsed.tests[0]?.id || '');
-                    setRun(null);
+                    if (!confirmReplace()) return;
+                    replaceWorkflow(parsed);
+                    setMessage('Workflow imported. Review it, then save it to your account or export your changes.');
                 });
             event.target.value = '';
         }}/></label><select aria-label="Open saved workflow" disabled={busy} value="" onChange={event => {
             const value = saved.find(item => item.id === event.target.value);
-            if (value) {
-                setWorkflow(value);
-                setSelected('');
-                setSelectedTest(value.tests[0]?.id || '');
-                setRun(null);
+            if (value && confirmReplace()) {
+                replaceWorkflow(value);
+                setMessage('Saved workflow opened.');
             }
         }}><option value="">Open saved workflow…</option>{saved.map(item => <option key={item.id} value={item.id}>{item.name} · r{item.revision}</option>)}</select></div>
+    <p className="graph-help" role="status">{dirty ? 'Unsaved changes. Save or export before leaving this page.' : 'Workflow draft is open in this tab. Save to your account or export JSON to keep a copy.'}</p>
     <section className="graph-subpanel graph-reuse" aria-label="Reuse a component"><h2>Reuse an Eve-simulated component</h2><p>Copy a service agent into this workflow, including its instructions, files, operations, and initial state. The new node starts with sample input; connect it to your graph as needed.</p><div className="graph-row"><label>Available component<select disabled={busy || invalidJson} value={galleryComponent} onChange={e => setGalleryComponent(e.target.value)}><option value="">Choose a component…</option>{gallery.flatMap(entry => entry.workflow.services.map(service => <option key={`${entry.id}/${service.id}`} value={JSON.stringify(['gallery', entry.id, service.id])}>{service.name} · Gallery: {entry.workflow.name}</option>))}{saved.flatMap(source => source.services.map(service => <option key={`saved/${source.id}/${service.id}`} value={JSON.stringify(['saved', source.id, service.id])}>{service.name} · Saved: {source.name}</option>))}</select></label><ActionButton reason={busyReason || jsonReason || (!galleryComponent && 'Choose an available component first.')} onClick={() => {
         try {
             const [kind, entry, component] = JSON.parse(galleryComponent);
@@ -631,9 +696,10 @@ export default function WorkflowsPage() {
                 setTab(item);
                 setSelected('');
             }}>{item}</ActionButton>)}</nav>
+    {invalidJson && <p id="workflow-json-reason" className="graph-help" role="status">Correct the highlighted JSON before changing editors, adding items, or exporting. Your unfinished text is kept here.</p>}
     {busy && <p id="workflow-busy-reason" className="graph-help" role="status">Editing is disabled while a run is in progress. Wait for it to finish or cancel it.</p>}
-    <fieldset className="graph-editing" disabled={busy} aria-label="Workflow configuration" aria-describedby={busy ? "workflow-busy-reason" : undefined}>
-    {tab === 'services' && <section className="graph-split"><aside><h2>Service agents</h2><p>Describe a service once, then reuse it across workflow nodes.</p>{workflow.services.map(item => <button className="graph-list-item" aria-pressed={service?.id === item.id} key={item.id} onClick={() => setSelected(item.id)}>{item.name}<small>Revision {item.revision} · {item.operations.length} operations</small></button>)}<button onClick={() => {
+    <fieldset key={editorVersion} className="graph-editing" disabled={busy} aria-label="Workflow configuration" aria-describedby={busy ? "workflow-busy-reason" : undefined}>
+    {tab === 'services' && <section className="graph-split"><aside><h2>Service agents</h2><p>Describe a service once, then reuse it across workflow nodes.</p>{workflow.services.map(item => <button className="graph-list-item" aria-pressed={service?.id === item.id} key={item.id} disabled={invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} onClick={() => setSelected(item.id)}>{item.name}<small>Revision {item.revision} · {item.operations.length} operations</small></button>)}<ActionButton reason={jsonReason} onClick={() => {
                 const value: ServiceDefinition = {
                     id: uid('service'), revision: 1, name: 'New service', instructions: '', files: [], operations: [
                         {
@@ -647,7 +713,7 @@ export default function WorkflowsPage() {
                     ]
                 });
                 setSelected(value.id);
-            }}>+ Add service</button></aside>{service ? <article><h2>Service context</h2><label>Service name<input value={service.name} onChange={e => editService({
+            }}>+ Add service</ActionButton></aside>{service ? <article key={service.id}><h2>Service context</h2><label>Service name<input value={service.name} onChange={e => editService({
                     name: e.target.value
                 })}/></label><label>Behavior instructions<textarea value={service.instructions} onChange={e => editService({
                     instructions: e.target.value
@@ -673,12 +739,11 @@ export default function WorkflowsPage() {
                         });
                     });
                     event.target.value = '';
-                }}/></label><p className="graph-help">Attach text documentation, interface contracts, examples, or source code. Files become service context.</p>{service.files.map((file, index) => <div className="graph-row" key={index}><span>{file.path}</span><button onClick={() => editService({
-                        files: service.files.filter((_, i) => i !== index)
-                    })}>Remove file</button></div>)}<h3>Operations</h3>{service.operations.map((operation, index) => <div className="graph-subpanel" key={index}><label>Operation ID<input value={operation.id} onChange={e => editService({
-                        operations: service.operations.map((op, i) => i === index ? {
-                            ...op, id: e.target.value
-                        } : op)
+                }}/></label><p className="graph-help">Attach text documentation, interface contracts, examples, or source code. Files become service context.</p>{service.files.map((file, index) => <div className="graph-row" key={index}><span>{file.path}</span><button onClick={() => {
+                        if (window.confirm(`Remove file “${file.path}” from this service?`)) editService({ files: service.files.filter((_, i) => i !== index) });
+                    }}>Remove file</button></div>)}<h3>Operations</h3>{service.operations.map((operation, index) => <div className="graph-subpanel" key={index}><label>Operation ID<input value={operation.id} onChange={e => change({
+                        services: workflow.services.map(item => item.id === service.id ? { ...item, operations: item.operations.map((op, i) => i === index ? { ...op, id: e.target.value } : op) } : item),
+                        nodes: workflow.nodes.map(item => item.serviceId === service.id && item.operationId === operation.id ? { ...item, operationId: e.target.value } : item)
                     })}/></label><label>Operation name<input value={operation.name} onChange={e => editService({
                         operations: service.operations.map((op, i) => i === index ? {
                             ...op, name: e.target.value
@@ -691,21 +756,23 @@ export default function WorkflowsPage() {
                         operations: service.operations.map((op, i) => i === index ? {
                             ...op, outputSchema
                         } : op)
-                    })}/><button onClick={() => editService({
-                        operations: service.operations.filter((_, i) => i !== index)
-                    })}>Remove operation</button></div>)}<button onClick={() => editService({
+                    })}/><ActionButton reason={jsonReason || (workflow.nodes.some(item => item.serviceId === service.id && item.operationId === operation.id) && 'This operation is used by a component. Change or delete that component first.')} onClick={() => {
+                        if (window.confirm(`Remove operation “${operation.name}”?`)) editService({ operations: service.operations.filter((_, i) => i !== index) });
+                    }}>Remove operation</ActionButton></div>)}<button onClick={() => editService({
                     operations: [
                         ...service.operations, {
                             id: uid('operation'), name: 'New operation'
                         }
                     ]
-                })}>+ Add operation</button><button className="graph-danger" onClick={() => {
+                })}>+ Add operation</button><ActionButton className="graph-danger" reason={workflow.nodes.some(item => item.serviceId === service.id) && 'This service is used by a component. Change or delete that component first.'} onClick={() => {
+                    if (!window.confirm(`Delete service “${service.name}” and its context${invalidJson ? ", including unfinished JSON" : ""}?`)) return;
+                    setEditorVersion(value => value + 1);
                     change({
                         services: workflow.services.filter(item => item.id !== service.id)
                     });
                     setSelected('');
-                }}>Delete service</button></article> : <article className="graph-empty"><h2>Create your first service agent</h2><p>Add the service’s behavior and context, then define its operations.</p></article>}</section>}
-    {tab === 'graph' && <section><div className="graph-row"><div><h2>Workflow graph</h2><p>Dependencies connect outputs to downstream requests. Branches run concurrently; joins wait for every dependency.</p></div><ActionButton reason={!workflow.services.length && 'Add a service before adding a component.'} onClick={() => {
+                }}>Delete service</ActionButton></article> : <article className="graph-empty"><h2>Create your first service agent</h2><p>Start with “+ Add service” or reuse a gallery component above. Describe its behavior, then open Graph to connect components and Tests to set expectations.</p></article>}</section>}
+    {tab === 'graph' && <section><div className="graph-row"><div><h2>Workflow graph</h2><p>Dependencies connect outputs to downstream requests. Branches run concurrently; joins wait for every dependency.</p></div><ActionButton reason={jsonReason || (!workflow.services.length && 'Add a service before adding a component.')} onClick={() => {
                 const first = workflow.services[0];
                 const id = uid('node');
                 change({
@@ -716,14 +783,14 @@ export default function WorkflowsPage() {
                     ]
                 });
                 setSelected(id);
-            }}>+ Add component</ActionButton></div><GraphCanvas workflow={workflow} selected={node?.id} run={run} onSelect={setSelected}/>{node && <article className="graph-node-editor"><h3>Component settings</h3><div className="graph-columns"><label>Node ID<input value={node.id} readOnly/><small>Use this identifier in bindings and assertions.</small></label><label>Service<select value={node.serviceId} onChange={event => {
+            }}>+ Add component</ActionButton></div><GraphCanvas workflow={workflow} selected={node?.id} run={run} disabled={invalidJson} onSelect={id => { if (!invalidJson) setSelected(id); }}/>{node && <article key={node.id} className="graph-node-editor"><h3>Component settings</h3><div className="graph-columns"><label>Node ID<input value={node.id} readOnly/><small>Use this identifier in bindings and assertions.</small></label><label>Service<select value={node.serviceId} onChange={event => {
                     const chosen = workflow.services.find(item => item.id === event.target.value)!;
                     editNode({
                         serviceId: chosen.id, operationId: chosen.operations[0]?.id || '', instanceId: chosen.id
                     });
                 }}>{workflow.services.map(item => <option key={item.id} value={item.id}>{item.name} · r{item.revision}</option>)}</select></label><label>Operation<select value={node.operationId} onChange={e => editNode({
                     operationId: e.target.value
-                })}>{workflow.services.find(item => item.id === node.serviceId)?.operations.map(op => <option key={op.id} value={op.id}>{op.name} ({op.id})</option>)}</select></label><label>Execution<select value={node.mode} onChange={e => editNode({
+                })}>{workflow.services.find(item => item.id === node.serviceId)?.operations.map(op => <option key={op.id} value={op.id}>{op.name} ({op.id})</option>)}</select></label><label>Execution<select disabled={invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} value={node.mode} onChange={e => editNode({
                     mode: e.target.value as 'real' | 'simulate', ...(e.target.value === 'real' && !node.real ? {
                         real: {
                             url: '', method: 'POST'
@@ -772,23 +839,21 @@ export default function WorkflowsPage() {
                         bindings: node.bindings.map((b, i) => i === index ? {
                             ...b, path: e.target.value
                         } : b)
-                    })}/></label><button onClick={() => editNode({
-                        bindings: node.bindings.filter((_, i) => i !== index)
-                    })}>Remove binding</button></div>)}<button onClick={() => editNode({
+                    })}/></label><button onClick={() => {
+                        if (window.confirm('Remove this input binding?')) editNode({ bindings: node.bindings.filter((_, i) => i !== index) });
+                    }}>Remove binding</button></div>)}<button onClick={() => editNode({
                     bindings: [
                         ...node.bindings, {
                             target: '', source: '$input', path: ''
                         }
                     ]
-                })}>+ Add binding</button><button className="graph-danger" onClick={() => {
-                    change({
-                        nodes: workflow.nodes.filter(item => item.id !== node.id).map(item => ({
-                            ...item, dependsOn: item.dependsOn.filter(id => id !== node.id), bindings: item.bindings.filter(binding => binding.source !== node.id)
-                        }))
-                    });
+                })}>+ Add binding</button><ActionButton className="graph-danger" reason={(workflow.nodes.some(item => item.dependsOn.includes(node.id) || item.bindings.some(binding => binding.source === node.id)) || workflow.tests.some(item => item.assertions.some(assertion => assertion.nodeId === node.id) || item.terminalNodes?.includes(node.id) || item.modes?.[node.id])) && 'This component is referenced by dependencies, bindings, or tests. Remove those references first.'} onClick={() => {
+                    if (!window.confirm(`Delete component “${node.id}”${invalidJson ? ", including unfinished JSON" : ""}?`)) return;
+                    setEditorVersion(value => value + 1);
+                    change({ nodes: workflow.nodes.filter(item => item.id !== node.id) });
                     setSelected('');
-                }}>Delete component</button></article>}</section>}
-    {tab === 'tests' && <section className="graph-split"><aside><h2>Test cases</h2><p>Every test gets fresh simulated state. Expectations stay outside the agents’ context.</p>{workflow.tests.map(item => <button className="graph-list-item" aria-pressed={test?.id === item.id} key={item.id} onClick={() => setSelectedTest(item.id)}>{item.name}</button>)}<button onClick={() => {
+                }}>Delete component</ActionButton></article>}</section>}
+    {tab === 'tests' && <section className="graph-split"><aside><h2>Test cases</h2><p>Every test gets fresh simulated state. Expectations stay outside the agents’ context.</p>{workflow.tests.map(item => <button className="graph-list-item" aria-pressed={test?.id === item.id} key={item.id} disabled={invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} onClick={() => setSelectedTest(item.id)}>{item.name}</button>)}<ActionButton reason={jsonReason} onClick={() => {
                 const value: TestCase = {
                     id: uid('test'), name: 'New case', input: {}, assertions: []
                 };
@@ -798,7 +863,7 @@ export default function WorkflowsPage() {
                     ]
                 });
                 setSelectedTest(value.id);
-            }}>+ Add test case</button></aside>{test && <article><label>Test name<input value={test.name} onChange={e => editTest({
+            }}>+ Add test case</ActionButton></aside>{test ? <article key={test.id}><label>Test name<input value={test.name} onChange={e => editTest({
                     name: e.target.value
                 })}/></label><JsonEditor label="Workflow input (JSON)" value={test.input} onChange={input => editTest({
                     input
@@ -828,7 +893,7 @@ export default function WorkflowsPage() {
                         assertions: test.assertions.map((a, i) => i === index ? {
                             ...a, nodeId: e.target.value
                         } : a)
-                    })}>{workflow.nodes.map(item => <option key={item.id}>{item.id}</option>)}</select></label><label>Assertion kind<select value={'status' in assertion ? assertion.status : 'httpStatus' in assertion ? 'httpStatus' : 'output'} onChange={e => editTest({
+                    })}>{workflow.nodes.map(item => <option key={item.id}>{item.id}</option>)}</select></label><label>Assertion kind<select disabled={invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} value={'status' in assertion ? assertion.status : 'httpStatus' in assertion ? 'httpStatus' : 'output'} onChange={e => editTest({
                         assertions: test.assertions.map((a, i) => i === index ? (e.target.value === 'output' ? {
                             nodeId: a.nodeId, path: '', equals: {}
                         } : e.target.value === 'httpStatus' ? {
@@ -848,22 +913,24 @@ export default function WorkflowsPage() {
                             assertions: test.assertions.map((a, i) => i === index ? {
                                 ...a, equals
                             } : a)
-                        })}/></>}<button onClick={() => editTest({
-                        assertions: test.assertions.filter((_, i) => i !== index)
-                    })}>Remove assertion</button></div>)}<ActionButton reason={!workflow.nodes.length && 'Add a component before adding an assertion.'} onClick={() => editTest({
+                        })}/></>}<ActionButton reason={jsonReason} onClick={() => {
+                        if (window.confirm('Remove this output assertion?')) editTest({ assertions: test.assertions.filter((_, i) => i !== index) });
+                    }}>Remove assertion</ActionButton></div>)}<ActionButton reason={!workflow.nodes.length && 'Add a component before adding an assertion.'} onClick={() => editTest({
                     assertions: [
                         ...test.assertions, {
                             nodeId: workflow.nodes[0].id, path: '', equals: {}
                         }
                     ]
                 })}>+ Add assertion</ActionButton><button className="graph-danger" onClick={() => {
+                    if (!window.confirm(`Delete test case “${test.name}”${invalidJson ? ", including unfinished JSON" : ""}?`)) return;
+                    setEditorVersion(value => value + 1);
                     change({
                         tests: workflow.tests.filter(item => item.id !== test.id)
                     });
                     setSelectedTest('');
-                }}>Delete test case</button></article>}</section>}
+                }}>Delete test case</button></article> : <article className="graph-empty"><h2>Add your first test case</h2><p>Use “+ Add test case” to provide workflow input and define the output you expect.</p></article>}</section>}
     </fieldset>
-    {tab === 'results' && <section className="graph-split"><aside><h2>Run history</h2><ActionButton reason={busyReason || (!authenticated && 'Sign in to load your run history.')} onClick={() => void attempt(refresh)}>Refresh history</ActionButton>{history.map(item => <ActionButton reason={busyReason} className="graph-list-item" key={item.id} onClick={() => void attempt(async () => setRun(await api(`/runs/${encodeURIComponent(item.id)}`)))}>{item.testCase.name}<small>{item.status} · {new Date(item.createdAt).toLocaleString()} · {item.location}</small></ActionButton>)}</aside><article>{run ? <><h2>{run.testCase.name} · {run.status}</h2><p>Session <code>{run.id}</code> · {run.location} runner · workflow revision {run.workflow.revision}</p>{!busy && run.status === 'running' && run.location === 'browser' && <div className="graph-subpanel"><p>The server still has an active run. Recovery becomes available after 30 seconds without a runner heartbeat.</p><button onClick={() => void attempt(async () => {
+    {tab === 'results' && <section className="graph-split"><aside><h2>Run history</h2><ActionButton reason={busyReason || accountReason('load your run history')} onClick={() => void attempt(refresh)}>Refresh history</ActionButton>{history.map(item => <ActionButton reason={busyReason} className="graph-list-item" key={item.id} onClick={() => void attempt(async () => setRun(await api(`/runs/${encodeURIComponent(item.id)}`)))}>{item.testCase.name}<small>{item.status} · {new Date(item.createdAt).toLocaleString()} · {item.location}</small></ActionButton>)}</aside><article>{run ? <><h2>{run.testCase.name} · {run.status}</h2><p>Session <code>{run.id}</code> · {run.location} runner · workflow revision {run.workflow.revision}</p>{!busy && run.status === 'running' && run.location === 'browser' && <div className="graph-subpanel"><p>The server still has an active run. Recovery becomes available after 30 seconds without a runner heartbeat.</p><button onClick={() => void attempt(async () => {
                 const latest = await api(`/runs/${encodeURIComponent(run.id)}`);
                 setRun(latest);
                 if (latest.status === 'running')
@@ -876,7 +943,7 @@ export default function WorkflowsPage() {
                 setRun(await api(`/runs/${encodeURIComponent(run.id)}/cancel`, 'POST', {}));
                 await refresh();
             })}>Cancel selected run</button>}<RunEvidence run={run}/></> : <><h2>No run selected</h2><p>Run a test case or select a previous result to inspect its requests and outputs.</p></>}</article></section>}
-    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p><pre>{`export XENTROPY_API_URL=${origin}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ./workflow.json`}</pre><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><ActionButton reason={!authenticated && 'Sign in or create an account to create a runner token.'} onClick={() => void attempt(async () => {
+    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p><pre>{`export XENTROPY_API_URL=${origin}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ./workflow.json`}</pre><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><ActionButton reason={accountReason('create a runner token') || (!saved.some(item => item.id === workflow.id) && 'Save this workflow before creating its runner token.')} onClick={() => void attempt(async () => {
                 if (!saved.some(item => item.id === workflow.id))
                     throw new Error('Save this workflow before creating its runner token.');
                 const created = await api('/tokens', 'POST', {
@@ -890,7 +957,7 @@ export default function WorkflowsPage() {
                     await api(`/tokens/${encodeURIComponent(item.id)}`, 'DELETE');
                     await refresh();
                 })}>Revoke</button></div>)}</section>}
-    <section className="graph-runbar" aria-label="Run controls"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>Runs here in your browser. Agent requests run on xEntropy.</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><ActionButton className="graph-primary" reason={runReason || (!test && 'Add a test case before running.')} onClick={() => void attempt(async () => {
+    <section className="graph-runbar" aria-label="Run controls"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>Runs here in your browser. Agent requests run on xEntropy.</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy || invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><ActionButton className="graph-primary" reason={runReason || (!test && 'Add a test case before running.')} onClick={() => void attempt(async () => {
             setTab('results');
             await execute([
                 test
@@ -909,7 +976,7 @@ export default function WorkflowsPage() {
                     void attempt(async () => {
                         setRun(await api(`/runs/${cancelling}/cancel`, 'POST', {}));
                     });
-            }}>Cancel run</button>}{!authenticated && <a href="#account-access">Sign in / create account ↑</a>}</section>
+            }}>Cancel run</button>}{!authenticated && authReady && <a href="#account-access">Sign in / create account ↑</a>}</section>
     {!!validation.length && <details className="graph-validation"><summary>{validation.length} setup issue{validation.length === 1 ? '' : 's'} to resolve</summary><ul>{validation.map((error, index) => <li key={index}>{error}</li>)}</ul></details>}
   </main></EditorValidity.Provider>;
 }

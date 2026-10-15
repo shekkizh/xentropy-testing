@@ -259,6 +259,7 @@ test('browser runner binds parallel outputs into a join and displays durable API
             }
         ]
     };
+    page.once('dialog', dialog => dialog.accept());
     await page.getByLabel('Import JSON').setInputFiles({
         name: 'suite.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(suite))
     });
@@ -420,6 +421,7 @@ test('pending context and import reads cannot cross account or editor ownership'
     await page.getByLabel('Import JSON').setInputFiles({
         name: 'delayed.json', mimeType: 'application/json', buffer: Buffer.from('{}')
     });
+    page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', {
         name: 'New', exact: true
     }).click();
@@ -571,6 +573,7 @@ test('disabled actions explain prerequisites and a gallery fork can sign in with
     await expect(run).toHaveAccessibleDescription('Correct invalid JSON in the current editor first.');
     await page.getByLabel('Workflow input (JSON)').fill('{}');
     await expect(run).toBeEnabled();
+    page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'New', exact: true }).click();
     await expect(run).toHaveAccessibleDescription(/Resolve .* setup issue/);
     await page.getByRole('button', { name: 'graph', exact: true }).click();
@@ -622,4 +625,91 @@ test('failed historical runs explain the component, assertion mismatch, skipped 
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: 'test-results/workflow-failure-mobile.png', fullPage: true });
+});
+
+test('draft safeguards retain malformed JSON, confirm replacement, and keep graph references editable', async ({ page }) => {
+    await page.goto('/services');
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toHaveAccessibleDescription(/Account access is unavailable/);
+    await page.getByRole('button', { name: '+ Add service', exact: true }).click();
+    await page.getByLabel('Service name', { exact: true }).fill('Keep my service');
+    const schema = page.getByLabel('Input JSON Schema');
+    await schema.fill('{"type":');
+    await expect(schema).toHaveValue('{"type":');
+    await expect(schema).toHaveAccessibleDescription('Enter valid JSON before saving or running.');
+    await expect(page.getByRole('button', { name: '+ Add service', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Export JSON', exact: true })).toBeDisabled();
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await expect(schema).toHaveValue('{"type":');
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('link', { name: 'Browse workflow gallery', exact: true }).click();
+    await expect(page).toHaveURL(/\/services$/);
+    await expect(schema).toHaveValue('{"type":');
+    const importDismissed = new Promise<void>(resolve => page.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
+    await page.getByLabel('Import JSON').setInputFiles({ name: 'workflow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exampleWorkflow)) });
+    await importDismissed;
+    await expect(schema).toHaveValue('{"type":');
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Create your first service agent' })).toBeVisible();
+    await page.getByLabel('Import JSON').setInputFiles({ name: 'workflow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exampleWorkflow)) });
+    await expect(page.getByRole('button', { name: 'Delete service', exact: true })).toHaveAccessibleDescription(/used by a component/);
+    await expect(page.getByRole('button', { name: 'Remove operation', exact: true })).toBeDisabled();
+    await page.getByLabel('Operation ID', { exact: true }).fill('renamed_operation');
+    await page.getByRole('button', { name: 'graph', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Operation', exact: true })).toHaveValue('renamed_operation');
+    await expect(page.getByRole('button', { name: 'Delete component', exact: true })).toHaveAccessibleDescription(/referenced by dependencies, bindings, or tests/);
+    await page.getByRole('combobox', { name: 'Execution', exact: true }).selectOption('real');
+    await page.getByLabel('Public headers (JSON; no credentials)').fill('{');
+    await expect(page.getByRole('combobox', { name: 'Execution', exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Workflow DAG').getByRole('button').first()).toBeDisabled();
+    await page.getByLabel('Public headers (JSON; no credentials)').fill('{}');
+    await page.getByRole('combobox', { name: 'Execution', exact: true }).selectOption('simulate');
+    await page.getByRole('button', { name: 'tests', exact: true }).click();
+    await page.getByLabel('Expected value (JSON)').first().fill('{');
+    await expect(page.getByLabel('Assertion kind').first()).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Remove assertion', exact: true }).first()).toBeDisabled();
+    await expect(page.getByLabel('Test case to run')).toBeDisabled();
+    await expect(page.getByRole('button', { name: '+ Add test case', exact: true })).toBeDisabled();
+});
+
+test('a delayed save preserves newer edits and sign-out can retain the draft', async ({ page }) => {
+    let releaseSave: () => void = () => {};
+    let saving = false;
+    let stored = structuredClone(exampleWorkflow);
+    const saveWait = new Promise<void>(resolve => { releaseSave = resolve; });
+    await page.addInitScript(() => {
+        (window as any).signOutCalls = 0;
+        (window as any).Clerk = {
+            user: { id: 'draft_owner' }, session: { getToken: async () => 'test-token' },
+            load: async () => {}, addListener: () => () => {}, openSignIn: () => {}, openSignUp: () => {},
+            signOut: async () => { (window as any).signOutCalls++; }
+        };
+    });
+    await page.route('**/services?example=checkout', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace('name="xentropy-clerk-publishable-key" content=""', `name="xentropy-clerk-publishable-key" content="pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}"`) });
+    });
+    await page.route('**/v1/graph/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith('/workflows') && route.request().method() === 'POST') {
+            stored = { ...route.request().postDataJSON(), revision: 2 };
+            saving = true;
+            await saveWait;
+            await route.fulfill({ json: stored });
+        } else await route.fulfill({ json: path.endsWith('/workflows') ? { workflows: [stored] } : { runs: [], tokens: [], auth: { provider: 'clerk', publishableKey: `pk_test_${Buffer.from('test.clerk.accounts.dev$').toString('base64')}` } } });
+    });
+    await page.goto('/services?example=checkout');
+    await page.getByLabel('Workflow name').fill('Submitted version');
+    await page.getByRole('button', { name: 'Save workflow', exact: true }).click();
+    await expect.poll(() => saving).toBe(true);
+    await page.getByLabel('Workflow name').fill('Newer unsaved version');
+    releaseSave();
+    await expect(page.getByRole('alert')).toContainText('Your newer edits are still in this tab');
+    await expect(page.getByLabel('Workflow name')).toHaveValue('Newer unsaved version');
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    expect(await page.evaluate(() => (window as any).signOutCalls)).toBe(0);
+    await expect(page.getByLabel('Workflow name')).toHaveValue('Newer unsaved version');
 });

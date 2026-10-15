@@ -14,24 +14,29 @@ function recordText(record: TraceRecord): string {
 function Trajectory({ id }: { id: string }) {
   const [records, setRecords] = useState<TraceRecord[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [showSystem, setShowSystem] = useState(false);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    setRecords([]); setError(''); setPage(0);
-    void fetch(`/gallery-evidence/${id}/viewer.jsonl`, { signal: controller.signal }).then(async response => {
+    setRecords([]); setError(''); setPage(0); setLoading(true);
+    void fetch(`/gallery-evidence/${id}/viewer.jsonl`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) }).then(async response => {
       if (!response.ok) throw new Error('The trajectory could not be loaded. Try reloading this page.');
       const text = await response.text();
       if (!controller.signal.aborted) setRecords(text.split('\n').filter(Boolean).map(line => JSON.parse(line)));
-    }).catch(error => { if (!controller.signal.aborted) setError(String(error.message)); });
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('The trajectory could not be loaded. Check your connection and try again.');
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [id]);
+  }, [id, loadAttempt]);
+  const retry = () => { setLoading(true); setError(''); setLoadAttempt(attempt => attempt + 1); };
   const visible = useMemo(() => records.map((record, index) => ({ record, index })).filter(({ record }) => (showSystem || record.role !== 'system') && (!query || JSON.stringify(record).toLowerCase().includes(query.toLowerCase()))), [records, showSystem, query]);
   const pages = Math.max(1, Math.ceil(visible.length / 20));
   return <section className="trajectory" aria-label="Recorded trajectory">
     <div className="gallery-actions"><label>Search trajectory<input value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} /></label><label className="gallery-checkbox"><input type="checkbox" checked={showSystem} onChange={e => { setShowSystem(e.target.checked); setPage(0); }} /> Include system events</label></div>
-    {error ? <p role="alert">{error}</p> : !records.length ? <p role="status">Loading trajectory…</p> : <>
+    {loading ? <p role="status">Loading trajectory…</p> : error ? <div><p role="alert">{error}</p><Button variant="outline" onClick={retry}>Retry loading</Button></div> : !records.length ? <div><p role="status">This recording contains no trajectory records. You can check the execution report above or reload the trajectory.</p><Button variant="outline" onClick={retry}>Reload trajectory</Button></div> : <>
       <p>{visible.length} matching records of {records.length}. Recorded order is preserved. Expand any record for its complete content.</p>
       {visible.slice(page * 20, (page + 1) * 20).map(({ record, index }) => <details key={index} className="trajectory-record"><summary><Badge variant="outline">{record.role || record.type || 'event'}</Badge><span>#{index + 1} · {recordText(record).slice(0, 150)}</span></summary><pre>{recordText(record)}</pre><details><summary>Full JSON record</summary><pre>{JSON.stringify(record, null, 2)}</pre></details></details>)}
       {!visible.length && <p>No records match your search.</p>}

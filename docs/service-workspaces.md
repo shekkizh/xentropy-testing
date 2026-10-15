@@ -1,6 +1,8 @@
 # Services, workflows, and tests
 
-Open `/services` and sign in. Start with the example graph or create your own workflow.
+Open `/services` to build a draft, or fork an example from the [workflow gallery](/gallery). Sign in to save workflows to your account and run tests. Building and exporting drafts remains available when account access is unavailable.
+
+Draft edits stay in the current tab until you save or export JSON. The editor asks before replacing or leaving unsaved work; it does not automatically restore a closed tab. Correct unfinished JSON before switching editors or exporting so the download includes your latest input. Before deleting a service, operation, or component, remove the references identified beside its delete control.
 
 1. Define each service's behavior, operations, input/output contracts and initial state. Attach documentation, source files or fixtures that explain the service.
 2. Add service-operation nodes to the graph. Choose real or simulated execution explicitly. Connect dependencies and bind upstream output fields into downstream inputs.

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 // Separate bundles let static articles and the native workspace reuse the shell.
 export default defineConfig({
+  base: '/ui/',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': resolve('frontend') } },
   build: {

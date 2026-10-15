@@ -6,6 +6,7 @@ if (button && navigation) {
     navigation.dataset.open = String(open);
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    if (open) navigation.querySelector('a')?.focus();
   };
   button.addEventListener('click', () => setOpen(button.getAttribute('aria-expanded') !== 'true'));
   document.addEventListener('keydown', event => {

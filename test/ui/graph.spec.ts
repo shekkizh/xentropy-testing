@@ -209,9 +209,7 @@ test('browser runner binds parallel outputs into a join and displays durable API
     await page.getByRole('button', {
         name: 'local access', exact: true
     }).click();
-    await expect(page.getByText('npm run graph:run -- ./workflow.json', {
-        exact: false
-    })).toBeVisible();
+    await expect(page.getByLabel('Local runner command')).toContainText(`npm run graph:run -- './${workflow.id}.json'`);
     run!.status = 'running';
     await page.reload();
     await page.getByRole('button', {
@@ -582,8 +580,11 @@ test('disabled actions explain prerequisites and a gallery fork can sign in with
 
 test('failed historical runs explain the component, assertion mismatch, skipped work and downloadable evidence', async ({ page }) => {
     const workflow = structuredClone(exampleWorkflow);
+    workflow.dependencies = [{ id: 'inventory-api', serviceId: 'inventory', operationId: 'reserve', instanceId: 'inventory-main', path: '/reserve', port: 4811, env: 'INVENTORY_BASE_URL' }];
     const record: Run = {
-        id: 'failure-evidence', runnerErrors: [{ nodeId: 'checkout', message: 'Run credit budget exhausted' }], workflow, testCase: workflow.tests[0], location: 'browser', status: 'failed', createdAt: '2026-10-10T10:00:00.000Z', updatedAt: '2026-10-10T10:00:02.000Z', nodes: {
+        id: 'failure-evidence', runnerErrors: [{ nodeId: 'checkout', message: 'Run credit budget exhausted' }], workflow, testCase: workflow.tests[0], location: 'local', status: 'failed', createdAt: '2026-10-10T10:00:00.000Z', updatedAt: '2026-10-10T10:00:02.000Z',
+        dependencyCalls: [{ id: 'dependency-call-1', dependencyId: 'inventory-api', status: 'completed', input: { sku: 'widget', quantity: 2 }, output: { reserved: true }, createdAt: '2026-10-10T10:00:00.200Z', finishedAt: '2026-10-10T10:00:00.800Z' }],
+        nodes: {
             reserve: { nodeId: 'reserve', status: 'failed', source: 'simulate', input: { quantity: 2 }, output: { reserved: false }, error: 'Assertion failed at /reserved', startedAt: '2026-10-10T10:00:00.100Z', finishedAt: '2026-10-10T10:00:01.100Z' },
             quote: { nodeId: 'quote', status: 'failed', source: 'real', input: {}, output: { error: '<script>alert("unsafe")</script>' }, httpStatus: 503, error: 'Unexpected HTTP 503', startedAt: '2026-10-10T10:00:00.100Z', finishedAt: '2026-10-10T10:00:01.500Z' },
             checkout: { nodeId: 'checkout', status: 'skipped', source: 'simulate' }
@@ -614,6 +615,8 @@ test('failed historical runs explain the component, assertion mismatch, skipped 
     await expect(page.locator('#result-quote pre').last()).toHaveText(JSON.stringify(record.nodes.quote.output, null, 2));
     await expect(page.locator('#result-quote script')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Execution log' })).toContainText('quote failed · HTTP 503');
+    await expect(page.getByRole('region', { name: 'Dependency call results' })).toContainText('Inventory · completed');
+    await expect(page.getByRole('region', { name: 'Dependency call results' }).getByText(JSON.stringify(record.dependencyCalls![0].input, null, 2), { exact: true })).toBeVisible();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download run results' }).click();
     const evidence = await download;
@@ -712,4 +715,72 @@ test('a delayed save preserves newer edits and sign-out can retain the draft', a
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     expect(await page.evaluate(() => (window as any).signOutCalls)).toBe(0);
     await expect(page.getByLabel('Workflow name')).toHaveValue('Newer unsaved version');
+});
+
+test('dependency endpoint configuration survives save and export, requires the local runner, and preserves operation references', async ({ page }) => {
+    await signedInPage(page);
+    let stored: Workflow | undefined;
+    let admissions = 0;
+    await page.route('**/v1/graph/workflows', async route => {
+        if (route.request().method() === 'POST') {
+            stored = { ...route.request().postDataJSON(), revision: 2 };
+            await route.fulfill({ json: stored });
+        } else await route.fulfill({ json: { workflows: stored ? [stored] : [] } });
+    });
+    await page.route('**/v1/graph/runs', async route => {
+        if (route.request().method() === 'POST') admissions++;
+        await route.fulfill({ json: { runs: [] } });
+    });
+    await page.goto('/services?example=checkout');
+    const run = page.getByRole('button', { name: 'Run test', exact: true });
+    await expect(run).toBeEnabled();
+    await page.getByRole('button', { name: 'local access', exact: true }).click();
+    await page.getByRole('button', { name: '+ Add dependency endpoint', exact: true }).click();
+    await page.getByLabel('Simulated service', { exact: true }).selectOption('inventory');
+    await page.getByLabel('Dependency instance ID', { exact: true }).fill('inventory-main');
+    await page.getByLabel('Request path', { exact: true }).fill('/reserve');
+    await page.getByLabel('Local port', { exact: true }).fill('4811');
+    await page.getByLabel('Base URL environment variable', { exact: true }).fill('INVENTORY_BASE_URL');
+    await page.getByLabel('Response format', { exact: true }).selectOption('http');
+    await expect(run).toBeDisabled();
+    await expect(run).toHaveAccessibleDescription('Dependency endpoints require the local runner. Configure your service and export the workflow from Local access.');
+    await expect(page.getByRole('button', { name: 'Run suite', exact: true })).toBeDisabled();
+    await expect(page.getByLabel('Service environment configuration')).toHaveText('export INVENTORY_BASE_URL=http://127.0.0.1:4811');
+    await expect(page.getByText('Changing a variable in the runner’s terminal cannot reconfigure an already running service.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'services', exact: true }).click();
+    await page.getByLabel('Operation ID', { exact: true }).fill('reserve-stock');
+    await page.getByRole('button', { name: 'local access', exact: true }).click();
+    await expect(page.getByLabel('Dependency operation', { exact: true })).toHaveValue('reserve-stock');
+    await page.getByRole('button', { name: 'Save workflow', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Workflow saved.');
+    expect(stored?.dependencies).toEqual([expect.objectContaining({
+        serviceId: 'inventory', operationId: 'reserve-stock', instanceId: 'inventory-main',
+        path: '/reserve', port: 4811, env: 'INVENTORY_BASE_URL', responseMode: 'http'
+    })]);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
+    const exported = await download;
+    const stream = await exported.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream!) chunks.push(chunk);
+    const json = Buffer.concat(chunks);
+    expect(JSON.parse(json.toString()).dependencies).toEqual(stored?.dependencies);
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByLabel('Import JSON').setInputFiles({ name: 'dependencies.json', mimeType: 'application/json', buffer: json });
+    await page.getByRole('button', { name: 'local access', exact: true }).click();
+    await expect(page.getByLabel('Local port', { exact: true })).toHaveValue('4811');
+    await expect(page.getByLabel('Response format', { exact: true })).toHaveValue('http');
+    await expect(run).toBeDisabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: 'test-results/dependency-endpoints-mobile.png', fullPage: true });
+    await page.getByRole('button', { name: 'Remove dependency endpoint', exact: true }).click();
+    await expect(run).toBeEnabled();
+    expect(admissions).toBe(0);
+    const unusualFilename = { ...stored!, id: "my team's $(whoami) workflow" };
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByLabel('Import JSON').setInputFiles({ name: 'filename.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(unusualFilename)) });
+    await page.getByRole('button', { name: 'local access', exact: true }).click();
+    await expect(page.getByLabel('Local runner command')).toContainText("npm run graph:run -- './my team'\\''s $(whoami) workflow.json'");
+    await expect(page.getByLabel('Local runner command')).toContainText("export XENTROPY_API_URL='http://127.0.0.1:4319'");
 });

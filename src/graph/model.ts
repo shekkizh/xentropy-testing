@@ -41,6 +41,17 @@ export interface WorkflowNode {
         timeoutMs?: number;
     };
 }
+/** A simulated service called by application code, rather than scheduled as a DAG node. */
+export interface DependencyEndpoint {
+    id: string;
+    serviceId: string;
+    operationId: string;
+    instanceId: string;
+    path: string;
+    port: number;
+    env: string;
+    responseMode?: 'body' | 'http';
+}
 export type Assertion = {
     nodeId: string;
     httpStatus: number;
@@ -68,6 +79,7 @@ export interface Workflow {
     name: string;
     services: ServiceDefinition[];
     nodes: WorkflowNode[];
+    dependencies?: DependencyEndpoint[];
     tests: TestCase[];
 }
 export interface NodeResult {
@@ -82,6 +94,8 @@ export interface NodeResult {
     source: 'real' | 'simulate';
 }
 export interface Run {
+    /** Server-owned evidence for native calls received by the local dependency bridge. */
+    dependencyCalls?: DependencyCall[];
     /** Runner-reported diagnostics; never replace server-owned simulation evidence. */
     runnerErrors?: { nodeId?: string; message: string }[];
     pricing?: {
@@ -105,8 +119,19 @@ export interface Invocation {
     output?: Json;
     error?: string;
 }
+export interface DependencyCall extends Invocation {
+    dependencyId: string;
+    input: Json;
+    createdAt: string;
+    finishedAt?: string;
+}
 const dangerous = new Set([
     '__proto__', 'prototype', 'constructor'
+]);
+const reservedDependencyEnvs = new Set([
+    'HOME', 'PATH', 'CODEX_HOME', 'SHELL', 'PWD', 'OLDPWD', 'ENV', 'BASH_ENV', 'ZDOTDIR',
+    'NODE_OPTIONS', 'NODE_PATH', 'NODE_EXTRA_CA_CERTS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
+    'XENTROPY_API_URL', 'XENTROPY_RUNNER_TOKEN', 'EVE_RUNTIME_URL', 'EVE_RUNTIME_TOKEN'
 ]);
 function pointerParts(pointer: string): string[] {
     if (pointer === '')
@@ -301,6 +326,10 @@ export function validateWorkflow(workflow: Workflow): string[] {
             errors.push('Workflow needs at least one service, node and test case');
         if (workflow.nodes.length > 200 || workflow.services.length > 100 || workflow.tests.length > 500)
             errors.push('Workflow exceeds 200 nodes, 100 services or 500 test cases');
+        if (workflow.dependencies !== undefined && !Array.isArray(workflow.dependencies))
+            return [...errors, 'Invalid dependency endpoints'];
+        if ((workflow.dependencies?.length ?? 0) > 100)
+            errors.push('Workflow exceeds 100 dependency endpoints');
         const unique = (items: {
             id: string;
         }[], kind: string) => {
@@ -313,6 +342,7 @@ export function validateWorkflow(workflow: Workflow): string[] {
         };
         unique(workflow.services, 'service');
         unique(workflow.nodes, 'node');
+        unique(workflow.dependencies ?? [], 'dependency endpoint');
         unique(workflow.tests, 'test');
         for (const service of workflow.services) {
             if (!Number.isInteger(service.revision) || service.revision < 1 || typeof service.instructions !== 'string' || typeof service.name !== 'string' || !Array.isArray(service.files) || !Array.isArray(service.operations) || !validJson(service.initialState))
@@ -370,6 +400,29 @@ export function validateWorkflow(workflow: Workflow): string[] {
             }
             if (node.mode === 'real' && !node.real)
                 errors.push(`Real node ${node.id} needs HTTP configuration`);
+        }
+        const dependencyPorts = new Set<number>(), dependencyEnvs = new Set<string>();
+        for (const dependency of workflow.dependencies ?? []) {
+            const service = workflow.services.find(s => s.id === dependency.serviceId);
+            if (!service?.operations.some(operation => operation.id === dependency.operationId))
+                errors.push(`Unknown operation at dependency ${dependency.id}`);
+            if (typeof dependency.instanceId !== 'string' || !dependency.instanceId || dangerous.has(dependency.instanceId))
+                errors.push(`Invalid instance at dependency ${dependency.id}`);
+            if (instances.has(dependency.instanceId) && instances.get(dependency.instanceId) !== dependency.serviceId)
+                errors.push(`Instance ${dependency.instanceId} references multiple services`);
+            instances.set(dependency.instanceId, dependency.serviceId);
+            if (typeof dependency.path !== 'string' || !/^\/[A-Za-z0-9_~./-]*$/.test(dependency.path)
+                || dependency.path.includes('//') || dependency.path.split('/').some(part => part === '.' || part === '..'))
+                errors.push(`Invalid literal POST path at dependency ${dependency.id}`);
+            if (!Number.isInteger(dependency.port) || dependency.port < 1024 || dependency.port > 65535 || dependencyPorts.has(dependency.port))
+                errors.push(`Invalid or duplicate port at dependency ${dependency.id}`);
+            dependencyPorts.add(dependency.port);
+            if (typeof dependency.env !== 'string' || !/^[A-Z_][A-Z0-9_]*$/.test(dependency.env) || dependencyEnvs.has(dependency.env)
+                || reservedDependencyEnvs.has(dependency.env) || /^(LD_|DYLD_)/.test(dependency.env))
+                errors.push(`Invalid or duplicate environment name at dependency ${dependency.id}`);
+            dependencyEnvs.add(dependency.env);
+            if (dependency.responseMode !== undefined && !['body', 'http'].includes(dependency.responseMode))
+                errors.push(`Invalid response mode at dependency ${dependency.id}`);
         }
         const visiting = new Set<string>(), visited = new Set<string>();
         function visit(id: string) {

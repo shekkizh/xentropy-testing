@@ -44,6 +44,48 @@ const active = (r: RunRecord) => [
     'running', 'interrupted'
 ].includes(r.run.status);
 const now = () => new Date().toISOString();
+function invocationTarget(r: RunRecord, v: Invocation) {
+    const target = v.dependencyId === undefined
+        ? r.run.workflow.nodes.find(node => node.id === v.nodeId)
+        : r.run.workflow.dependencies?.find(dependency => dependency.id === v.dependencyId);
+    return target ?? fail('Invocation target not found', 404);
+}
+function syncDependencyEvidence(r: RunRecord) {
+    if (!r.run.workflow.dependencies?.length && !r.invocations.some(v => v.dependencyId !== undefined))
+        return;
+    r.run.dependencyCalls = r.invocations.filter(v => v.dependencyId !== undefined).map(v => {
+        if (['completed', 'failed', 'cancelled'].includes(v.status))
+            v.finishedAt ??= now();
+        return {
+            id: v.id, dependencyId: v.dependencyId!, status: v.status, input: structuredClone(v.input), createdAt: v.createdAt,
+            ...(v.output === undefined ? {} : { output: structuredClone(v.output) }),
+            ...(v.error ? { error: v.error } : {}),
+            ...(v.finishedAt ? { finishedAt: v.finishedAt } : {})
+        };
+    });
+}
+function recordInvocationNode(r: RunRecord, v: Invocation) {
+    if (v.nodeId === undefined)
+        return;
+    const observation: NodeResult = {
+        nodeId: v.nodeId, source: 'simulate', input: v.input, startedAt: v.dispatchAt,
+        status: v.status === 'completed' ? 'passed' : v.status === 'running' ? 'running' : 'failed',
+        ...(v.status === 'running' ? {} : { finishedAt: now() }),
+        ...(v.output === undefined ? {} : { output: v.output }),
+        ...(v.error ? { error: v.error } : {})
+    };
+    if (v.status === 'completed')
+        try {
+            for (const a of r.run.testCase.assertions.filter(a => a.nodeId === v.nodeId))
+                if ('path' in a && !jsonEqual(readPointer(v.output!, a.path), a.equals))
+                    throw new Error('Assertion failed at ' + a.path);
+        }
+        catch (e) {
+            observation.status = 'failed';
+            observation.error = (e as Error).message;
+        }
+    r.run.nodes[v.nodeId] = observation;
+}
 export async function createGraphServer(config: GraphConfiguration) {
     const { store, eve } = config;
     if (!Number.isSafeInteger(config.invocationCredits) || config.invocationCredits < 1 || !Number.isSafeInteger(config.maxRunCredits) || config.maxRunCredits < config.invocationCredits)
@@ -101,7 +143,9 @@ export async function createGraphServer(config: GraphConfiguration) {
     async function runTx<T>(i: Identity, id: string, fn: (r: RunRecord) => T | Promise<T>) {
         return store.transaction(i.account, id, async (r) => {
             scope(i, r.run.workflow.id);
-            return fn(r);
+            const result = await fn(r);
+            syncDependencyEvidence(r);
+            return result;
         });
     }
     const p = '/v1/graph';
@@ -166,6 +210,8 @@ export async function createGraphServer(config: GraphConfiguration) {
             fail((e as Error).message);
         }
         const workflow = body.workflow as Workflow;
+        if (body.location !== 'local' && workflow.dependencies?.length)
+            fail('Dependency endpoints require the local runner');
         scope(i, workflow.id);
         const admissionKey = req.headers['idempotency-key'];
         if (admissionKey !== undefined && (typeof admissionKey !== 'string' || !admissionKey || admissionKey.length > 200))
@@ -178,10 +224,11 @@ export async function createGraphServer(config: GraphConfiguration) {
         const run: Run = {
             pricing: {
                 invocationCredits: config.invocationCredits, maxRunCredits: config.maxRunCredits, model: config.model
-            }, creditsUsed: 0, id: runId, workflow: structuredClone(workflow), testCase: structuredClone(testCase), location: body.location, status: 'running', nodes: {}, createdAt: time, updatedAt: time
+            }, creditsUsed: 0, id: runId, workflow: structuredClone(workflow), testCase: structuredClone(testCase), location: body.location, status: 'running', nodes: {}, createdAt: time, updatedAt: time,
+            ...(workflow.dependencies?.length ? { dependencyCalls: [] } : {})
         };
         const states: Record<string, Json> = {};
-        for (const n of workflow.nodes)
+        for (const n of [...workflow.nodes, ...(workflow.dependencies ?? [])])
             states[n.instanceId] = structuredClone(testCase.initialState && Object.hasOwn(testCase.initialState, n.instanceId) ? testCase.initialState[n.instanceId] : workflow.services.find(s => s.id === n.serviceId)!.initialState);
         return store.createRun(i.account, {
             run, states, invocations: [], credits: 0, runnerHeartbeatAt: time, pricing: {
@@ -279,6 +326,8 @@ export async function createGraphServer(config: GraphConfiguration) {
                 ...selected
             ].some(id => r.run.nodes[id]?.status !== 'passed'))
                 fail('Run has unfinished or failed nodes', 409);
+            if (status === 'passed' && r.invocations.some(v => v.dependencyId !== undefined && v.status !== 'completed'))
+                fail('Run has unfinished or failed dependency calls', 409);
             for (const node of r.run.workflow.nodes)
                 if (!r.run.nodes[node.id])
                     r.run.nodes[node.id] = {
@@ -373,12 +422,10 @@ export async function createGraphServer(config: GraphConfiguration) {
                 };
             v.status = 'running';
             v.dispatchAt = now();
-            r.run.nodes[v.nodeId] = {
-                nodeId: v.nodeId, status: 'running', source: 'simulate', input: v.input, startedAt: v.dispatchAt
-            };
-            const node = r.run.workflow.nodes.find(n => n.id === v.nodeId)!;
+            recordInvocationNode(r, v);
+            const target = invocationTarget(r, v);
             const context: SimulationContext = {
-                model: r.pricing.model, service: r.run.workflow.services.find(s => s.id === node.serviceId)!, operationId: node.operationId, input: v.input, state: r.states[v.instanceId], scenario: r.run.testCase.scenarios?.[v.instanceId]
+                model: r.pricing.model, service: r.run.workflow.services.find(s => s.id === target.serviceId)!, operationId: target.operationId, input: v.input, state: r.states[v.instanceId], scenario: r.run.testCase.scenarios?.[v.instanceId]
             };
             return {
                 v: structuredClone(v), context
@@ -410,9 +457,7 @@ export async function createGraphServer(config: GraphConfiguration) {
                     if (v.status === 'running') {
                         v.status = dispatching ? 'indeterminate' : 'failed';
                         v.error = dispatching ? 'Agent dispatch outcome unknown; inspect or cancel this run. It will not be submitted again.' : 'Agent session unavailable or model configuration mismatch; request was not dispatched.';
-                        r.run.nodes[v.nodeId] = {
-                            ...r.run.nodes[v.nodeId], status: 'failed', error: v.error, finishedAt: now()
-                        };
+                        recordInvocationNode(r, v);
                     }
                 });
             }
@@ -428,9 +473,7 @@ export async function createGraphServer(config: GraphConfiguration) {
                     const v = r.invocations.find(v => v.id === invocationId)!;
                     v.status = 'failed';
                     v.error = 'Agent session creation was interrupted before input dispatch.';
-                    r.run.nodes[v.nodeId] = {
-                        ...r.run.nodes[v.nodeId], status: 'failed', error: v.error, finishedAt: now()
-                    };
+                    recordInvocationNode(r, v);
                 });
             return;
         }
@@ -459,8 +502,8 @@ export async function createGraphServer(config: GraphConfiguration) {
             ].includes(v.status))
                 return;
             if (result.status === 'completed') {
-                const node = r.run.workflow.nodes.find(n => n.id === v.nodeId)!;
-                const operation = r.run.workflow.services.find(s => s.id === node.serviceId)!.operations.find(o => o.id === node.operationId)!;
+                const target = invocationTarget(r, v);
+                const operation = r.run.workflow.services.find(s => s.id === target.serviceId)!.operations.find(o => o.id === target.operationId)!;
                 const errors = validateSchema(result.output as Json, operation.outputSchema ?? {});
                 if (!isJson(result.output) || !isJson(result.state) || JSON.stringify(result).length > 2000000 || errors.length) {
                     v.status = 'failed';
@@ -478,24 +521,7 @@ export async function createGraphServer(config: GraphConfiguration) {
                 v.status = result.status;
                 v.error = result.error;
             }
-            const observation: NodeResult = {
-                nodeId: v.nodeId, source: 'simulate', input: v.input, startedAt: v.dispatchAt, finishedAt: now(), status: v.status === 'completed' ? 'passed' : 'failed', ...(v.output === undefined ? {} : {
-                    output: v.output
-                }), ...(v.error ? {
-                    error: v.error
-                } : {})
-            };
-            if (v.status === 'completed')
-                try {
-                    for (const a of r.run.testCase.assertions.filter(a => a.nodeId === v.nodeId))
-                        if ('path' in a && !jsonEqual(readPointer(v.output!, a.path), a.equals))
-                            throw new Error('Assertion failed at ' + a.path);
-                }
-                catch (e) {
-                    observation.status = 'failed';
-                    observation.error = (e as Error).message;
-                }
-            r.run.nodes[v.nodeId] = observation;
+            recordInvocationNode(r, v);
             r.run.updatedAt = now();
         });
         try {
@@ -530,7 +556,7 @@ export async function createGraphServer(config: GraphConfiguration) {
                 fail('Input required');
             const existing = r.invocations.find(v => v.key === key);
             if (existing) {
-                if (existing.nodeId !== node.id || !jsonEqual(existing.input, req.body.input))
+                if (existing.dependencyId !== undefined || existing.nodeId !== node.id || !jsonEqual(existing.input, req.body.input))
                     fail('Idempotency key conflict', 409);
                 return structuredClone(existing);
             }
@@ -557,6 +583,49 @@ export async function createGraphServer(config: GraphConfiguration) {
         await advance(i, req.params.id, v.id);
         reply.code(202);
         return runTx(i, req.params.id, r => publicInvocation(r.invocations.find(q => q.id === v.id)!));
+    });
+    app.post<{
+        Params: { id: string; dependencyId: string };
+        Body: { input: Json };
+    }>(`${p}/runs/:id/dependencies/:dependencyId/invocations`, async (req, reply) => {
+        const i = await identity(req.headers.authorization);
+        const key = req.headers['idempotency-key'];
+        if (typeof key !== 'string' || !key || key.length > 200)
+            fail('Idempotency-Key required');
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)
+            || !Object.hasOwn(req.body, 'input') || Object.keys(req.body).some(key => key !== 'input') || !isJson(req.body.input))
+            fail('Provide a JSON input');
+        const v = await runTx(i, req.params.id, r => {
+            if (!active(r))
+                fail('Run is closed', 409);
+            if (r.run.location !== 'local')
+                fail('Dependency endpoints require the local runner', 409);
+            const dependency = r.run.workflow.dependencies?.find(item => item.id === req.params.dependencyId)
+                ?? fail('Dependency endpoint not found', 404);
+            const existing = r.invocations.find(item => item.key === key);
+            if (existing) {
+                if (existing.nodeId !== undefined || existing.dependencyId !== dependency.id || !jsonEqual(existing.input, req.body.input))
+                    fail('Idempotency key conflict', 409);
+                return structuredClone(existing);
+            }
+            const operation = r.run.workflow.services.find(service => service.id === dependency.serviceId)!.operations.find(item => item.id === dependency.operationId)!;
+            if (validateSchema(req.body.input, operation.inputSchema ?? {}).length)
+                fail('Input failed the service contract');
+            if (r.credits + r.pricing.invocationCredits > r.pricing.maxRunCredits)
+                fail('Run credit budget exhausted', 402);
+            r.credits += r.pricing.invocationCredits;
+            r.run.creditsUsed = r.credits;
+            const invocation: Invocation = {
+                id: randomUUID(), key: key as string, dependencyId: dependency.id, instanceId: dependency.instanceId,
+                input: structuredClone(req.body.input), status: 'queued', createdAt: now()
+            };
+            r.invocations.push(invocation);
+            r.run.updatedAt = now();
+            return structuredClone(invocation);
+        });
+        await advance(i, req.params.id, v.id);
+        reply.code(202);
+        return runTx(i, req.params.id, r => publicInvocation(r.invocations.find(item => item.id === v.id)!));
     });
     app.get<{
         Params: {

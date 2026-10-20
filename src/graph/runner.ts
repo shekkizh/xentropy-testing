@@ -1,5 +1,9 @@
 import { assertionErrors, assertWorkflow, resolveInput, selectedNodes, validateSchema, type Json, type NodeResult, type Run, type WorkflowNode } from './model.js';
 import { GraphApiError, type RunnerClient } from './client.js';
+export interface DependencySession {
+    close(): Promise<void>;
+    error?(): string | undefined;
+}
 export interface RunnerOptions {
     signal?: AbortSignal;
     concurrency?: number;
@@ -7,6 +11,8 @@ export interface RunnerOptions {
     onUpdate?: (run: Run) => void;
     secrets?: Record<string, string>;
     fetch?: typeof fetch;
+    /** Injected only by the local entrypoint; browser code never opens listeners. */
+    startDependencies?: (run: Run, signal: AbortSignal) => Promise<DependencySession>;
 }
 const now = () => new Date().toISOString();
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -101,6 +107,7 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
     const controller = new AbortController();
     let stopped = false, failed = false, transportFailure: unknown;
     const active = new Map<string, Promise<void>>(), instances = new Set<string>();
+    let dependencies: DependencySession | undefined;
     const diagnostics = (error?: unknown): NonNullable<Run['runnerErrors']> => {
         const errors = Object.values(run.nodes).flatMap(result => result.error ? [{ nodeId: result.nodeId, message: result.error }] : []);
         const message = error instanceof Error ? error.message : error === undefined ? undefined : String(error);
@@ -186,6 +193,9 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
                 if ((response.httpStatus < 200 || response.httpStatus >= 300) && !run.testCase.assertions.some(a => a.nodeId === node.id && 'httpStatus' in a && a.httpStatus === response.httpStatus))
                     throw new Error(`Unexpected HTTP ${response.httpStatus}`);
             }
+            const dependencyError = dependencies?.error?.();
+            if (dependencyError)
+                throw new Error(dependencyError);
             const outputErrors = validateSchema(result.output, operation.outputSchema);
             if (outputErrors.length)
                 throw new Error(outputErrors.join('; '));
@@ -226,6 +236,11 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
         }
     }
     try {
+        if (run.workflow.dependencies?.length) {
+            if (run.location !== 'local' || !options.startDependencies)
+                throw new Error('This workflow exposes dependency endpoints; execute it with the local runner');
+            dependencies = await options.startDependencies(run, controller.signal);
+        }
         await client.heartbeat(run.id, controller.signal);
         // Persist skipped real-node evidence; hosted simulation evidence remains server-owned.
         for (const node of run.workflow.nodes)
@@ -278,8 +293,11 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
             throw transportFailure;
         if (!stopped && assertionErrors(run.testCase, run.nodes).length)
             failed = true;
+        await dependencies?.close();
+        const dependencyError = dependencies?.error?.();
+        if (dependencyError) failed = true;
         const status = options.signal?.aborted ? 'cancelled' : failed ? 'failed' : 'passed';
-        run.runnerErrors = diagnostics();
+        run.runnerErrors = diagnostics(dependencyError);
         const finished = await client.finishRun(run.id, status, run.runnerErrors);
         Object.assign(run, finished);
         notify();
@@ -300,6 +318,7 @@ export async function runWorkflow(client: RunnerClient, original: Run, options: 
         throw error;
     }
     finally {
+        await dependencies?.close();
         clearInterval(heartbeat);
         options.signal?.removeEventListener('abort', abort);
     }

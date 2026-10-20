@@ -24,6 +24,8 @@ npm run graph:run -- --help
 
 The browser and CLI use the same scheduler. Graphs support chains, parallel branches, joins, nested data bindings, and real/simulated selection per node. There is no automatic fallback to a simulated response after a real service fails.
 
+To test **real Service A → simulated Service B**, add B as a dependency endpoint in **Local access**. Configure A's dependency base URL, for example `INVENTORY_BASE_URL=http://127.0.0.1:4401`, and start A yourself. The local runner opens B's JSON POST endpoint during each test, calls A through a real graph node, and records B's calls in the same session. A must support a configurable dependency URL. [Follow the setup example](docs/service-workspaces.md#real-service-a-calls-simulated-service-b).
+
 Eve receives service context and actual input. Assertions and expected answers stay in the test runner. Long-running requests return a durable identifier and are polled; disconnecting an HTTP request does not restart the agent. Results distinguish real-service observations, hosted simulation results, and platform failures.
 
 ## Design and operations

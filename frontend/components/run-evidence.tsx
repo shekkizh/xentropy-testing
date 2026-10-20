@@ -74,5 +74,20 @@ export function RunEvidence({ run }: { run: Run }) {
                 <div className="graph-evidence-values"><div><h4>Resolved input</h4><pre>{pretty(result?.input)}</pre></div><div><h4>Output</h4><pre>{pretty(result?.output)}</pre></div></div>
             </details>;
         })}
+        {!!run.workflow.dependencies?.length && <section aria-label="Dependency call results">
+            <h3>Calls from your service to simulated dependencies</h3>
+            <p>Requests received through the local endpoints during this session. These calls share state with matching service instance IDs in the graph.</p>
+            {!run.dependencyCalls?.length && <p>No dependency calls have been recorded.</p>}
+            {(run.dependencyCalls ?? []).map(call => {
+                const dependency = run.workflow.dependencies?.find(item => item.id === call.dependencyId);
+                const service = run.workflow.services.find(item => item.id === dependency?.serviceId);
+                return <details className={`graph-subpanel graph-result ${call.status === 'failed' ? 'graph-result-failed' : ''}`} key={call.id} open>
+                    <summary>{service?.name ?? call.dependencyId} · {call.status}</summary>
+                    <p>{dependency?.operationId ?? call.dependencyId} · <time>{call.createdAt}</time>{call.finishedAt && <> · Finished <time>{call.finishedAt}</time></>}</p>
+                    {call.error && <p className="graph-failure">{call.error}</p>}
+                    <div className="graph-evidence-values"><div><h4>Dependency request</h4><pre>{pretty(call.input)}</pre></div><div><h4>Dependency response</h4><pre>{pretty(call.output)}</pre></div></div>
+                </details>;
+            })}
+        </section>}
     </>;
 }

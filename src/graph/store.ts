@@ -2,7 +2,8 @@ import { Pool, type PoolClient } from 'pg';
 import { jsonEqual, type Json, type Run, type Workflow } from './model.js';
 export interface Invocation {
     id: string;
-    nodeId: string;
+    nodeId?: string;
+    dependencyId?: string;
     instanceId: string;
     input: Json;
     key: string;
@@ -19,6 +20,7 @@ export interface Invocation {
         costUsd?: number;
     };
     createdAt: string;
+    finishedAt?: string;
 }
 export interface RunRecord {
     run: Run;

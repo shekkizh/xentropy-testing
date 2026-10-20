@@ -5,7 +5,8 @@ import type { Pool } from 'pg';
 import { PostgresGraphStore } from '../src/graph/store.js';
 import { createGraphServer } from '../src/graph/server.js';
 import type { EveRuntime, SimulationContext, SimulationResult } from '../src/graph/eve.js';
-import type { Workflow } from '../src/graph/model.js';
+import { validateWorkflow, type Workflow } from '../src/graph/model.js';
+import { GraphClient } from '../src/graph/client.js';
 const workflow: Workflow = {
     id: 'checkout', revision: 1, name: 'Checkout', services: [
         {
@@ -79,7 +80,7 @@ class FakeEve implements EveRuntime {
         this.cancelled.push(id);
     }
 }
-async function fixture(limit = 100, maxRuns = 8) {
+async function fixture(limit = 100, maxRuns = 8, maxRunCredits = 4) {
     const db = new PGlite();
     let connectionQueue: Promise<void> = Promise.resolve();
     const pool = {
@@ -102,7 +103,7 @@ async function fixture(limit = 100, maxRuns = 8) {
     const app = await createGraphServer({
         store, eve, authenticate: async (auth) => auth === 'Bearer human' ? 'account-a' : auth === 'Bearer other' ? 'account-b' : null, origins: [
             'https://app.example'
-        ], invocationCredits: 2, maxRunCredits: 4, model: 'test-model', cronSecret: 'cron-secret'
+        ], invocationCredits: 2, maxRunCredits, model: 'test-model', cronSecret: 'cron-secret'
     });
     const request = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown, headers: Record<string, string> = {}) => app.inject({
         method, url: `/v1/graph${url}`, payload: payload === undefined ? undefined : JSON.stringify(payload), headers: {
@@ -570,5 +571,248 @@ test('runner diagnostics survive cancellation and history without changing simul
         await f.request('POST', `/runs/${recoverable.id}/finish`, { status: 'interrupted', runnerErrors: [{ message: 'Connection interrupted' }] });
         const cleared = (await f.request('POST', `/runs/${recoverable.id}/finish`, { status: 'cancelled', runnerErrors: [] })).json();
         assert.deepEqual(cleared.runnerErrors, []);
+    } finally { await f.close(); }
+});
+
+function dependencyWorkflow(): Workflow {
+    const w = structuredClone(workflow);
+    w.services.push({
+        id: 'app', revision: 1, name: 'Real application', instructions: 'Unrelated application behavior',
+        files: [], operations: [{ id: 'call', name: 'Call dependencies' }], initialState: { unrelated: 'private' }
+    });
+    w.services[0].operations[0].inputSchema = {
+        type: 'object', properties: { quantity: { type: 'integer', minimum: 1 } }, required: ['quantity'], additionalProperties: false
+    };
+    w.nodes = [{
+        id: 'caller', serviceId: 'app', operationId: 'call', instanceId: 'application', mode: 'real',
+        dependsOn: [], input: { start: true }, bindings: [], real: { url: 'http://127.0.0.1:8080/start', method: 'POST' }
+    }];
+    w.dependencies = [{
+        id: 'inventory-endpoint', serviceId: 'stock', operationId: 'reserve', instanceId: 'inventory',
+        path: '/inventory/reserve', port: 4319, env: 'INVENTORY_BASE_URL'
+    }];
+    w.tests[0].assertions = [{ nodeId: 'caller', path: '/answer', equals: 'private expected output' }];
+    w.tests[0].scenarios = { inventory: 'Warehouse has stock' };
+    return w;
+}
+async function completeCaller(f: Awaited<ReturnType<typeof fixture>>, runId: string) {
+    const url = `/runs/${runId}/nodes/caller`;
+    assert.equal((await f.request('PUT', url, { result: {
+        nodeId: 'caller', source: 'real', status: 'running', input: { start: true }
+    } })).statusCode, 200);
+    assert.equal((await f.request('PUT', url, { result: {
+        nodeId: 'caller', source: 'real', status: 'passed', input: { start: true },
+        httpStatus: 200, output: { answer: 'private expected output' }
+    } })).statusCode, 200);
+}
+test('dependency definitions validate native routes, local ports, names and shared service instances', () => {
+    const w = dependencyWorkflow();
+    w.tests[0].initialState = { inventory: { count: 5 } };
+    assert.deepEqual(validateWorkflow(w), []);
+    for (const path of ['missing-slash', '//host', '/a/../b', '/a/./b', '/a?x=1', '/a#part', '/a/*', '/a/:id', '/%2e%2e/', '/a\\b']) {
+        const invalid = structuredClone(w);
+        invalid.dependencies![0].path = path;
+        assert.ok(validateWorkflow(invalid).some(error => error.includes('literal POST path')), path);
+    }
+    for (const port of [0, 1023, 65536, 4320.5]) {
+        const invalid = structuredClone(w);
+        invalid.dependencies![0].port = port;
+        assert.ok(validateWorkflow(invalid).some(error => error.includes('port')), String(port));
+    }
+    for (const env of ['HOME', 'PATH', 'CODEX_HOME', 'NODE_OPTIONS', 'NODE_PATH', 'LD_PRELOAD', 'DYLD_LIBRARY_PATH', 'XENTROPY_RUNNER_TOKEN', 'XENTROPY_API_URL']) {
+        const invalid = structuredClone(w);
+        invalid.dependencies![0].env = env;
+        assert.ok(validateWorkflow(invalid).some(error => error.includes('environment name')), env);
+    }
+    for (const [field, value, pattern] of [
+        ['env', 'lower_case', /environment name/],
+        ['operationId', 'missing', /Unknown operation/],
+        ['serviceId', 'missing', /Unknown operation/],
+        ['instanceId', 'application', /multiple services/],
+        ['responseMode', 'html', /response mode/]
+    ] as const) {
+        const invalid = structuredClone(w);
+        Object.assign(invalid.dependencies![0], { [field]: value });
+        assert.ok(validateWorkflow(invalid).some(error => pattern.test(error)), field);
+    }
+    for (const duplicate of [
+        { ...w.dependencies![0], port: 4320, env: 'SECOND_BASE_URL' },
+        { ...w.dependencies![0], id: 'second', env: 'SECOND_BASE_URL' },
+        { ...w.dependencies![0], id: 'second', port: 4320 }
+    ]) {
+        const invalid = structuredClone(w);
+        invalid.dependencies!.push(duplicate);
+        assert.ok(validateWorkflow(invalid).some(error => /duplicate/.test(error)));
+    }
+});
+test('native dependency calls repeat with dynamic inputs, scoped state, idempotency and retained evidence', async () => {
+    const f = await fixture();
+    try {
+        const w = dependencyWorkflow();
+        w.tests[0].initialState = { inventory: { count: 5 } };
+        const run = (await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'local' })).json();
+        assert.deepEqual(run.dependencyCalls, []);
+        const url = `/runs/${run.id}/dependencies/inventory-endpoint/invocations`;
+        const first = await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'first-dependency' });
+        assert.equal(first.statusCode, 202, first.body);
+        assert.equal(first.json().status, 'running');
+        const firstId = first.json().id;
+        const second = await f.request('POST', url, { input: { quantity: 3 } }, { 'idempotency-key': 'second-dependency' });
+        assert.equal(second.statusCode, 202, second.body);
+        assert.equal(second.json().status, 'queued');
+        assert.equal(f.eve.contexts.length, 1, 'Same-instance requests serialize');
+        const queuedRun = (await f.request('GET', `/runs/${run.id}`)).json();
+        assert.deepEqual(queuedRun.dependencyCalls.map((call: any) => call.status), ['running', 'queued']);
+        assert.deepEqual(queuedRun.nodes, {}, 'Dependency requests do not create DAG nodes');
+        await completeCaller(f, run.id);
+        assert.equal((await f.request('POST', `/runs/${run.id}/finish`, { status: 'passed' })).statusCode, 409);
+        const replay = await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'first-dependency' });
+        assert.equal(replay.json().id, firstId);
+        assert.deepEqual(replay.json().output, { count: 6 });
+        await f.request('GET', `/runs/${run.id}/invocations/${second.json().id}`);
+        assert.equal(f.eve.contexts.length, 2);
+        assert.deepEqual(f.eve.contexts[1].input, { quantity: 3 });
+        assert.deepEqual(f.eve.contexts[1].state, { count: 6 });
+        assert.equal(f.eve.contexts[1].scenario, 'Warehouse has stock');
+        const providerContext = JSON.stringify(f.eve.contexts);
+        assert.doesNotMatch(providerContext, /private expected output|Unrelated application behavior|unrelated|assertions|testCase|inventory-endpoint/);
+        await f.request('GET', `/runs/${run.id}/invocations/${second.json().id}`);
+        assert.equal((await f.request('POST', url, { input: { quantity: 2 } }, { 'idempotency-key': 'first-dependency' })).statusCode, 409);
+        assert.equal((await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'third-dependency' })).statusCode, 402);
+        assert.equal((await f.request('POST', url, { input: { quantity: 1 } }, { authorization: 'Bearer other', 'idempotency-key': 'other-account' })).statusCode, 404);
+        const finished = await f.request('POST', `/runs/${run.id}/finish`, { status: 'passed' });
+        assert.equal(finished.statusCode, 200, finished.body);
+        assert.equal(finished.json().creditsUsed, 4);
+        assert.equal(finished.json().dependencyCalls.length, 2);
+        for (const call of finished.json().dependencyCalls) {
+            assert.equal(call.status, 'completed');
+            assert.ok(call.createdAt);
+            assert.ok(call.finishedAt);
+            assert.equal(call.dependencyId, 'inventory-endpoint');
+        }
+        assert.deepEqual(finished.json().dependencyCalls[1].output, { count: 7 });
+        assert.deepEqual(Object.keys(finished.json().nodes), ['caller']);
+        await f.store.transaction('account-a', run.id, record => assert.deepEqual(record.states, {}));
+        const fresh = (await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'local' })).json();
+        await f.request('POST', `/runs/${fresh.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 2 } }, { 'idempotency-key': 'fresh' });
+        assert.deepEqual(f.eve.contexts[2].state, { count: 5 });
+        assert.equal((await f.request('GET', '/runs')).json().runs.find((item: any) => item.id === run.id).dependencyCalls.length, 2);
+    } finally { await f.close(); }
+});
+test('dependency admissions reject browsers, invalid input, unknown routes, and cross-target idempotency reuse', async () => {
+    const f = await fixture();
+    try {
+        const w = dependencyWorkflow();
+        assert.equal((await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'browser' })).statusCode, 400);
+        const run = (await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'local' })).json();
+        const url = `/runs/${run.id}/dependencies/inventory-endpoint/invocations`;
+        for (const input of [{}, { input: { quantity: 0 } }, { input: { quantity: 'wrong' } }, { input: { quantity: 1 }, nodeId: 'caller' }]) {
+            assert.equal((await f.request('POST', url, input, { 'idempotency-key': 'invalid' })).statusCode, 400);
+        }
+        assert.equal((await f.request('POST', url, { input: { quantity: 1 } })).statusCode, 400);
+        assert.equal((await f.request('POST', `/runs/${run.id}/dependencies/missing/invocations`, { input: { quantity: 1 } }, { 'idempotency-key': 'missing' })).statusCode, 404);
+        assert.equal(f.eve.contexts.length, 0);
+        await f.store.transaction('account-a', run.id, record => {
+            assert.equal(record.credits, 0);
+            assert.equal(record.invocations.length, 0);
+        });
+        const shared = structuredClone(workflow);
+        shared.dependencies = w.dependencies;
+        const sharedRun = (await f.request('POST', '/runs', { workflow: shared, testCaseId: 'happy', location: 'local' })).json();
+        const sharedNode = (await f.request('POST', `/runs/${sharedRun.id}/invocations`, { nodeId: 'first', input: { quantity: 1 } }, { 'idempotency-key': 'shared-key' })).json();
+        assert.equal((await f.request('POST', `/runs/${sharedRun.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 1 } }, { 'idempotency-key': 'shared-key' })).statusCode, 409);
+        const sharedDependency = (await f.request('POST', `/runs/${sharedRun.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 4 } }, { 'idempotency-key': 'shared-instance-dependency' })).json();
+        assert.equal(sharedDependency.status, 'queued', 'Dependency waits for the DAG node using the same service instance');
+        await f.request('GET', `/runs/${sharedRun.id}/invocations/${sharedNode.id}`);
+        await f.request('GET', `/runs/${sharedRun.id}/invocations/${sharedDependency.id}`);
+        assert.deepEqual(f.eve.contexts.at(-1)?.state, { count: 1 });
+        await f.request('GET', `/runs/${sharedRun.id}/invocations/${sharedDependency.id}`);
+        const sharedEvidence = (await f.request('GET', `/runs/${sharedRun.id}`)).json();
+        assert.deepEqual(sharedEvidence.nodes.first.output, { count: 1 });
+        assert.deepEqual(sharedEvidence.dependencyCalls[0].output, { count: 2 });
+        assert.deepEqual(Object.keys(sharedEvidence.nodes), ['first']);
+        const dependency = (await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'native-key' })).json();
+        assert.equal(dependency.status, 'running');
+        await f.request('POST', `/runs/${run.id}/cancel`);
+        assert.equal((await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'closed' })).statusCode, 409);
+    } finally { await f.close(); }
+});
+test('dependency failures and uncertain work prevent success; cancellation retains evidence and clears state', async () => {
+    const f = await fixture();
+    try {
+        const w = dependencyWorkflow();
+        const run = (await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'local' })).json();
+        await completeCaller(f, run.id);
+        f.eve.uncertain = true;
+        const url = `/runs/${run.id}/dependencies/inventory-endpoint/invocations`;
+        const first = (await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'uncertain' })).json();
+        assert.equal(first.status, 'indeterminate');
+        assert.equal((await f.request('POST', `/runs/${run.id}/finish`, { status: 'passed' })).statusCode, 409);
+        const replay = (await f.request('POST', url, { input: { quantity: 1 } }, { 'idempotency-key': 'uncertain' })).json();
+        assert.equal(replay.id, first.id);
+        assert.equal(f.eve.contexts.length, 1);
+        const second = (await f.request('POST', url, { input: { quantity: 2 } }, { 'idempotency-key': 'queued' })).json();
+        assert.equal(second.status, 'queued');
+        const cancelled = (await f.request('POST', `/runs/${run.id}/cancel`)).json();
+        assert.deepEqual(cancelled.dependencyCalls.map((call: any) => call.status), ['cancelled', 'cancelled']);
+        assert.ok(cancelled.dependencyCalls.every((call: any) => Boolean(call.finishedAt)));
+        assert.deepEqual(Object.keys(cancelled.nodes), ['caller']);
+        await f.store.transaction('account-a', run.id, record => assert.deepEqual(record.states, {}));
+        f.eve.uncertain = false;
+        const failedRun = (await f.request('POST', '/runs', { workflow: w, testCaseId: 'happy', location: 'local' })).json();
+        const failed = (await f.request('POST', `/runs/${failedRun.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 1 } }, { 'idempotency-key': 'bad-output' })).json();
+        const record = await f.store.transaction('account-a', failedRun.id, r => structuredClone(r.invocations[0]));
+        f.eve.results.set(record.sessionId!, { status: 'completed', output: { count: 'invalid' }, state: { count: 100 } });
+        assert.equal((await f.request('GET', `/runs/${failedRun.id}/invocations/${failed.id}`)).json().status, 'failed');
+        await completeCaller(f, failedRun.id);
+        assert.equal((await f.request('POST', `/runs/${failedRun.id}/finish`, { status: 'passed' })).statusCode, 409);
+        const evidence = (await f.request('GET', `/runs/${failedRun.id}`)).json();
+        assert.equal(evidence.dependencyCalls[0].status, 'failed');
+        assert.match(evidence.dependencyCalls[0].error, /service contract/);
+        assert.ok(evidence.dependencyCalls[0].finishedAt);
+        await f.store.transaction('account-a', failedRun.id, record => assert.deepEqual(record.states.inventory, { count: 0 }));
+    } finally { await f.close(); }
+});
+test('dependency admissions retain monthly account budgets and runner workflow scope', async () => {
+    const f = await fixture(2);
+    try {
+        const w = dependencyWorkflow();
+        const saved = (await f.request('POST', '/workflows', w)).json();
+        const issued = (await f.request('POST', '/tokens', { name: 'dependency runner', workflowId: w.id })).json();
+        const headers = { authorization: `Bearer ${issued.token}`, 'idempotency-key': 'dependency' };
+        const run = (await f.request('POST', '/runs', { workflow: saved, testCaseId: 'happy', location: 'local' }, { authorization: headers.authorization })).json();
+        const first = await f.request('POST', `/runs/${run.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 1 } }, headers);
+        assert.equal(first.statusCode, 202, first.body);
+        const second = await f.request('POST', `/runs/${run.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 2 } }, { ...headers, 'idempotency-key': 'second' });
+        assert.equal(second.statusCode, 402);
+        const foreign = (await f.request('POST', '/runs', { workflow: { ...w, id: 'different-workflow' }, testCaseId: 'happy', location: 'local' })).json();
+        assert.equal((await f.request('POST', `/runs/${foreign.id}/dependencies/inventory-endpoint/invocations`, { input: { quantity: 1 } }, headers)).statusCode, 403);
+        await f.store.transaction('account-a', run.id, record => {
+            assert.equal(record.credits, 2);
+            assert.equal(record.invocations.length, 1);
+            assert.equal(record.run.dependencyCalls?.length, 1);
+        });
+        await f.request('DELETE', `/tokens/${issued.id}`);
+        assert.equal((await f.request('GET', `/runs/${run.id}/invocations/${first.json().id}`, undefined, headers)).statusCode, 401);
+    } finally { await f.close(); }
+});
+test('GraphClient exposes dependency admission and shared invocation polling without exporting its bearer', async () => {
+    const f = await fixture();
+    try {
+        const client = new GraphClient('http://127.0.0.1:4318', 'human', async (input, init) => {
+            const url = new URL(String(input));
+            const response = await f.app.inject({
+                method: init?.method as 'GET' | 'POST', url: url.pathname,
+                headers: init?.headers as Record<string, string>, payload: init?.body as string | undefined
+            });
+            return new Response(response.body, { status: response.statusCode, headers: { 'content-type': 'application/json' } });
+        });
+        const run = await client.startRun(dependencyWorkflow(), 'happy', 'local');
+        const call = await client.invokeDependency(run.id, 'inventory-endpoint', { quantity: 4 }, 'client-call');
+        assert.equal(call.status, 'running');
+        assert.deepEqual((await client.invocation(run.id, call.id)).output, { count: 1 });
+        const evidence = await client.getRun(run.id);
+        assert.equal(evidence.dependencyCalls?.[0].id, call.id);
+        assert.doesNotMatch(JSON.stringify(evidence), /Bearer human/);
     } finally { await f.close(); }
 });

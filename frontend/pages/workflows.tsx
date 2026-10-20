@@ -63,6 +63,7 @@ function waitFor<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     });
 }
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const EditorValidity = createContext<(id: string, invalid: boolean) => void>(() => {
 });
 function JsonEditor({ label, value, onChange }: {
@@ -502,9 +503,16 @@ export default function WorkflowsPage() {
     const busyReason = busy ? 'A run is in progress. Wait for it to finish or cancel it.' : '';
     const jsonReason = invalidJson ? 'Correct invalid JSON in the current editor first.' : '';
     const accountReason = (action: string) => !authenticated && (authUnavailable || `Sign in or create an account to ${action}.`);
-    const runReason = busyReason || (pendingAdmission && 'Recover or cancel the pending run before starting another.') || accountReason('run tests') || jsonReason || (validation.length ? `Resolve ${validation.length} setup issue${validation.length === 1 ? '' : 's'} listed below before running.` : '');
+    const localReason = workflow.dependencies?.length ? 'Dependency endpoints require the local runner. Configure your service and export the workflow from Local access.' : '';
+    const runReason = busyReason || (pendingAdmission && 'Recover or cancel the pending run before starting another.') || localReason || accountReason('run tests') || jsonReason || (validation.length ? `Resolve ${validation.length} setup issue${validation.length === 1 ? '' : 's'} listed below before running.` : '');
+    const runnerCommand = `export XENTROPY_API_URL=${shellQuote(origin)}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ${shellQuote(`./${workflow.id}.json`)}`;
+    const editDependency = (id: string, patch: Partial<NonNullable<Workflow['dependencies']>[number]>) => change({
+        dependencies: workflow.dependencies?.map(item => item.id === id ? { ...item, ...patch } : item)
+    });
     const execute = async (cases: TestCase[], existing?: Run) => {
         const epoch = accountEpoch.current;
+        if ((existing?.workflow ?? workflow).dependencies?.length)
+            throw new Error('Dependency endpoints require the local runner. Open Local access to configure your service and export this workflow.');
         const issues = existing ? validateWorkflow(existing.workflow) : validation;
         if (issues.length)
             throw new Error(issues.join('\n'));
@@ -743,7 +751,8 @@ export default function WorkflowsPage() {
                         if (window.confirm(`Remove file “${file.path}” from this service?`)) editService({ files: service.files.filter((_, i) => i !== index) });
                     }}>Remove file</button></div>)}<h3>Operations</h3>{service.operations.map((operation, index) => <div className="graph-subpanel" key={index}><label>Operation ID<input value={operation.id} onChange={e => change({
                         services: workflow.services.map(item => item.id === service.id ? { ...item, operations: item.operations.map((op, i) => i === index ? { ...op, id: e.target.value } : op) } : item),
-                        nodes: workflow.nodes.map(item => item.serviceId === service.id && item.operationId === operation.id ? { ...item, operationId: e.target.value } : item)
+                        nodes: workflow.nodes.map(item => item.serviceId === service.id && item.operationId === operation.id ? { ...item, operationId: e.target.value } : item),
+                        dependencies: workflow.dependencies?.map(item => item.serviceId === service.id && item.operationId === operation.id ? { ...item, operationId: e.target.value } : item)
                     })}/></label><label>Operation name<input value={operation.name} onChange={e => editService({
                         operations: service.operations.map((op, i) => i === index ? {
                             ...op, name: e.target.value
@@ -756,7 +765,7 @@ export default function WorkflowsPage() {
                         operations: service.operations.map((op, i) => i === index ? {
                             ...op, outputSchema
                         } : op)
-                    })}/><ActionButton reason={jsonReason || (workflow.nodes.some(item => item.serviceId === service.id && item.operationId === operation.id) && 'This operation is used by a component. Change or delete that component first.')} onClick={() => {
+                    })}/><ActionButton reason={jsonReason || (workflow.nodes.some(item => item.serviceId === service.id && item.operationId === operation.id) && 'This operation is used by a component. Change or delete that component first.') || (workflow.dependencies?.some(item => item.serviceId === service.id && item.operationId === operation.id) && 'This operation is used by a dependency endpoint. Change or remove that endpoint in Local access first.')} onClick={() => {
                         if (window.confirm(`Remove operation “${operation.name}”?`)) editService({ operations: service.operations.filter((_, i) => i !== index) });
                     }}>Remove operation</ActionButton></div>)}<button onClick={() => editService({
                     operations: [
@@ -764,7 +773,7 @@ export default function WorkflowsPage() {
                             id: uid('operation'), name: 'New operation'
                         }
                     ]
-                })}>+ Add operation</button><ActionButton className="graph-danger" reason={workflow.nodes.some(item => item.serviceId === service.id) && 'This service is used by a component. Change or delete that component first.'} onClick={() => {
+                })}>+ Add operation</button><ActionButton className="graph-danger" reason={(workflow.nodes.some(item => item.serviceId === service.id) && 'This service is used by a component. Change or delete that component first.') || (workflow.dependencies?.some(item => item.serviceId === service.id) && 'This service is used by a dependency endpoint. Change or remove that endpoint in Local access first.')} onClick={() => {
                     if (!window.confirm(`Delete service “${service.name}” and its context${invalidJson ? ", including unfinished JSON" : ""}?`)) return;
                     setEditorVersion(value => value + 1);
                     change({
@@ -935,7 +944,7 @@ export default function WorkflowsPage() {
                 setRun(latest);
                 if (latest.status === 'running')
                     setMessage('A runner is still active. Check again after its heartbeat expires.');
-            })}>Check recovery</button></div>}{run.status === 'interrupted' && run.location === 'browser' && <ActionButton reason={busyReason} onClick={() => void attempt(() => execute([
+            })}>Check recovery</button></div>}{run.status === 'interrupted' && run.location === 'browser' && <ActionButton reason={busyReason || (!!run.workflow.dependencies?.length && 'Dependency endpoints require the local runner. Resume this run from your computer.')} onClick={() => void attempt(() => execute([
                         run.testCase
                     ], run))}>Resume interrupted run</ActionButton>}{!busy && [
                 'running', 'interrupted'
@@ -943,7 +952,45 @@ export default function WorkflowsPage() {
                 setRun(await api(`/runs/${encodeURIComponent(run.id)}/cancel`, 'POST', {}));
                 await refresh();
             })}>Cancel selected run</button>}<RunEvidence run={run}/></> : <><h2>No run selected</h2><p>Run a test case or select a previous result to inspect its requests and outputs.</p></>}</article></section>}
-    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p><pre>{`export XENTROPY_API_URL=${origin}\nexport XENTROPY_RUNNER_TOKEN='<your scoped token>'\nnpm run graph:run -- ./workflow.json`}</pre><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><ActionButton reason={accountReason('create a runner token') || (!saved.some(item => item.id === workflow.id) && 'Save this workflow before creating its runner token.')} onClick={() => void attempt(async () => {
+    {tab === 'local access' && <section><h2>Run on your computer</h2><p>Export your graph and run the same tests against local or private APIs. Real-service credentials stay on your computer.</p>
+        <fieldset disabled={busy || saving} className="graph-editing">
+            <section aria-label="Dependency endpoints"><h3>Simulate dependencies inside your real service</h3><p>If real Service A calls Service B, give A a local base URL for simulated B. Your service must read that URL from its own configuration. The local runner opens these endpoints for each test and closes them when the test ends.</p>
+                {(workflow.dependencies ?? []).map((dependency, index) => <fieldset key={dependency.id}><legend>Dependency endpoint {index + 1}</legend>
+                    <div className="graph-columns">
+                        <label>Endpoint ID<input value={dependency.id} readOnly/></label>
+                        <label>Simulated service<select aria-label="Simulated service" value={dependency.serviceId} onChange={event => {
+                            const chosen = workflow.services.find(item => item.id === event.target.value)!;
+                            editDependency(dependency.id, { serviceId: chosen.id, operationId: chosen.operations[0]?.id || '', instanceId: chosen.id });
+                        }}>{workflow.services.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                        <label>Dependency operation<select aria-label="Dependency operation" value={dependency.operationId} onChange={event => editDependency(dependency.id, { operationId: event.target.value })}>{workflow.services.find(item => item.id === dependency.serviceId)?.operations.map(operation => <option key={operation.id} value={operation.id}>{operation.name} ({operation.id})</option>)}</select></label>
+                        <label>Dependency instance ID<input aria-label="Dependency instance ID" aria-describedby={`${dependency.id}-instance-help`} value={dependency.instanceId} onChange={event => editDependency(dependency.id, { instanceId: event.target.value })}/><small id={`${dependency.id}-instance-help`}>Use the same instance ID to share simulated state within a test.</small></label>
+                        <label>Request path<input aria-label="Request path" aria-describedby={`${dependency.id}-path-help`} value={dependency.path} placeholder="/reserve" onChange={event => editDependency(dependency.id, { path: event.target.value })}/><small id={`${dependency.id}-path-help`}>A sends a JSON POST to this path.</small></label>
+                        <label>Local port<input aria-label="Local port" aria-describedby={`${dependency.id}-port-help`} type="number" min={1024} max={65535} value={dependency.port || ''} onChange={event => editDependency(dependency.id, { port: Number(event.target.value) })}/><small id={`${dependency.id}-port-help`}>Choose an unused port, unique to this endpoint.</small></label>
+                        <label>Base URL environment variable<input aria-label="Base URL environment variable" aria-describedby={`${dependency.id}-env-help`} value={dependency.env} placeholder="SERVICE_B_BASE_URL" onChange={event => editDependency(dependency.id, { env: event.target.value })}/><small id={`${dependency.id}-env-help`}>The variable your service reads for B’s base URL.</small></label>
+                        <label>Response format<select aria-label="Response format" aria-describedby={`${dependency.id}-response-help`} value={dependency.responseMode ?? 'body'} onChange={event => editDependency(dependency.id, { responseMode: event.target.value as 'body' | 'http' })}><option value="body">JSON body · HTTP 200</option><option value="http">HTTP status and JSON body</option></select><small id={`${dependency.id}-response-help`}>{dependency.responseMode === 'http' ? 'The service agent returns { "status": 200, "body": { … } }. Match its instructions and output schema to this format.' : 'The service agent’s output becomes the JSON response body.'}</small></label>
+                    </div>
+                    <p>Endpoint: <code>{`http://127.0.0.1:${dependency.port}${dependency.path}`}</code></p>
+                    <button onClick={() => change({ dependencies: workflow.dependencies?.filter(item => item.id !== dependency.id) })}>Remove dependency endpoint</button>
+                </fieldset>)}
+                <ActionButton reason={jsonReason || (!workflow.services.length && 'Add a service agent before adding a dependency endpoint.')} onClick={() => {
+                    const first = workflow.services[0];
+                    const dependencies = workflow.dependencies ?? [];
+                    let port = 4401;
+                    while (dependencies.some(item => item.port === port)) port++;
+                    let suffix = dependencies.length + 1;
+                    while (dependencies.some(item => item.env === `SERVICE_${suffix}_BASE_URL`)) suffix++;
+                    change({ dependencies: [...dependencies, { id: uid('dependency'), serviceId: first.id, operationId: first.operations[0]?.id || '', instanceId: first.id, path: '/invoke', port, env: `SERVICE_${suffix}_BASE_URL`, responseMode: 'body' }] });
+                }}>+ Add dependency endpoint</ActionButton>
+                {!!workflow.dependencies?.length && <div className="graph-subpanel"><h3>1. Configure and start your real service</h3><p>Set these variables in the environment that starts Service A, then start A using your usual command. A must use these values for its dependency calls. Changing a variable in the runner’s terminal cannot reconfigure an already running service.</p><pre aria-label="Service environment configuration">{workflow.dependencies.map(dependency => `export ${dependency.env}=http://127.0.0.1:${dependency.port}`).join('\n')}</pre><ActionButton reason={validation.length > 0 && 'Resolve the workflow setup issues before copying configuration.'} onClick={() => void attempt(async () => {
+                    await navigator.clipboard.writeText(workflow.dependencies!.map(dependency => `export ${dependency.env}=http://127.0.0.1:${dependency.port}`).join('\n'));
+                    setMessage('Service environment configuration copied.');
+                })}>Copy service configuration</ActionButton><p>Keep A running on this computer. Add a real graph component that calls A; B is invoked when A calls the configured endpoint. No separate graph component for B is required. These local endpoints accept JSON POST requests without credentials; the runner authenticates requests to hosted xEntropy.</p></div>}
+            </section>
+        </fieldset>
+        <h3>{workflow.dependencies?.length ? '2. Save, export, and run the workflow' : 'Start the local runner'}</h3><p>Save your workflow before exporting it for a workflow-scoped token. In a separate terminal in your xEntropy checkout, set the runner credentials and run the exported file.</p><pre aria-label="Local runner command">{runnerCommand}</pre><button onClick={() => void attempt(async () => {
+            await navigator.clipboard.writeText(runnerCommand);
+            setMessage('Local runner command copied.');
+        })}>Copy runner command</button><p>Set the environment variables named in each component’s secret header references before running the CLI.</p><ActionButton reason={accountReason('create a runner token') || (!saved.some(item => item.id === workflow.id) && 'Save this workflow before creating its runner token.')} onClick={() => void attempt(async () => {
                 if (!saved.some(item => item.id === workflow.id))
                     throw new Error('Save this workflow before creating its runner token.');
                 const created = await api('/tokens', 'POST', {
@@ -957,7 +1004,7 @@ export default function WorkflowsPage() {
                     await api(`/tokens/${encodeURIComponent(item.id)}`, 'DELETE');
                     await refresh();
                 })}>Revoke</button></div>)}</section>}
-    <section className="graph-runbar" aria-label="Run controls"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>Runs here in your browser. Agent requests run on xEntropy.</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy || invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><ActionButton className="graph-primary" reason={runReason || (!test && 'Add a test case before running.')} onClick={() => void attempt(async () => {
+    <section className="graph-runbar" aria-label="Run controls"><div><strong>{workflow.nodes.length} components · {workflow.tests.length} test cases</strong><span>{workflow.dependencies?.length ? `${workflow.dependencies.length} dependency endpoint${workflow.dependencies.length === 1 ? '' : 's'} · Run on your computer using Local access.` : 'Runs here in your browser. Agent requests run on xEntropy.'}</span>{capabilities && <span>{capabilities.invocationCredits} credits per simulated request · {capabilities.maxRunCredits} credits maximum per run · {capabilities.model}</span>}</div><select aria-label="Test case to run" value={test?.id || ''} disabled={busy || invalidJson} aria-describedby={invalidJson ? "workflow-json-reason" : undefined} onChange={e => setSelectedTest(e.target.value)}>{workflow.tests.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><ActionButton className="graph-primary" reason={runReason || (!test && 'Add a test case before running.')} onClick={() => void attempt(async () => {
             setTab('results');
             await execute([
                 test

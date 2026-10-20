@@ -1,6 +1,7 @@
 import { assertWorkflow, jsonEqual, type Invocation, type Json, type NodeResult, type Run, type Workflow } from './model.js';
 export interface RunnerClient {
     invoke(runId: string, nodeId: string, input: Json, key: string, signal?: AbortSignal): Promise<Invocation>;
+    invokeDependency?(runId: string, dependencyId: string, input: Json, key: string, signal?: AbortSignal): Promise<Invocation>;
     invocation(runId: string, id: string, signal?: AbortSignal): Promise<Invocation>;
     recordNode(runId: string, result: NodeResult): Promise<unknown>;
     finishRun(runId: string, status: 'passed' | 'failed' | 'cancelled' | 'interrupted', runnerErrors?: Run['runnerErrors']): Promise<Run>;
@@ -116,6 +117,13 @@ export class GraphClient implements RunnerClient {
     invoke(id: string, nodeId: string, input: Json, key: string, signal?: AbortSignal): Promise<Invocation> {
         return this.request(`/runs/${encodeURIComponent(id)}/invocations`, 'POST', {
             nodeId, input
+        }, {
+            'Idempotency-Key': key
+        }, signal);
+    }
+    invokeDependency(id: string, dependencyId: string, input: Json, key: string, signal?: AbortSignal): Promise<Invocation> {
+        return this.request(`/runs/${encodeURIComponent(id)}/dependencies/${encodeURIComponent(dependencyId)}/invocations`, 'POST', {
+            input
         }, {
             'Idempotency-Key': key
         }, signal);
